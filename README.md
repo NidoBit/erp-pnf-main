@@ -221,8 +221,8 @@ npm run db:replica     # db:reset + siembra de la demo en un solo paso
 npm run db:stop        # detiene el stack (conserva los datos)
 ```
 
-`.env.local` ya apunta al stack local (API en `http://127.0.0.1:54321`, Studio en
-`http://127.0.0.1:54323`, correo en `http://127.0.0.1:54324`). El `.env` original no se
+`.env.local` ya apunta al stack local (API en `http://127.0.0.1:55431`, Studio en
+`http://127.0.0.1:55433`, correo en `http://127.0.0.1:55434`). El `.env` original no se
 modifica y sigue apuntando al proyecto remoto: para volver a él, renombra o elimina
 `.env.local` y reinicia `npm run dev`.
 

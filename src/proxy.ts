@@ -12,7 +12,7 @@ export function proxy(request: NextRequest) {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
     "font-src 'self' data: https:",
-    `connect-src 'self' https: wss: http://127.0.0.1:54321 ws://127.0.0.1:54321${isDev ? " http://localhost:54321 http://192.168.100.18:54321 ws://192.168.100.18:54321 ws://localhost:3000 ws://127.0.0.1:3000" : ""}`,
+    `connect-src 'self' https: wss: http://127.0.0.1:55431 ws://127.0.0.1:55431${isDev ? " http://localhost:55431 http://192.168.100.18:55431 ws://192.168.100.18:55431 ws://localhost:3000 ws://127.0.0.1:3000" : ""}`,
     "base-uri 'self'",
     "form-action 'self'",
     "frame-ancestors 'none'",
