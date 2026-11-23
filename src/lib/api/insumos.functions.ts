@@ -190,7 +190,7 @@ export const listInsumos = createServerFn({ method: "POST" })
         });
         for (const item of orderedItems) {
           const requisition = requisitionById.get(item.requisicion_id);
-          if (requisition && !requisitionMap.has(item.insumo_id)) {
+          if (item.insumo_id !== null && requisition && !requisitionMap.has(item.insumo_id)) {
             requisitionMap.set(item.insumo_id, requisition.folio);
           }
         }
@@ -217,14 +217,22 @@ export const listInsumos = createServerFn({ method: "POST" })
 export const getMetricasInsumos = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { supabase } = context;
+    const { supabase, userId } = context;
+    const { companyId } = await getUserCompanyAndDirector(supabase, userId);
     const [{ count: total }, { count: pendientes }, cats, hist] = await Promise.all([
-      supabase.from("insumos").select("*", { count: "exact", head: true }),
       supabase
         .from("insumos")
         .select("*", { count: "exact", head: true })
+        .eq("company_id", companyId),
+      supabase
+        .from("insumos")
+        .select("*", { count: "exact", head: true })
+        .eq("company_id", companyId)
         .eq("estatus", "pendiente"),
-      supabase.from("insumo_categorias").select("id", { count: "exact", head: true }),
+      supabase
+        .from("insumo_categorias")
+        .select("id", { count: "exact", head: true })
+        .eq("company_id", companyId),
       supabase.from("insumos_historial_precios").select("insumo_id"),
     ]);
     const conHistorial = new Set((hist.data ?? []).map((r: any) => r.insumo_id)).size;

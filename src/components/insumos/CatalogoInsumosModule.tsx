@@ -1373,7 +1373,7 @@ function UnidadesDialog({
       toast.success("Solicitud de unidad revisada");
       invalidate();
       if (
-        variables.data.aprobar &&
+        variables?.data?.aprobar &&
         unidades.some((unidad) => unidad.id === variables.data.id && unidad.codigo === aviso)
       ) {
         onOpenChange(false);

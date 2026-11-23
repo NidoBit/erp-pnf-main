@@ -91,7 +91,7 @@ export function SolicitarInsumoRapidoDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="!h-auto !max-w-lg">
         <DialogHeader>
           <DialogTitle>{isDirector ? "Nuevo insumo" : "Solicitar insumo"}</DialogTitle>
         </DialogHeader>
