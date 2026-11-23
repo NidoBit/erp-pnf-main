@@ -47,7 +47,7 @@ export function CapturaDestajoSheet({
   onSaved: () => void;
 }) {
   const fetchOne = useServerFn(getDestajoPresupuesto);
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["destajo-presupuesto", presupuestoDestajoId],
     queryFn: () => fetchOne({ data: { id: presupuestoDestajoId } }),
   });
@@ -165,7 +165,7 @@ export function CapturaDestajoSheet({
 
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()}>
-      <SheetContent ref={sacudirRef} side="right" className="w-full sm:max-w-5xl overflow-y-auto">
+      <SheetContent ref={sacudirRef} side="right" className="overflow-y-auto">
         <SheetHeader>
           <SheetTitle>
             Presupuesto base
@@ -175,11 +175,19 @@ export function CapturaDestajoSheet({
               </Badge>
             )}
           </SheetTitle>
-          
         </SheetHeader>
 
         {isLoading ? (
           <p className="text-sm text-muted-foreground mt-6">Cargando…</p>
+        ) : isError && !data ? (
+          <div role="alert" className="mt-6 space-y-3">
+            <p className="text-sm text-destructive">
+              No se pudo cargar el presupuesto del destajo.
+            </p>
+            <Button variant="outline" onClick={() => void refetch()}>
+              Reintentar
+            </Button>
+          </div>
         ) : (
           <div className="mt-6 space-y-4">
             {presupuesto?.obra_destajos && (
@@ -244,7 +252,7 @@ export function CapturaDestajoSheet({
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((r) => {
+                  {rows.map((r, index) => {
                     const claveTrim = r.clave.trim();
                     const errs = erroresPorClave.get(claveTrim) ?? [];
                     const importe = importePorClave.get(claveTrim) ?? 0;
@@ -267,6 +275,8 @@ export function CapturaDestajoSheet({
                       >
                         <td className="p-1">
                           <Input
+                            aria-label={`Clave, renglón ${index + 1}`}
+                            aria-describedby={errs.length ? `errores-${r._id}` : undefined}
                             value={r.clave}
                             disabled={!editable}
                             onChange={(e) => updateRow(r._id, { clave: e.target.value })}
@@ -276,6 +286,8 @@ export function CapturaDestajoSheet({
                         </td>
                         <td className="p-1">
                           <Input
+                            aria-label={`Concepto, renglón ${index + 1}`}
+                            aria-describedby={errs.length ? `errores-${r._id}` : undefined}
                             value={r.concepto}
                             disabled={!editable}
                             onChange={(e) => updateRow(r._id, { concepto: e.target.value })}
@@ -283,7 +295,9 @@ export function CapturaDestajoSheet({
                             className="h-8"
                           />
                           {errs.length > 0 && (
-                            <p className="text-xs text-destructive mt-1">{errs.join(" · ")}</p>
+                            <p id={`errores-${r._id}`} className="text-xs text-destructive mt-1">
+                              {errs.join(" · ")}
+                            </p>
                           )}
                         </td>
                         {esPadre ? (
@@ -296,6 +310,8 @@ export function CapturaDestajoSheet({
                           <>
                             <td className="p-1">
                               <Input
+                                aria-label={`Unidad, renglón ${index + 1}`}
+                                aria-describedby={errs.length ? `errores-${r._id}` : undefined}
                                 value={r.unidad ?? ""}
                                 disabled={!editable}
                                 onChange={(e) => updateRow(r._id, { unidad: e.target.value })}
@@ -305,6 +321,8 @@ export function CapturaDestajoSheet({
                             </td>
                             <td className="p-1">
                               <Input
+                                aria-label={`Cantidad, renglón ${index + 1}`}
+                                aria-describedby={errs.length ? `errores-${r._id}` : undefined}
                                 type="number"
                                 disabled={!editable}
                                 value={r.cantidad ?? ""}
@@ -318,6 +336,8 @@ export function CapturaDestajoSheet({
                             </td>
                             <td className="p-1">
                               <Input
+                                aria-label={`Precio unitario, renglón ${index + 1}`}
+                                aria-describedby={errs.length ? `errores-${r._id}` : undefined}
                                 type="number"
                                 disabled={!editable}
                                 value={r.precio_unitario ?? ""}
@@ -339,7 +359,7 @@ export function CapturaDestajoSheet({
                               size="icon"
                               variant="ghost"
                               className="h-8 w-8"
-                              aria-label="Quitar renglón"
+                              aria-label={`Quitar renglón ${index + 1}`}
                               onClick={() => removeRow(r._id)}
                             >
                               <Trash2 className="size-3.5" />

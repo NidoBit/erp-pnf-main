@@ -125,6 +125,7 @@ export default function MiCuentaPage() {
                 <Input
                   id="password"
                   type="password"
+                  autoComplete="new-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   minLength={8}
@@ -136,6 +137,7 @@ export default function MiCuentaPage() {
                 <Input
                   id="confirm"
                   type="password"
+                  autoComplete="new-password"
                   value={confirm}
                   onChange={(e) => setConfirm(e.target.value)}
                   minLength={8}

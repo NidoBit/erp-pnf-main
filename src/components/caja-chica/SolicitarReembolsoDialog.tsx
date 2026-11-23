@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useId, useMemo } from "react";
 import { useServerFn } from "@/lib/server-fn/client";
 import { useMutation } from "@tanstack/react-query";
 import { solicitarReembolsoCajaChica } from "@/lib/api-client/caja-chica.functions";
@@ -27,6 +27,7 @@ type Props = {
 };
 
 export function SolicitarReembolsoDialog({ open, onOpenChange, obraId, gastos, onSaved }: Props) {
+  const fieldId = useId();
   const total = useMemo(() => gastos.reduce((a, g) => a + Number(g.monto), 0), [gastos]);
   const fechas = gastos
     .map((g) => g.fecha)
@@ -79,12 +80,12 @@ export function SolicitarReembolsoDialog({ open, onOpenChange, obraId, gastos, o
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <Label>Semana inicio</Label>
-              <Input type="date" value={ini} onChange={(e) => setIni(e.target.value)} />
+              <Label htmlFor={`${fieldId}-inicio`}>Semana inicio</Label>
+              <Input id={`${fieldId}-inicio`} type="date" value={ini} onChange={(e) => setIni(e.target.value)} />
             </div>
             <div className="space-y-1">
-              <Label>Semana fin</Label>
-              <Input type="date" value={fin} onChange={(e) => setFin(e.target.value)} />
+              <Label htmlFor={`${fieldId}-fin`}>Semana fin</Label>
+              <Input id={`${fieldId}-fin`} type="date" value={fin} onChange={(e) => setFin(e.target.value)} />
             </div>
           </div>
           <div className="border rounded-md max-h-60 overflow-y-auto divide-y">

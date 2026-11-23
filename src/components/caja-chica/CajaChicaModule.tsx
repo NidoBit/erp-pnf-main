@@ -1,5 +1,7 @@
 "use client";
 
+import { useConfirm } from "@/hooks/useConfirm";
+
 import { useState, useMemo } from "react";
 import { useServerFn } from "@/lib/server-fn/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -32,7 +34,18 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Plus, Pencil, Trash2, Send, Banknote, Wallet, Receipt, Eye } from "lucide-react";
+import {
+  Plus,
+  Pencil,
+  Trash2,
+  Send,
+  Banknote,
+  Wallet,
+  Receipt,
+  Eye,
+  Users,
+  ArrowRight,
+} from "lucide-react";
 import { toast } from "@/lib/toast";
 import { formatMXN, formatDate } from "@/lib/format";
 import { montoGastoObra } from "@/lib/caja-chica-utils";
@@ -109,6 +122,7 @@ type Props = {
 };
 
 export function CajaChicaModule({ obraId, scope = "obra" }: Props) {
+  const confirm = useConfirm();
   const director = useEffectiveIsDirector();
   const roles = useEffectiveRoles();
   const userId = useAuthStore((s) => s.userId);
@@ -157,7 +171,6 @@ export function CajaChicaModule({ obraId, scope = "obra" }: Props) {
     onSuccess: () => {
       toast.success("Gasto eliminado");
       qc.invalidateQueries({ queryKey: baseKey });
-      setToDelete(null);
     },
     onError: (e: any) => toast.error(e?.message ?? "Error"),
   });
@@ -187,7 +200,6 @@ export function CajaChicaModule({ obraId, scope = "obra" }: Props) {
 
   const [creatingGasto, setCreatingGasto] = useState(false);
   const [editingGasto, setEditingGasto] = useState<any | null>(null);
-  const [toDelete, setToDelete] = useState<any | null>(null);
   const [solicitarReemb, setSolicitarReemb] = useState(false);
   const [solicitarFondo, setSolicitarFondo] = useState(false);
   const [entregarFondo, setEntregarFondo] = useState<any | null>(null);
@@ -237,41 +249,122 @@ export function CajaChicaModule({ obraId, scope = "obra" }: Props) {
           <h2 className="text-2xl font-semibold flex items-center gap-2">
             <Wallet className="w-6 h-6" /> Caja Chica
           </h2>
-
+          <p className="mt-1 text-sm text-muted-foreground">
+            {scope === "obra"
+              ? "Control del efectivo y gastos de la obra"
+              : "Consulta los reembolsos y fondos de las obras"}
+          </p>
         </div>
       </div>
 
       {scope === "obra" && saldo && (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <Card className="p-3">
-            <div className="text-xs text-muted-foreground">Monto base</div>
-            <div className="text-lg font-semibold">{formatMXN(saldo.montoBase)}</div>
-          </Card>
-          <Card className="p-3">
-            <div className="text-xs text-muted-foreground">Entregado</div>
-            <div className="text-lg font-semibold">{formatMXN(saldo.entregado)}</div>
-          </Card>
-          <Card className="p-3">
-            <div className="text-xs text-muted-foreground">Gastos pendientes</div>
-            <div className="text-lg font-semibold">{formatMXN(saldo.gastosPendientes)}</div>
-          </Card>
-          <Card className="p-3">
-            <div className="text-xs text-muted-foreground">Disponible estimado</div>
-            <div
-              className={`text-lg font-semibold ${saldo.disponible < 0 ? "text-destructive" : ""}`}
-            >
-              {formatMXN(saldo.disponible)}
+        <Card className="p-4 sm:p-5">
+          <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            Disponible estimado
+          </div>
+          <div
+            className={`mt-1 text-2xl font-semibold tabular-nums ${saldo.disponible < 0 ? "text-destructive" : ""}`}
+          >
+            {formatMXN(saldo.disponible)}
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground">Entregado menos gastos pendientes</p>
+          <div className="mt-4 grid grid-cols-2 gap-4 border-t pt-4 sm:grid-cols-3">
+            <div>
+              <div className="text-xs text-muted-foreground">Monto base</div>
+              <div className="mt-1 font-semibold tabular-nums">{formatMXN(saldo.montoBase)}</div>
             </div>
-          </Card>
-        </div>
+            <div>
+              <div className="text-xs text-muted-foreground">Entregado</div>
+              <div className="mt-1 font-semibold tabular-nums">{formatMXN(saldo.entregado)}</div>
+            </div>
+            <div>
+              <div className="text-xs text-muted-foreground">Gastos pendientes</div>
+              <div className="mt-1 font-semibold tabular-nums">
+                {formatMXN(saldo.gastosPendientes)}
+              </div>
+            </div>
+          </div>
+        </Card>
       )}
 
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className="flex-wrap">
-          {verMisGastos && <TabsTrigger value="mis-gastos">Mis gastos</TabsTrigger>}
-          <TabsTrigger value="reembolsos">Reembolsos</TabsTrigger>
-          <TabsTrigger value="fondos">Fondos</TabsTrigger>
-          {canSeeAsignaciones && <TabsTrigger value="asignaciones">Asignaciones</TabsTrigger>}
+        <h3 className="mb-3 text-sm font-semibold">¿Qué quieres revisar?</h3>
+        <TabsList
+          aria-label="Secciones de caja chica"
+          className="grid h-auto w-full max-w-none grid-cols-1 gap-3 overflow-visible bg-transparent p-0 sm:grid-cols-2 lg:grid-cols-4"
+        >
+          {verMisGastos && (
+            <TabsTrigger
+              value="mis-gastos"
+              className="h-auto min-w-0 flex-col items-start gap-2 whitespace-normal rounded-xl border bg-card p-4 text-left data-[state=active]:border-primary data-[state=active]:bg-primary/5 data-[state=active]:shadow-none"
+            >
+              <span className="flex w-full items-center justify-between">
+                <Receipt className="h-5 w-5 text-primary-ink" />
+                <ArrowRight className="h-4 w-4" />
+              </span>
+              <span className="font-semibold">Mis gastos</span>
+              <span className="text-xs font-normal text-muted-foreground">
+                {gastosQ.isLoading
+                  ? "Cargando…"
+                  : gastosQ.isError
+                    ? "No se pudieron cargar"
+                    : `${borradores.length} en borrador`}
+              </span>
+            </TabsTrigger>
+          )}
+          <TabsTrigger
+            value="reembolsos"
+            className="h-auto min-w-0 flex-col items-start gap-2 whitespace-normal rounded-xl border bg-card p-4 text-left data-[state=active]:border-primary data-[state=active]:bg-primary/5 data-[state=active]:shadow-none"
+          >
+            <span className="flex w-full items-center justify-between">
+              <Receipt className="h-5 w-5 text-primary-ink" />
+              <ArrowRight className="h-4 w-4" />
+            </span>
+            <span className="font-semibold">Reembolsos</span>
+            <span className="text-xs font-normal text-muted-foreground">
+              {reembQ.isLoading
+                ? "Cargando…"
+                : reembQ.isError
+                  ? "No se pudieron cargar"
+                  : `${reembAll.filter((r) => ["solicitado", "en_revision", "enviado_admin"].includes(r.estatus)).length} en proceso · ${reembAll.length} en total`}
+            </span>
+          </TabsTrigger>
+          <TabsTrigger
+            value="fondos"
+            className="h-auto min-w-0 flex-col items-start gap-2 whitespace-normal rounded-xl border bg-card p-4 text-left data-[state=active]:border-primary data-[state=active]:bg-primary/5 data-[state=active]:shadow-none"
+          >
+            <span className="flex w-full items-center justify-between">
+              <Banknote className="h-5 w-5 text-primary-ink" />
+              <ArrowRight className="h-4 w-4" />
+            </span>
+            <span className="font-semibold">Fondos</span>
+            <span className="text-xs font-normal text-muted-foreground">
+              {fondosQ.isLoading
+                ? "Cargando…"
+                : fondosQ.isError
+                  ? "No se pudieron cargar"
+                  : `${fondosAll.filter((f) => ["pendiente", "pendiente_autorizacion", "autorizado"].includes(f.estatus)).length} en proceso · ${fondosAll.length} solicitudes`}
+            </span>
+          </TabsTrigger>
+          {canSeeAsignaciones && (
+            <TabsTrigger
+              value="asignaciones"
+              className="h-auto min-w-0 flex-col items-start gap-2 whitespace-normal rounded-xl border bg-card p-4 text-left data-[state=active]:border-primary data-[state=active]:bg-primary/5 data-[state=active]:shadow-none"
+            >
+              <span className="flex w-full items-center justify-between">
+                <Users className="h-5 w-5 text-primary-ink" />
+                <ArrowRight className="h-4 w-4" />
+              </span>
+              <span className="font-semibold">Asignaciones</span>
+              <span className="text-xs font-normal text-muted-foreground">
+                {asigQ.isLoading
+                  ? "Cargando…"
+                  : asigQ.isError
+                    ? "No se pudieron cargar"
+                    : `${asigAll.length} asignaciones`}
+              </span>
+            </TabsTrigger>
+          )}
         </TabsList>
 
         {verMisGastos && (
@@ -297,6 +390,7 @@ export function CajaChicaModule({ obraId, scope = "obra" }: Props) {
               <Card key={g.id} className="p-3">
                 <div className="flex items-start gap-3">
                   <Checkbox
+                    aria-label={`Seleccionar gasto ${g.concepto}, ${formatDate(g.fecha)}, ${formatMXN(Number(g.monto))}`}
                     checked={!!selected[g.id]}
                     onCheckedChange={(v) => setSelected((s) => ({ ...s, [g.id]: !!v }))}
                     className="mt-1"
@@ -337,7 +431,17 @@ export function CajaChicaModule({ obraId, scope = "obra" }: Props) {
                     size="sm"
                     variant="ghost"
                     className="text-destructive"
-                    onClick={() => setToDelete(g)}
+                    onClick={async () => {
+                      if (
+                        await confirm({
+                          title: "Eliminar gasto",
+                          description: "Esta acción no se puede deshacer.",
+                          confirmLabel: "Eliminar",
+                        })
+                      ) {
+                        eliminarM.mutate({ data: { id: g.id } });
+                      }
+                    }}
                   >
                     <Trash2 className="w-3.5 h-3.5 mr-1" /> Eliminar
                   </Button>
@@ -374,8 +478,19 @@ export function CajaChicaModule({ obraId, scope = "obra" }: Props) {
 
         <TabsContent value="reembolsos" className="space-y-3 mt-4">
           {reembQ.isLoading && <p className="text-sm text-muted-foreground">Cargando…</p>}
-          {!reembQ.isLoading && reembAll.length === 0 && (
-            <p className="text-sm text-muted-foreground">Sin reembolsos.</p>
+          {reembQ.isError && (
+            <p role="alert" className="text-sm text-destructive">
+              No se pudieron cargar los reembolsos. Intenta nuevamente.
+            </p>
+          )}
+          {!reembQ.isLoading && !reembQ.isError && reembAll.length === 0 && (
+            <Card className="p-6 text-center">
+              <Receipt className="mx-auto h-6 w-6 text-muted-foreground" />
+              <p className="mt-3 font-medium">Aún no hay reembolsos</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Los reembolsos solicitados aparecerán aquí.
+              </p>
+            </Card>
           )}
           {reembAll.map((r) => {
             const isOwn = r.residente_id === userId;
@@ -431,8 +546,19 @@ export function CajaChicaModule({ obraId, scope = "obra" }: Props) {
             </Button>
           )}
           {fondosQ.isLoading && <p className="text-sm text-muted-foreground">Cargando…</p>}
-          {!fondosQ.isLoading && fondosAll.length === 0 && (
-            <p className="text-sm text-muted-foreground">Sin solicitudes de fondo.</p>
+          {fondosQ.isError && (
+            <p role="alert" className="text-sm text-destructive">
+              No se pudieron cargar los fondos. Intenta nuevamente.
+            </p>
+          )}
+          {!fondosQ.isLoading && !fondosQ.isError && fondosAll.length === 0 && (
+            <Card className="p-6 text-center">
+              <Banknote className="mx-auto h-6 w-6 text-muted-foreground" />
+              <p className="mt-3 font-medium">Aún no hay solicitudes de fondo</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Las solicitudes y su estado aparecerán aquí.
+              </p>
+            </Card>
           )}
           {fondosAll.map((f) => (
             <Card key={f.id} className="p-3">
@@ -506,8 +632,19 @@ export function CajaChicaModule({ obraId, scope = "obra" }: Props) {
               <Plus className="w-4 h-4 mr-1" /> Asignar / actualizar
             </Button>
             {asigQ.isLoading && <p className="text-sm text-muted-foreground">Cargando…</p>}
-            {!asigQ.isLoading && asigAll.length === 0 && (
-              <p className="text-sm text-muted-foreground">Sin asignaciones todavía.</p>
+            {asigQ.isError && (
+              <p role="alert" className="text-sm text-destructive">
+                No se pudieron cargar las asignaciones. Intenta nuevamente.
+              </p>
+            )}
+            {!asigQ.isLoading && !asigQ.isError && asigAll.length === 0 && (
+              <Card className="p-6 text-center">
+                <Users className="mx-auto h-6 w-6 text-muted-foreground" />
+                <p className="mt-3 font-medium">Aún no hay asignaciones</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Asigna un monto base para empezar a operar caja chica.
+                </p>
+              </Card>
             )}
             {asigAll.map((a) => (
               <Card key={a.id} className="p-3 flex items-center justify-between gap-3">
@@ -582,23 +719,6 @@ export function CajaChicaModule({ obraId, scope = "obra" }: Props) {
         reembolsoId={revisarR?.id ?? null}
         onChanged={() => qc.invalidateQueries({ queryKey: baseKey })}
       />
-
-      <AlertDialog open={!!toDelete} onOpenChange={(v) => !v && setToDelete(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Eliminar gasto</AlertDialogTitle>
-            <AlertDialogDescription>Esta acción no se puede deshacer.</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => toDelete && eliminarM.mutate({ data: { id: toDelete.id } })}
-            >
-              Eliminar
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
 
       <AlertDialog
         open={!!rechazandoFondo}

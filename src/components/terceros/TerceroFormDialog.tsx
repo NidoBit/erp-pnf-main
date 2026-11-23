@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useServerFn } from "@/lib/server-fn/client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/lib/toast";
@@ -106,6 +106,7 @@ export function TerceroFormDialog({
   onSaved?: (id?: string) => void;
   categoriaFija?: TerceroCategoria;
 }) {
+  const fieldId = useId();
   const isEdit = !!initial?.id;
   const base: TerceroFormInitial = initial ?? {
     ...EMPTY,
@@ -210,22 +211,20 @@ export function TerceroFormDialog({
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{isEdit ? "Editar tercero" : "Nuevo proveedor / contratista"}</DialogTitle>
-          <DialogDescription>
-            Captura los datos fiscales y comerciales. Los documentos se suben desde la ficha.
-          </DialogDescription>
+          
         </DialogHeader>
 
         <div className="space-y-6 py-2">
           <Section title="Categoría">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <Label>Categoría</Label>
+                <Label htmlFor={`${fieldId}-campo-1`}>Categoría</Label>
                 <Select
                   value={f.categoria}
                   disabled={!!categoriaFija}
                   onValueChange={(v) => set("categoria", v as TerceroCategoria)}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger id={`${fieldId}-campo-1`}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -238,7 +237,7 @@ export function TerceroFormDialog({
                 </Select>
               </div>
               <div>
-                <Label>Tipo de persona</Label>
+                <Label htmlFor={`${fieldId}-campo-2`}>Tipo de persona</Label>
                 <Select
                   value={f.tipo_persona}
                   onValueChange={(v) => {
@@ -250,7 +249,7 @@ export function TerceroFormDialog({
                     }));
                   }}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger id={`${fieldId}-campo-2`}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -260,37 +259,13 @@ export function TerceroFormDialog({
                 </Select>
               </div>
             </div>
-            {showProveedor && (
-              <>
-                <div>
-                  <Label>Categoría de productos / servicios</Label>
-                  <Input
-                    value={f.categoria_productos ?? ""}
-                    onChange={(e) => set("categoria_productos", e.target.value)}
-                    placeholder="Ej. Materiales eléctricos, herramienta…"
-                  />
-                </div>
-                <div className="flex items-start gap-3">
-                  <Switch
-                    checked={!!f.disponible_renta}
-                    onCheckedChange={(v) => set("disponible_renta", v)}
-                  />
-                  <div>
-                    <Label>Disponible para rentas</Label>
-                    <p className="text-xs text-muted-foreground">
-                      Si se activa, este proveedor podrá seleccionarse al cotizar rentas.
-                    </p>
-                  </div>
-                </div>
-              </>
-            )}
           </Section>
 
           <Section title="Identificación">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <Label>RFC</Label>
-                <Input
+                <Label htmlFor={`${fieldId}-campo-3`}>RFC</Label>
+                <Input id={`${fieldId}-campo-3`}
                   value={f.rfc}
                   onChange={(e) => set("rfc", e.target.value.toUpperCase())}
                   maxLength={13}
@@ -299,8 +274,8 @@ export function TerceroFormDialog({
               </div>
               {f.tipo_persona === "fisica" && (
                 <div>
-                  <Label>CURP</Label>
-                  <Input
+                  <Label htmlFor={`${fieldId}-campo-4`}>CURP</Label>
+                  <Input id={`${fieldId}-campo-4`}
                     value={f.curp ?? ""}
                     onChange={(e) => set("curp", e.target.value.toUpperCase())}
                     maxLength={18}
@@ -310,24 +285,24 @@ export function TerceroFormDialog({
               )}
             </div>
             <div>
-              <Label>{f.tipo_persona === "moral" ? "Razón social" : "Nombre completo"}</Label>
-              <Input value={f.razon_social} onChange={(e) => set("razon_social", e.target.value)} />
+              <Label htmlFor={`${fieldId}-campo-5`}>{f.tipo_persona === "moral" ? "Razón social" : "Nombre completo"}</Label>
+              <Input id={`${fieldId}-campo-5`} value={f.razon_social} onChange={(e) => set("razon_social", e.target.value)} />
             </div>
             <div>
-              <Label>Nombre comercial</Label>
-              <Input
+              <Label htmlFor={`${fieldId}-campo-6`}>Nombre comercial</Label>
+              <Input id={`${fieldId}-campo-6`}
                 value={f.nombre_comercial ?? ""}
                 onChange={(e) => set("nombre_comercial", e.target.value)}
                 placeholder="Opcional"
               />
             </div>
             <div>
-              <Label>Régimen fiscal</Label>
+              <Label htmlFor={`${fieldId}-campo-7`}>Régimen fiscal</Label>
               <Select
                 value={f.regimen_fiscal ?? ""}
                 onValueChange={(v) => set("regimen_fiscal", v)}
               >
-                <SelectTrigger>
+                <SelectTrigger id={`${fieldId}-campo-7`}>
                   <SelectValue placeholder="Selecciona un régimen fiscal" />
                 </SelectTrigger>
                 <SelectContent>
@@ -344,19 +319,19 @@ export function TerceroFormDialog({
           <Section title="Dirección fiscal">
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
               <div className="sm:col-span-2">
-                <Label>Calle</Label>
-                <Input value={f.calle ?? ""} onChange={(e) => set("calle", e.target.value)} />
+                <Label htmlFor={`${fieldId}-campo-8`}>Calle</Label>
+                <Input id={`${fieldId}-campo-8`} value={f.calle ?? ""} onChange={(e) => set("calle", e.target.value)} />
               </div>
               <div>
-                <Label>Núm. exterior</Label>
-                <Input
+                <Label htmlFor={`${fieldId}-campo-9`}>Núm. exterior</Label>
+                <Input id={`${fieldId}-campo-9`}
                   value={f.numero_exterior ?? ""}
                   onChange={(e) => set("numero_exterior", e.target.value)}
                 />
               </div>
               <div>
-                <Label>Núm. interior</Label>
-                <Input
+                <Label htmlFor={`${fieldId}-campo-10`}>Núm. interior</Label>
+                <Input id={`${fieldId}-campo-10`}
                   value={f.numero_interior ?? ""}
                   onChange={(e) => set("numero_interior", e.target.value)}
                 />
@@ -364,20 +339,20 @@ export function TerceroFormDialog({
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <Label>Colonia</Label>
-                <Input value={f.colonia ?? ""} onChange={(e) => set("colonia", e.target.value)} />
+                <Label htmlFor={`${fieldId}-campo-11`}>Colonia</Label>
+                <Input id={`${fieldId}-campo-11`} value={f.colonia ?? ""} onChange={(e) => set("colonia", e.target.value)} />
               </div>
               <div>
-                <Label>Municipio / Alcaldía</Label>
-                <Input
+                <Label htmlFor={`${fieldId}-campo-12`}>Municipio / Alcaldía</Label>
+                <Input id={`${fieldId}-campo-12`}
                   value={f.municipio ?? ""}
                   onChange={(e) => set("municipio", e.target.value)}
                 />
               </div>
               <div>
-                <Label>Estado</Label>
+                <Label htmlFor={`${fieldId}-campo-13`}>Estado</Label>
                 <Select value={f.estado ?? ""} onValueChange={(v) => set("estado", v)}>
-                  <SelectTrigger>
+                  <SelectTrigger id={`${fieldId}-campo-13`}>
                     <SelectValue placeholder="Selecciona estado" />
                   </SelectTrigger>
                   <SelectContent>
@@ -392,8 +367,8 @@ export function TerceroFormDialog({
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <Label>Código postal</Label>
-                <Input
+                <Label htmlFor={`${fieldId}-campo-14`}>Código postal</Label>
+                <Input id={`${fieldId}-campo-14`}
                   value={f.codigo_postal ?? ""}
                   onChange={(e) =>
                     set("codigo_postal", e.target.value.replace(/\D/g, "").slice(0, 5))
@@ -408,12 +383,12 @@ export function TerceroFormDialog({
           <Section title="Contacto">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <Label>Teléfono</Label>
-                <Input value={f.telefono ?? ""} onChange={(e) => set("telefono", e.target.value)} />
+                <Label htmlFor={`${fieldId}-campo-15`}>Teléfono</Label>
+                <Input id={`${fieldId}-campo-15`} value={f.telefono ?? ""} onChange={(e) => set("telefono", e.target.value)} />
               </div>
               <div>
-                <Label>Correo</Label>
-                <Input
+                <Label htmlFor={`${fieldId}-campo-16`}>Correo</Label>
+                <Input id={`${fieldId}-campo-16`}
                   type="email"
                   value={f.correo ?? ""}
                   onChange={(e) => set("correo", e.target.value)}
@@ -423,15 +398,15 @@ export function TerceroFormDialog({
             {f.tipo_persona === "moral" && (
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <Label>Contacto principal</Label>
-                  <Input
+                  <Label htmlFor={`${fieldId}-campo-17`}>Contacto principal</Label>
+                  <Input id={`${fieldId}-campo-17`}
                     value={f.contacto_nombre ?? ""}
                     onChange={(e) => set("contacto_nombre", e.target.value)}
                   />
                 </div>
                 <div>
-                  <Label>Teléfono del contacto</Label>
-                  <Input
+                  <Label htmlFor={`${fieldId}-campo-18`}>Teléfono del contacto</Label>
+                  <Input id={`${fieldId}-campo-18`}
                     value={f.contacto_telefono ?? ""}
                     onChange={(e) => set("contacto_telefono", e.target.value)}
                   />
@@ -443,8 +418,8 @@ export function TerceroFormDialog({
           <Section title="Comercial">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <Label>Días de crédito</Label>
-                <Input
+                <Label htmlFor={`${fieldId}-campo-19`}>Días de crédito</Label>
+                <Input id={`${fieldId}-campo-19`}
                   type="number"
                   min={0}
                   value={f.dias_credito ?? ""}
@@ -454,8 +429,8 @@ export function TerceroFormDialog({
                 />
               </div>
               <div>
-                <Label>Crédito disponible (MXN)</Label>
-                <Input
+                <Label htmlFor={`${fieldId}-campo-20`}>Crédito disponible (MXN)</Label>
+                <Input id={`${fieldId}-campo-20`}
                   type="number"
                   min={0}
                   step="0.01"
@@ -468,20 +443,23 @@ export function TerceroFormDialog({
             </div>
             <div className="flex items-center gap-3">
               <Switch
+                id={`${fieldId}-factura`}
                 checked={!!f.requiere_factura}
                 onCheckedChange={(v) => set("requiere_factura", v)}
               />
-              <Label>Requiere factura</Label>
+              <Label htmlFor={`${fieldId}-factura`}>Requiere factura</Label>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="flex items-center gap-3">
                 <Switch
+                  id={`${fieldId}-iva`}
                   checked={!!f.retencion_iva}
                   onCheckedChange={(v) => set("retencion_iva", v)}
                 />
-                <Label>Retención IVA</Label>
+                <Label htmlFor={`${fieldId}-iva`}>Retención IVA</Label>
                 {f.retencion_iva && (
                   <Input
+                    aria-label="Porcentaje de retención IVA"
                     type="number"
                     className="w-24"
                     placeholder="%"
@@ -497,12 +475,14 @@ export function TerceroFormDialog({
               </div>
               <div className="flex items-center gap-3">
                 <Switch
+                  id={`${fieldId}-isr`}
                   checked={!!f.retencion_isr}
                   onCheckedChange={(v) => set("retencion_isr", v)}
                 />
-                <Label>Retención ISR</Label>
+                <Label htmlFor={`${fieldId}-isr`}>Retención ISR</Label>
                 {f.retencion_isr && (
                   <Input
+                    aria-label="Porcentaje de retención ISR"
                     type="number"
                     className="w-24"
                     placeholder="%"
@@ -519,12 +499,12 @@ export function TerceroFormDialog({
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div>
-                <Label>Banco</Label>
-                <Input value={f.banco ?? ""} onChange={(e) => set("banco", e.target.value)} />
+                <Label htmlFor={`${fieldId}-campo-21`}>Banco</Label>
+                <Input id={`${fieldId}-campo-21`} value={f.banco ?? ""} onChange={(e) => set("banco", e.target.value)} />
               </div>
               <div className="sm:col-span-2">
-                <Label>CLABE (18 dígitos)</Label>
-                <Input
+                <Label htmlFor={`${fieldId}-campo-22`}>CLABE (18 dígitos)</Label>
+                <Input id={`${fieldId}-campo-22`}
                   value={f.clabe ?? ""}
                   onChange={(e) => set("clabe", e.target.value.replace(/\D/g, ""))}
                   maxLength={18}
@@ -533,19 +513,44 @@ export function TerceroFormDialog({
               </div>
             </div>
             <div>
-              <Label>Beneficiario</Label>
-              <Input
+              <Label htmlFor={`${fieldId}-campo-23`}>Beneficiario</Label>
+              <Input id={`${fieldId}-campo-23`}
                 value={f.beneficiario ?? ""}
                 onChange={(e) => set("beneficiario", e.target.value)}
               />
             </div>
+            {showProveedor && (
+              <>
+                <div>
+                  <Label htmlFor={`${fieldId}-campo-24`}>Categoría de productos / servicios</Label>
+                  <Input id={`${fieldId}-campo-24`}
+                    value={f.categoria_productos ?? ""}
+                    onChange={(e) => set("categoria_productos", e.target.value)}
+                    placeholder="Ej. Materiales eléctricos, herramienta…"
+                  />
+                </div>
+                <div className="flex items-start gap-3">
+                  <Switch
+                    id={`${fieldId}-renta`}
+                    checked={!!f.disponible_renta}
+                    onCheckedChange={(v) => set("disponible_renta", v)}
+                  />
+                  <div>
+                    <Label htmlFor={`${fieldId}-renta`}>Disponible para rentas</Label>
+                    <p className="text-xs text-muted-foreground">
+                      Si se activa, este proveedor podrá seleccionarse al cotizar rentas.
+                    </p>
+                  </div>
+                </div>
+              </>
+            )}
           </Section>
 
           {showContratista && (
             <Section title="Contratista">
               <div>
-                <Label>Tipo de trabajos que realiza</Label>
-                <Input
+                <Label htmlFor={`${fieldId}-campo-25`}>Tipo de trabajos que realiza</Label>
+                <Input id={`${fieldId}-campo-25`}
                   value={f.tipo_trabajos ?? ""}
                   onChange={(e) => set("tipo_trabajos", e.target.value)}
                   placeholder="Ej. Albañilería, instalación eléctrica…"
@@ -553,12 +558,14 @@ export function TerceroFormDialog({
               </div>
               <div className="flex items-center gap-3">
                 <Switch
+                  id={`${fieldId}-garantia`}
                   checked={!!f.fondo_garantia}
                   onCheckedChange={(v) => set("fondo_garantia", v)}
                 />
-                <Label>Fondo de garantía</Label>
+                <Label htmlFor={`${fieldId}-garantia`}>Fondo de garantía</Label>
                 {f.fondo_garantia && (
                   <Input
+                    aria-label="Porcentaje de fondo de garantía"
                     type="number"
                     className="w-24"
                     placeholder="%"

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useId } from "react";
 import { useServerFn } from "@/lib/server-fn/client";
 import { toast } from "@/lib/toast";
 import {
@@ -26,6 +26,7 @@ type Props = {
 };
 
 export function RechazarGastoDialog({ gasto, onOpenChange, onDone }: Props) {
+  const fieldId = useId();
   const rechazar = useServerFn(rechazarGastoOficina);
   const [motivo, setMotivo] = useState("");
   const [saving, setSaving] = useState(false);
@@ -58,8 +59,8 @@ export function RechazarGastoDialog({ gasto, onOpenChange, onDone }: Props) {
           <DialogDescription>{gasto ? `${gasto.folio} · ${gasto.concepto}` : ""}</DialogDescription>
         </DialogHeader>
         <div className="space-y-2">
-          <Label>Motivo</Label>
-          <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} />
+          <Label htmlFor={`${fieldId}-motivo`}>Motivo</Label>
+          <Textarea id={`${fieldId}-motivo`} value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} />
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>

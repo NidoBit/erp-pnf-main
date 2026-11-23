@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useEffect, useRef } from "react";
+import { useState, useMemo, useEffect, useId, useRef } from "react";
 import { useServerFn } from "@/lib/server-fn/client";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
@@ -39,6 +39,7 @@ export function NuevoDestajoDialog({
   onClose: () => void;
   onCreated: (destajoId: string) => void;
 }) {
+  const fieldId = useId();
   const roles = useEffectiveRoles();
   const canManage = roles.includes("director") || roles.includes("administrativo");
 
@@ -106,11 +107,11 @@ export function NuevoDestajoDialog({
         </DialogHeader>
         <div className="space-y-3">
           <div>
-            <Label>Destajista</Label>
+            <Label htmlFor={`${fieldId}-destajista`}>Destajista</Label>
             <div className="flex items-center gap-2">
               <div className="flex-1">
                 <Select value={destajistaId} onValueChange={setDestajistaId}>
-                  <SelectTrigger>
+                  <SelectTrigger id={`${fieldId}-destajista`}>
                     <SelectValue
                       placeholder={trabsQ.isLoading ? "Cargando…" : "Selecciona un trabajador"}
                     />
@@ -142,16 +143,18 @@ export function NuevoDestajoDialog({
             )}
           </div>
           <div>
-            <Label>Nombre del destajo</Label>
+            <Label htmlFor={`${fieldId}-nombre`}>Nombre del destajo</Label>
             <Input
+              id={`${fieldId}-nombre`}
               value={nombre}
               onChange={(e) => setNombre(e.target.value)}
               placeholder="Ej. Albañilería planta baja"
             />
           </div>
           <div>
-            <Label>Descripción (opcional)</Label>
+            <Label htmlFor={`${fieldId}-descripcion`}>Descripción (opcional)</Label>
             <Textarea
+              id={`${fieldId}-descripcion`}
               value={descripcion}
               onChange={(e) => setDescripcion(e.target.value)}
               placeholder="Alcance general del destajo…"
@@ -164,15 +167,16 @@ export function NuevoDestajoDialog({
             </p>
 
             <div className="flex items-start gap-3">
-              <Switch checked={anticipoOn} onCheckedChange={setAnticipoOn} className="mt-1" />
+              <Switch id={`${fieldId}-anticipo`} checked={anticipoOn} onCheckedChange={setAnticipoOn} className="mt-1" />
               <div className="flex-1">
-                <Label className="text-sm">Requiere anticipo</Label>
+                <Label htmlFor={`${fieldId}-anticipo`} className="text-sm">Requiere anticipo</Label>
                 <p className="text-xs text-muted-foreground">
                   Se amortizará proporcionalmente al avance de cada estimación.
                 </p>
                 {anticipoOn && (
                   <div className="mt-2 flex items-center gap-2">
                     <Input
+                      aria-label="Porcentaje de anticipo"
                       type="number"
                       inputMode="decimal"
                       step="0.01"
@@ -190,15 +194,16 @@ export function NuevoDestajoDialog({
             </div>
 
             <div className="flex items-start gap-3">
-              <Switch checked={fondoOn} onCheckedChange={setFondoOn} className="mt-1" />
+              <Switch id={`${fieldId}-fondo`} checked={fondoOn} onCheckedChange={setFondoOn} className="mt-1" />
               <div className="flex-1">
-                <Label className="text-sm">Aplicar fondo de garantía</Label>
+                <Label htmlFor={`${fieldId}-fondo`} className="text-sm">Aplicar fondo de garantía</Label>
                 <p className="text-xs text-muted-foreground">
                   Se retendrá este % de cada estimación; podrás liberarlo parcialmente.
                 </p>
                 {fondoOn && (
                   <div className="mt-2 flex items-center gap-2">
                     <Input
+                      aria-label="Porcentaje de fondo de garantía"
                       type="number"
                       inputMode="decimal"
                       step="0.01"

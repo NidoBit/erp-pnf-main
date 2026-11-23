@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useId, useEffect, useState } from "react";
 import { useServerFn } from "@/lib/server-fn/client";
 import { useMutation } from "@tanstack/react-query";
 import { marcarLlegada } from "@/lib/api-client/rentas.functions";
@@ -47,6 +47,7 @@ export function MarcarLlegadaDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const fieldId = useId();
   const hoy = new Date().toISOString().slice(0, 10);
   const [llegada, setLlegada] = useState(hoy);
   const [fin, setFin] = useState(() => calcFin(hoy, periodicidad, periodosEstimados));
@@ -80,12 +81,12 @@ export function MarcarLlegadaDialog({
         </DialogHeader>
         <div className="space-y-3">
           <div>
-            <Label>Fecha de llegada</Label>
-            <Input type="date" value={llegada} onChange={(e) => setLlegada(e.target.value)} />
+            <Label htmlFor={`${fieldId}-1`}>Fecha de llegada</Label>
+            <Input id={`${fieldId}-1`} type="date" value={llegada} onChange={(e) => setLlegada(e.target.value)} />
           </div>
           <div>
-            <Label>Fecha fin programada</Label>
-            <Input
+            <Label htmlFor={`${fieldId}-2`}>Fecha fin programada</Label>
+            <Input id={`${fieldId}-2`}
               type="date"
               value={fin}
               onChange={(e) => {

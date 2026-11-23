@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useServerFn } from "@/lib/server-fn/client";
 import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { crearValeGasolina } from "@/lib/api-client/vales-gasolina.functions";
@@ -35,6 +35,7 @@ type Props = {
 };
 
 export function NuevoValeDialog({ open, onOpenChange, obraId = null, pickObra = false }: Props) {
+  const fieldId = useId();
   const qc = useQueryClient();
   const crear = useServerFn(crearValeGasolina);
   const listObrasFn = useServerFn(listObras);
@@ -72,7 +73,7 @@ export function NuevoValeDialog({ open, onOpenChange, obraId = null, pickObra = 
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="!h-auto !max-w-lg">
         <DialogHeader>
           <DialogTitle>Solicitar vale de gasolina</DialogTitle>
           <DialogDescription>
@@ -82,9 +83,9 @@ export function NuevoValeDialog({ open, onOpenChange, obraId = null, pickObra = 
         <div className="space-y-4">
           {pickObra && (
             <div className="space-y-1">
-              <Label>Obra</Label>
+              <Label htmlFor={`${fieldId}-obra`}>Obra</Label>
               <Select value={selObra} onValueChange={setSelObra}>
-                <SelectTrigger>
+                <SelectTrigger id={`${fieldId}-obra`}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -99,9 +100,9 @@ export function NuevoValeDialog({ open, onOpenChange, obraId = null, pickObra = 
             </div>
           )}
           <div className="space-y-1">
-            <Label>Tipo de combustible</Label>
+            <Label htmlFor={`${fieldId}-tipo`}>Tipo de combustible</Label>
             <Select value={tipo} onValueChange={(v) => setTipo(v as any)}>
-              <SelectTrigger>
+              <SelectTrigger id={`${fieldId}-tipo`}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -112,8 +113,9 @@ export function NuevoValeDialog({ open, onOpenChange, obraId = null, pickObra = 
             </Select>
           </div>
           <div className="space-y-1">
-            <Label>Monto solicitado (MXN)</Label>
+            <Label htmlFor={`${fieldId}-monto`}>Monto solicitado (MXN)</Label>
             <Input
+              id={`${fieldId}-monto`}
               type="number"
               min="0"
               step="0.01"
@@ -123,8 +125,9 @@ export function NuevoValeDialog({ open, onOpenChange, obraId = null, pickObra = 
             />
           </div>
           <div className="space-y-1">
-            <Label>Descripción del uso</Label>
+            <Label htmlFor={`${fieldId}-descripcion`}>Descripción del uso</Label>
             <Textarea
+              id={`${fieldId}-descripcion`}
               value={descripcion}
               onChange={(e) => setDescripcion(e.target.value)}
               placeholder="¿En qué se usará?"

@@ -128,7 +128,7 @@ export function RevisarReembolsoSheet({ open, onOpenChange, reembolsoId, onChang
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-full sm:max-w-2xl overflow-y-auto">
+      <SheetContent className="overflow-y-auto">
         <SheetHeader>
           <SheetTitle>{reemb?.folio ?? "Reembolso"}</SheetTitle>
           {reemb && (

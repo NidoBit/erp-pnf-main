@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useId } from "react";
 import { useServerFn } from "@/lib/server-fn/client";
 import { useMutation } from "@tanstack/react-query";
 import { solicitarFondoCajaChica } from "@/lib/api-client/caja-chica.functions";
@@ -36,6 +36,7 @@ export function SolicitarFondoDialog({
   disponible,
   onSaved,
 }: Props) {
+  const fieldId = useId();
   const [monto, setMonto] = useState("");
   const [notas, setNotas] = useState("");
 
@@ -108,8 +109,9 @@ export function SolicitarFondoDialog({
             </div>
           )}
           <div className="space-y-1">
-            <Label>Monto solicitado (MXN)</Label>
+            <Label htmlFor={`${fieldId}-monto`}>Monto solicitado (MXN)</Label>
             <Input
+              id={`${fieldId}-monto`}
               type="number"
               min="0"
               step="0.01"
@@ -120,8 +122,8 @@ export function SolicitarFondoDialog({
             />
           </div>
           <div className="space-y-1">
-            <Label>Notas (opcional)</Label>
-            <Textarea rows={2} value={notas} onChange={(e) => setNotas(e.target.value)} />
+            <Label htmlFor={`${fieldId}-notas`}>Notas (opcional)</Label>
+            <Textarea id={`${fieldId}-notas`} rows={2} value={notas} onChange={(e) => setNotas(e.target.value)} />
           </div>
         </div>
         <DialogFooter>

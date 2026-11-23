@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useId, useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@/lib/server-fn/client";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { toast } from "@/lib/toast";
@@ -62,6 +62,7 @@ export function RegistrarPagoCxPDialog({
   defaultCuentaTipo,
   restringirCuentaTipo,
 }: Props) {
+  const fieldId = useId();
   const hoy = new Date().toISOString().slice(0, 10);
   const fetchCuentas = useServerFn(listCuentas);
   const registrarFn = useServerFn(registrarPagoCxP);
@@ -163,9 +164,9 @@ export function RegistrarPagoCxPDialog({
           </div>
 
           <div>
-            <Label>Cuenta</Label>
+            <Label htmlFor={`${fieldId}-campo-1`}>Cuenta</Label>
             <Select value={cuentaId} onValueChange={handleCuentaChange}>
-              <SelectTrigger>
+              <SelectTrigger id={`${fieldId}-campo-1`}>
                 <SelectValue placeholder="Selecciona una cuenta…" />
               </SelectTrigger>
               <SelectContent>
@@ -187,7 +188,7 @@ export function RegistrarPagoCxPDialog({
               </SelectContent>
             </Select>
             {cuentaSel && excedeCuenta && (
-              <p className="text-xs text-rose-600 mt-1">
+              <p id={`${fieldId}-saldo-cuenta`} className="text-xs text-rose-600 mt-1">
                 El monto excede el saldo disponible ({formatMXN(Number(cuentaSel.saldo_actual))})
               </p>
             )}
@@ -195,8 +196,8 @@ export function RegistrarPagoCxPDialog({
 
           {cuentaSel && (
             <div>
-              <Label>Método de pago</Label>
-              <RadioGroup
+              <Label id={`${fieldId}-metodo`}>Método de pago</Label>
+              <RadioGroup aria-labelledby={`${fieldId}-metodo`}
                 value={metodo}
                 onValueChange={(v) => setMetodo(v as Metodo)}
                 className="flex gap-4 mt-2"
@@ -230,8 +231,10 @@ export function RegistrarPagoCxPDialog({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <Label>Monto</Label>
-              <Input
+              <Label htmlFor={`${fieldId}-campo-2`}>Monto</Label>
+              <Input id={`${fieldId}-campo-2`}
+                aria-invalid={excedeCxP || excedeCuenta}
+                aria-describedby={[excedeCxP && `${fieldId}-saldo-pendiente`, excedeCuenta && `${fieldId}-saldo-cuenta`].filter(Boolean).join(" ") || undefined}
                 type="number"
                 step="0.01"
                 min="0"
@@ -239,22 +242,22 @@ export function RegistrarPagoCxPDialog({
                 value={monto}
                 onChange={(e) => setMonto(e.target.value)}
               />
-              {excedeCxP && <p className="text-xs text-rose-600 mt-1">Excede el saldo pendiente</p>}
+              {excedeCxP && <p id={`${fieldId}-saldo-pendiente`} className="text-xs text-rose-600 mt-1">Excede el saldo pendiente</p>}
             </div>
             <div>
-              <Label>Fecha</Label>
-              <Input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} />
+              <Label htmlFor={`${fieldId}-campo-3`}>Fecha</Label>
+              <Input id={`${fieldId}-campo-3`} type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} />
             </div>
           </div>
 
           <div>
-            <Label>{refLabel}</Label>
-            <Input value={referencia} onChange={(e) => setReferencia(e.target.value)} />
+            <Label htmlFor={`${fieldId}-campo-4`}>{refLabel}</Label>
+            <Input id={`${fieldId}-campo-4`} value={referencia} onChange={(e) => setReferencia(e.target.value)} />
           </div>
 
           <div>
-            <Label>Notas (opcional)</Label>
-            <Textarea value={notas} onChange={(e) => setNotas(e.target.value)} rows={2} />
+            <Label htmlFor={`${fieldId}-campo-5`}>Notas (opcional)</Label>
+            <Textarea id={`${fieldId}-campo-5`} value={notas} onChange={(e) => setNotas(e.target.value)} rows={2} />
           </div>
         </div>
 

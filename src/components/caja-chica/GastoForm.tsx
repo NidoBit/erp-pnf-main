@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -49,6 +49,7 @@ export function GastoForm({
   onChange: (v: GastoFormValue) => void;
   obraId: string;
 }) {
+  const fieldId = useId();
   const companyId = useAuthStore((s) => s.profile?.company_id);
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
@@ -74,16 +75,18 @@ export function GastoForm({
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1">
-          <Label>Fecha</Label>
+          <Label htmlFor={`${fieldId}-fecha`}>Fecha</Label>
           <Input
+            id={`${fieldId}-fecha`}
             type="date"
             value={value.fecha}
             onChange={(e) => onChange({ ...value, fecha: e.target.value })}
           />
         </div>
         <div className="space-y-1">
-          <Label>Monto (MXN)</Label>
+          <Label htmlFor={`${fieldId}-monto`}>Monto (MXN)</Label>
           <Input
+            id={`${fieldId}-monto`}
             type="number"
             min="0"
             step="0.01"
@@ -94,28 +97,30 @@ export function GastoForm({
         </div>
       </div>
       <div className="space-y-1">
-        <Label>Concepto</Label>
+        <Label htmlFor={`${fieldId}-concepto`}>Concepto</Label>
         <Input
+          id={`${fieldId}-concepto`}
           value={value.concepto}
           onChange={(e) => onChange({ ...value, concepto: e.target.value })}
           placeholder="p.ej. Gasolina, agua, papelería…"
         />
       </div>
       <div className="space-y-1">
-        <Label>Descripción / ¿En qué se usó?</Label>
+        <Label htmlFor={`${fieldId}-descripcion`}>Descripción / ¿En qué se usó?</Label>
         <Textarea
+          id={`${fieldId}-descripcion`}
           rows={3}
           value={value.descripcion}
           onChange={(e) => onChange({ ...value, descripcion: e.target.value })}
         />
       </div>
       <div className="space-y-1">
-        <Label>Tipo de comprobante</Label>
+        <Label htmlFor={`${fieldId}-comprobante`}>Tipo de comprobante</Label>
         <Select
           value={value.tipoComprobante}
           onValueChange={(v) => onChange({ ...value, tipoComprobante: v as any })}
         >
-          <SelectTrigger>
+          <SelectTrigger id={`${fieldId}-comprobante`}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -138,13 +143,14 @@ export function GastoForm({
         )}
       </div>
       <div className="space-y-1">
-        <Label>Evidencia (foto)</Label>
+        <Label htmlFor={value.evidenciaUrl ? undefined : `${fieldId}-evidencia`}>Evidencia (foto)</Label>
         {value.evidenciaUrl ? (
           <div className="flex items-center justify-between border rounded p-2 text-sm">
             <span className="truncate">{value.evidenciaUrl.split("/").pop()}</span>
             <Button
               variant="ghost"
               size="sm"
+              aria-label="Quitar evidencia"
               onClick={() => onChange({ ...value, evidenciaUrl: null })}
             >
               <X className="w-4 h-4" />
@@ -153,6 +159,7 @@ export function GastoForm({
         ) : (
           <div className="flex items-center gap-2">
             <Input
+              id={`${fieldId}-evidencia`}
               ref={fileRef}
               type="file"
               accept="image/*"

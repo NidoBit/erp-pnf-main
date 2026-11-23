@@ -157,7 +157,7 @@ export function CapturaOrdenCambioDestajoSheet({
 
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()}>
-      <SheetContent ref={sacudirRef} side="right" className="w-full sm:max-w-5xl overflow-y-auto">
+      <SheetContent ref={sacudirRef} side="right" className="overflow-y-auto">
         <SheetHeader>
           <SheetTitle>
             {presupuesto?.nombre ?? "Orden de cambio"}
@@ -213,7 +213,7 @@ export function CapturaOrdenCambioDestajoSheet({
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((r) => {
+                  {rows.map((r, index) => {
                     const claveTrim = r.clave.trim();
                     const errs = erroresPorClave.get(claveTrim) ?? [];
                     const esPadre = claveTrim !== "" && clavesPadre.has(claveTrim);
@@ -231,6 +231,7 @@ export function CapturaOrdenCambioDestajoSheet({
                       >
                         <td className="p-1">
                           <Input
+                            aria-label={`Clave, renglón ${index + 1}`}
                             value={r.clave}
                             disabled={!editable}
                             onChange={(e) => updateRow(r._id, { clave: e.target.value })}
@@ -247,7 +248,7 @@ export function CapturaOrdenCambioDestajoSheet({
                               })
                             }
                           >
-                            <SelectTrigger className="h-8">
+                            <SelectTrigger aria-label={`Tipo de movimiento, renglón ${index + 1}`} className="h-8">
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
@@ -259,6 +260,7 @@ export function CapturaOrdenCambioDestajoSheet({
                         </td>
                         <td className="p-1">
                           <Input
+                            aria-label={`Concepto, renglón ${index + 1}`}
                             value={r.concepto ?? ""}
                             disabled={!editable || r.tipo_movimiento !== "adicion"}
                             onChange={(e) => updateRow(r._id, { concepto: e.target.value })}
@@ -279,6 +281,7 @@ export function CapturaOrdenCambioDestajoSheet({
                           <>
                             <td className="p-1">
                               <Input
+                                aria-label={`Unidad, renglón ${index + 1}`}
                                 value={r.unidad ?? ""}
                                 disabled={!editable}
                                 onChange={(e) => updateRow(r._id, { unidad: e.target.value })}
@@ -287,6 +290,7 @@ export function CapturaOrdenCambioDestajoSheet({
                             </td>
                             <td className="p-1">
                               <Input
+                                aria-label={`Cantidad, renglón ${index + 1}`}
                                 type="number"
                                 value={r.cantidad ?? ""}
                                 disabled={!editable}
@@ -300,6 +304,7 @@ export function CapturaOrdenCambioDestajoSheet({
                             </td>
                             <td className="p-1">
                               <Input
+                                aria-label={`Precio unitario, renglón ${index + 1}`}
                                 type="number"
                                 value={r.precio_unitario ?? ""}
                                 disabled={!editable}

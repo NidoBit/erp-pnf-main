@@ -315,7 +315,23 @@ export function CatalogoClientesModule({ initialClienteId }: { initialClienteId?
                       onClick={() => setDetalleId(c.id)}
                     >
                       <TableCell className="font-medium whitespace-nowrap max-w-[240px]">
-                        <TruncatedCell>{c.razon_social}</TruncatedCell>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <button
+                              type="button"
+                              className="block max-w-full truncate text-left text-primary-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                setDetalleId(c.id);
+                              }}
+                            >
+                              {c.razon_social}
+                            </button>
+                          </TooltipTrigger>
+                          <TooltipContent side="top" align="start" className="max-w-md whitespace-normal break-words">
+                            {c.razon_social}
+                          </TooltipContent>
+                        </Tooltip>
                       </TableCell>
                       <TableCell className="font-mono text-xs whitespace-nowrap">{c.rfc}</TableCell>
                       <TableCell className="whitespace-nowrap">

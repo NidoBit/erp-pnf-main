@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useId } from "react";
 import { useServerFn } from "@/lib/server-fn/client";
 import { useMutation } from "@tanstack/react-query";
 import { entregarFondoCajaChica } from "@/lib/api-client/caja-chica.functions";
@@ -24,6 +24,7 @@ type Props = {
 };
 
 export function EntregarFondoDialog({ open, onOpenChange, fondo, onSaved }: Props) {
+  const fieldId = useId();
   const [monto, setMonto] = useState("");
 
   useEffect(() => {
@@ -56,8 +57,9 @@ export function EntregarFondoDialog({ open, onOpenChange, fondo, onSaved }: Prop
         </DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1">
-            <Label>Monto entregado (MXN)</Label>
+            <Label htmlFor={`${fieldId}-monto`}>Monto entregado (MXN)</Label>
             <Input
+              id={`${fieldId}-monto`}
               type="number"
               min="0"
               step="0.01"

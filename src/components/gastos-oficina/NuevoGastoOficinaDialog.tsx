@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useServerFn } from "@/lib/server-fn/client";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "@/lib/toast";
@@ -33,6 +33,7 @@ type Props = {
 };
 
 export function NuevoGastoOficinaDialog({ open, onOpenChange, onCreated }: Props) {
+  const fieldId = useId();
   const crear = useServerFn(crearGastoOficina);
   const fetchProveedores = useServerFn(listProveedores);
   const provQ = useQuery({
@@ -105,9 +106,9 @@ export function NuevoGastoOficinaDialog({ open, onOpenChange, onCreated }: Props
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <Label>Tipo</Label>
+              <Label htmlFor={`${fieldId}-tipo`}>Tipo</Label>
               <Select value={tipo} onValueChange={(v) => setTipo(v as any)}>
-                <SelectTrigger>
+                <SelectTrigger id={`${fieldId}-tipo`}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -118,8 +119,9 @@ export function NuevoGastoOficinaDialog({ open, onOpenChange, onCreated }: Props
               </Select>
             </div>
             <div>
-              <Label>Monto</Label>
+              <Label htmlFor={`${fieldId}-monto`}>Monto</Label>
               <Input
+                id={`${fieldId}-monto`}
                 type="number"
                 step="0.01"
                 value={monto}
@@ -129,17 +131,18 @@ export function NuevoGastoOficinaDialog({ open, onOpenChange, onCreated }: Props
             </div>
           </div>
           <div>
-            <Label>Concepto</Label>
+            <Label htmlFor={`${fieldId}-concepto`}>Concepto</Label>
             <Input
+              id={`${fieldId}-concepto`}
               value={concepto}
               onChange={(e) => setConcepto(e.target.value)}
               placeholder="Ej. CFE recibo abril 2026"
             />
           </div>
           <div>
-            <Label>Proveedor</Label>
+            <Label htmlFor={`${fieldId}-proveedor`}>Proveedor</Label>
             <Select value={proveedorId} onValueChange={setProveedorId}>
-              <SelectTrigger>
+              <SelectTrigger id={`${fieldId}-proveedor`}>
                 <SelectValue placeholder={provQ.isLoading ? "Cargando…" : "Selecciona proveedor"} />
               </SelectTrigger>
               <SelectContent>
@@ -153,21 +156,22 @@ export function NuevoGastoOficinaDialog({ open, onOpenChange, onCreated }: Props
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <Label>Fecha del gasto</Label>
+              <Label htmlFor={`${fieldId}-fecha-gasto`}>Fecha del gasto</Label>
               <Input
+                id={`${fieldId}-fecha-gasto`}
                 type="date"
                 value={fechaGasto}
                 onChange={(e) => setFechaGasto(e.target.value)}
               />
             </div>
             <div>
-              <Label>Fecha requerida de pago</Label>
-              <Input type="date" value={fechaPago} onChange={(e) => setFechaPago(e.target.value)} />
+              <Label htmlFor={`${fieldId}-fecha-pago`}>Fecha requerida de pago</Label>
+              <Input id={`${fieldId}-fecha-pago`} type="date" value={fechaPago} onChange={(e) => setFechaPago(e.target.value)} />
             </div>
           </div>
           <div>
-            <Label>Notas</Label>
-            <Textarea value={notas} onChange={(e) => setNotas(e.target.value)} rows={2} />
+            <Label htmlFor={`${fieldId}-notas`}>Notas</Label>
+            <Textarea id={`${fieldId}-notas`} value={notas} onChange={(e) => setNotas(e.target.value)} rows={2} />
           </div>
         </div>
         <DialogFooter>

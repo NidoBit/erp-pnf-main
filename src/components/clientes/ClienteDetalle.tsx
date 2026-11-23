@@ -68,7 +68,7 @@ export function ClienteDetalle({
   return (
     <>
       <Sheet open={open} onOpenChange={(o) => !o && onClose()}>
-        <SheetContent side="right" className="w-full sm:max-w-2xl lg:max-w-3xl overflow-y-auto">
+        <SheetContent side="right" className="overflow-y-auto">
           <SheetHeader>
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">

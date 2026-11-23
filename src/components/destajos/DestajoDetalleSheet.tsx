@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useServerFn } from "@/lib/server-fn/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -152,7 +152,7 @@ export function DestajoDetalleSheet({
 
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()}>
-      <SheetContent side="right" className="w-full sm:max-w-5xl overflow-y-auto">
+      <SheetContent side="right" className="overflow-y-auto">
         <SheetHeader>
           <SheetTitle className="flex items-center gap-2 flex-wrap">
             {destajo?.nombre ?? "Destajo"}
@@ -426,6 +426,7 @@ function RechazarDialog({
   onClose: () => void;
   onConfirm: (motivo: string) => void;
 }) {
+  const fieldId = useId();
   const [motivo, setMotivo] = useState("");
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -434,8 +435,9 @@ function RechazarDialog({
           <DialogTitle>Rechazar {presupuesto.nombre}</DialogTitle>
         </DialogHeader>
         <div>
-          <Label>Motivo del rechazo</Label>
+          <Label htmlFor={`${fieldId}-motivo`}>Motivo del rechazo</Label>
           <Textarea
+            id={`${fieldId}-motivo`}
             value={motivo}
             onChange={(e) => setMotivo(e.target.value)}
             placeholder="Explica por qué se rechaza…"
@@ -465,6 +467,7 @@ function CrearOcDialog({
   onClose: () => void;
   onCreated: (id: string) => void;
 }) {
+  const fieldId = useId();
   const [nombre, setNombre] = useState(`Orden de cambio ${numeroSugerido}`);
   const [descripcion, setDescripcion] = useState("");
   const crear = useServerFn(crearOrdenCambioDestajo);
@@ -481,12 +484,12 @@ function CrearOcDialog({
         </DialogHeader>
         <div className="space-y-3">
           <div>
-            <Label>Nombre</Label>
-            <Input value={nombre} onChange={(e) => setNombre(e.target.value)} />
+            <Label htmlFor={`${fieldId}-nombre`}>Nombre</Label>
+            <Input id={`${fieldId}-nombre`} value={nombre} onChange={(e) => setNombre(e.target.value)} />
           </div>
           <div>
-            <Label>Motivo / descripción</Label>
-            <Textarea value={descripcion} onChange={(e) => setDescripcion(e.target.value)} />
+            <Label htmlFor={`${fieldId}-descripcion`}>Motivo / descripción</Label>
+            <Textarea id={`${fieldId}-descripcion`} value={descripcion} onChange={(e) => setDescripcion(e.target.value)} />
           </div>
         </div>
         <DialogFooter>
@@ -522,6 +525,7 @@ function TerminosTab({
   canEdit: boolean;
   onChanged: () => void;
 }) {
+  const fieldId = useId();
   const qc = useQueryClient();
   const fetchAnt = useServerFn(getDestajoAnticipo);
   const antQ = useQuery({
@@ -685,8 +689,9 @@ function TerminosTab({
               </div>
             </div>
             <div>
-              <Label className="text-sm">Notas para administrativo (opcional)</Label>
+              <Label htmlFor={`${fieldId}-notas`} className="text-sm">Notas para administrativo (opcional)</Label>
               <Textarea
+                id={`${fieldId}-notas`}
                 value={solicitNotas}
                 onChange={(e) => setSolicitNotas(e.target.value)}
                 rows={3}
@@ -728,8 +733,9 @@ function TerminosTab({
       ) : (
         <Card className="p-4 space-y-3">
           <div>
-            <Label className="text-sm">Anticipo (%)</Label>
+            <Label htmlFor={`${fieldId}-anticipo`} className="text-sm">Anticipo (%)</Label>
             <Input
+              id={`${fieldId}-anticipo`}
               type="number"
               inputMode="decimal"
               step="0.01"
@@ -741,8 +747,9 @@ function TerminosTab({
             />
           </div>
           <div>
-            <Label className="text-sm">Fondo de garantía (%)</Label>
+            <Label htmlFor={`${fieldId}-fondo`} className="text-sm">Fondo de garantía (%)</Label>
             <Input
+              id={`${fieldId}-fondo`}
               type="number"
               inputMode="decimal"
               step="0.01"

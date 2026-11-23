@@ -169,7 +169,18 @@ export function CuentasTab() {
             )}
             {cuentas.map((c) => (
               <TableRow key={c.id} className="cursor-pointer" onClick={() => setDetalle(c)}>
-                <TableCell className="font-medium">{c.nombre}</TableCell>
+                <TableCell className="font-medium">
+                  <button
+                    type="button"
+                    className="text-left text-primary-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setDetalle(c);
+                    }}
+                  >
+                    {c.nombre}
+                  </button>
+                </TableCell>
                 <TableCell>
                   <Badge variant={c.tipo === "bancaria" ? "default" : "secondary"}>
                     {c.tipo === "bancaria" ? "Bancaria" : "Caja fuerte"}
@@ -334,8 +345,9 @@ function CuentaFormDialog({
         <div className="space-y-4">
           {!editing && (
             <div className="space-y-2">
-              <Label>Tipo de cuenta</Label>
+              <Label id="tipo-cuenta-label">Tipo de cuenta</Label>
               <RadioGroup
+                aria-labelledby="tipo-cuenta-label"
                 value={tipo}
                 onValueChange={(v) => setTipo(v as "bancaria" | "caja_fuerte")}
                 className="grid grid-cols-2 gap-2"
@@ -470,7 +482,7 @@ function CuentaDetalleSheet({ cuenta, onClose }: { cuenta: Cuenta | null; onClos
 
   return (
     <Sheet open={!!cuenta} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="w-full sm:max-w-lg overflow-y-auto">
+      <SheetContent className="overflow-y-auto">
         <SheetHeader>
           <SheetTitle>{cuenta?.nombre}</SheetTitle>
         </SheetHeader>

@@ -112,6 +112,7 @@ export function AsignarTrabajadoresDialog({
         <div className="relative">
           <Search className="absolute left-2 top-2.5 size-4 text-muted-foreground" />
           <Input
+            aria-label="Buscar trabajador"
             className="pl-8"
             placeholder="Buscar trabajador…"
             value={filter}

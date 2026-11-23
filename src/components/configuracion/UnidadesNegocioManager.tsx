@@ -72,7 +72,12 @@ export function UnidadesNegocioManager() {
           value={nuevo}
           onChange={(e) => setNuevo(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && nuevo.trim()) {
+            if (
+              e.key === "Enter" &&
+              !e.nativeEvent.isComposing &&
+              e.nativeEvent.keyCode !== 229 &&
+              nuevo.trim()
+            ) {
               e.preventDefault();
               create.mutate({ data: { nombre: nuevo.trim() } });
             }

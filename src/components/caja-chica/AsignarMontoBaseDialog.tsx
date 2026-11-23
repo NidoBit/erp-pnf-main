@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useId } from "react";
 import { useServerFn } from "@/lib/server-fn/client";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { setMontoBaseCajaChica } from "@/lib/api-client/caja-chica.functions";
@@ -33,6 +33,7 @@ type Props = {
 };
 
 export function AsignarMontoBaseDialog({ open, onOpenChange, obraId, onSaved }: Props) {
+  const fieldId = useId();
   const fetchObra = useServerFn(getObraDashboard);
   const obraQ = useQuery({
     queryKey: ["obra-dashboard", obraId],
@@ -83,9 +84,9 @@ export function AsignarMontoBaseDialog({ open, onOpenChange, obraId, onSaved }: 
         </DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1">
-            <Label>Residente</Label>
+            <Label htmlFor={`${fieldId}-residente`}>Residente</Label>
             <Select value={residenteId} onValueChange={setResidenteId}>
-              <SelectTrigger>
+              <SelectTrigger id={`${fieldId}-residente`}>
                 <SelectValue placeholder="Selecciona…" />
               </SelectTrigger>
               <SelectContent>
@@ -98,8 +99,9 @@ export function AsignarMontoBaseDialog({ open, onOpenChange, obraId, onSaved }: 
             </Select>
           </div>
           <div className="space-y-1">
-            <Label>Monto base (MXN)</Label>
+            <Label htmlFor={`${fieldId}-monto`}>Monto base (MXN)</Label>
             <Input
+              id={`${fieldId}-monto`}
               type="number"
               min="0"
               step="0.01"

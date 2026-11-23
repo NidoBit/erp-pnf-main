@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { useServerFn } from "@/lib/server-fn/client";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { toast } from "@/lib/toast";
@@ -53,6 +53,7 @@ interface Props {
 }
 
 export function RegistrarPagoValesGasolinaDialog({ vales, open, onOpenChange, onSaved }: Props) {
+  const fieldId = useId();
   const hoy = new Date().toISOString().slice(0, 10);
   const fetchCuentas = useServerFn(listCuentas);
   const pagarFn = useServerFn(pagarValesGasolina);
@@ -151,9 +152,9 @@ export function RegistrarPagoValesGasolinaDialog({ vales, open, onOpenChange, on
           </div>
 
           <div>
-            <Label>Cuenta</Label>
+            <Label htmlFor={`${fieldId}-campo-1`}>Cuenta</Label>
             <Select value={cuentaId} onValueChange={handleCuentaChange}>
-              <SelectTrigger>
+              <SelectTrigger id={`${fieldId}-campo-1`}>
                 <SelectValue placeholder="Selecciona una cuenta…" />
               </SelectTrigger>
               <SelectContent>
@@ -179,8 +180,8 @@ export function RegistrarPagoValesGasolinaDialog({ vales, open, onOpenChange, on
 
           {cuentaSel && (
             <div>
-              <Label>Método de pago</Label>
-              <RadioGroup
+              <Label id={`${fieldId}-metodo`}>Método de pago</Label>
+              <RadioGroup aria-labelledby={`${fieldId}-metodo`}
                 value={metodo}
                 onValueChange={(v) => setMetodo(v as Metodo)}
                 className="flex gap-4 mt-2"
@@ -213,18 +214,18 @@ export function RegistrarPagoValesGasolinaDialog({ vales, open, onOpenChange, on
           )}
 
           <div>
-            <Label>Fecha</Label>
-            <Input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} />
+            <Label htmlFor={`${fieldId}-campo-2`}>Fecha</Label>
+            <Input id={`${fieldId}-campo-2`} type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} />
           </div>
 
           <div>
-            <Label>{refLabel}</Label>
-            <Input value={referencia} onChange={(e) => setReferencia(e.target.value)} />
+            <Label htmlFor={`${fieldId}-campo-3`}>{refLabel}</Label>
+            <Input id={`${fieldId}-campo-3`} value={referencia} onChange={(e) => setReferencia(e.target.value)} />
           </div>
 
           <div>
-            <Label>Notas (opcional)</Label>
-            <Textarea value={notas} onChange={(e) => setNotas(e.target.value)} rows={2} />
+            <Label htmlFor={`${fieldId}-campo-4`}>Notas (opcional)</Label>
+            <Textarea id={`${fieldId}-campo-4`} value={notas} onChange={(e) => setNotas(e.target.value)} rows={2} />
           </div>
         </div>
 

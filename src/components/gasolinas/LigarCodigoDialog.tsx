@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useServerFn } from "@/lib/server-fn/client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ligarCodigoVale } from "@/lib/api-client/vales-gasolina.functions";
@@ -25,6 +25,7 @@ type Props = {
 };
 
 export function LigarCodigoDialog({ open, onOpenChange, vale }: Props) {
+  const fieldId = useId();
   const qc = useQueryClient();
   const ligar = useServerFn(ligarCodigoVale);
   const [codigo, setCodigo] = useState("");
@@ -53,8 +54,9 @@ export function LigarCodigoDialog({ open, onOpenChange, vale }: Props) {
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-1">
-          <Label>Código del vale</Label>
+          <Label htmlFor={`${fieldId}-codigo`}>Código del vale</Label>
           <Input
+            id={`${fieldId}-codigo`}
             value={codigo}
             onChange={(e) => setCodigo(e.target.value)}
             placeholder="Ej. VL-00012345"

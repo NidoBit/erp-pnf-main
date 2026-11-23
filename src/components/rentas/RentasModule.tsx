@@ -145,21 +145,22 @@ export function RentasModule({ obraId }: { obraId: string }) {
                   return (
                     <tr
                       key={r.id}
-                      role="button"
-                      tabIndex={0}
                       onClick={handleOpen}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          handleOpen();
-                        }
-                      }}
-                      className="border-t border-border cursor-pointer hover:bg-muted/40 focus:bg-muted/40 focus:outline-none"
+                      className="border-t border-border cursor-pointer hover:bg-muted/40"
                     >
                       <td className="py-2 px-3 tabular-nums align-middle">{r.numero}</td>
                       <td className="py-2 px-3 align-middle">
                         <div className="truncate">
-                          <span className="font-medium">{r.equipo}</span>
+                          <button
+                            type="button"
+                            className="font-medium text-primary-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              handleOpen();
+                            }}
+                          >
+                            {r.equipo}
+                          </button>
                           <span className="text-xs text-muted-foreground">
                             {" · "}
                             {r.cantidad > 1 ? `${r.cantidad}u · ` : ""}

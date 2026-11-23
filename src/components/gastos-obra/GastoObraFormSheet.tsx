@@ -1,11 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { useServerFn } from "@/lib/server-fn/client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/lib/toast";
 import { Plus, Trash2, Upload, FileText } from "lucide-react";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -53,6 +58,7 @@ function emptyPartida(): Partida {
 }
 
 export function GastoObraFormSheet({ obraId, open, onOpenChange, gastoId }: Props) {
+  const fieldId = useId();
   const qc = useQueryClient();
   const fetchTerceros = useServerFn(listTerceros);
   const fetchInsumos = useServerFn(listInsumos);
@@ -209,18 +215,18 @@ export function GastoObraFormSheet({ obraId, open, onOpenChange, gastoId }: Prop
     proveedores.find((p) => p.id === proveedorId)?.razon_social ?? "Selecciona proveedor";
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full sm:max-w-2xl overflow-y-auto">
-        <SheetHeader>
-          <SheetTitle>{gastoId ? "Editar gasto de obra" : "Nuevo gasto de obra"}</SheetTitle>
-        </SheetHeader>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-3xl">
+        <DialogHeader>
+          <DialogTitle>{gastoId ? "Editar gasto de obra" : "Nuevo gasto de obra"}</DialogTitle>
+        </DialogHeader>
 
         <div className="space-y-4 px-4 pb-8">
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label>Tipo de gasto *</Label>
+              <Label htmlFor={`${fieldId}-tipo`}>Tipo de gasto *</Label>
               <Select value={tipo} onValueChange={(v) => setTipo(v as any)}>
-                <SelectTrigger>
+                <SelectTrigger id={`${fieldId}-tipo`}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -230,17 +236,17 @@ export function GastoObraFormSheet({ obraId, open, onOpenChange, gastoId }: Prop
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label>Fecha *</Label>
-              <Input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} />
+              <Label htmlFor={`${fieldId}-fecha`}>Fecha *</Label>
+              <Input id={`${fieldId}-fecha`} type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} />
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <Label>Proveedor *</Label>
+            <Label id={`${fieldId}-proveedor-label`} htmlFor={`${fieldId}-proveedor`}>Proveedor *</Label>
             <Popover open={provOpen} onOpenChange={setProvOpen}>
               <PopoverTrigger asChild>
-                <Button variant="outline" className="w-full justify-start font-normal">
-                  {proveedorLabel}
+                <Button id={`${fieldId}-proveedor`} aria-labelledby={`${fieldId}-proveedor-label ${fieldId}-proveedor-valor`} variant="outline" className="w-full justify-start font-normal">
+                  <span id={`${fieldId}-proveedor-valor`}>{proveedorLabel}</span>
                 </Button>
               </PopoverTrigger>
               <PopoverContent
@@ -249,7 +255,7 @@ export function GastoObraFormSheet({ obraId, open, onOpenChange, gastoId }: Prop
                 onTouchMove={(e) => e.stopPropagation()}
               >
                 <Command>
-                  <CommandInput placeholder="Buscar por razón social o nombre comercial..." />
+                  <CommandInput aria-label="Buscar proveedor" placeholder="Buscar por razón social o nombre comercial..." />
                   <CommandList>
                     <CommandEmpty>Sin resultados</CommandEmpty>
                     <CommandGroup>
@@ -278,8 +284,9 @@ export function GastoObraFormSheet({ obraId, open, onOpenChange, gastoId }: Prop
           </div>
 
           <div className="space-y-1.5">
-            <Label>Concepto *</Label>
+            <Label htmlFor={`${fieldId}-concepto`}>Concepto *</Label>
             <Input
+              id={`${fieldId}-concepto`}
               value={concepto}
               onChange={(e) => setConcepto(e.target.value)}
               placeholder="Ej. Visita de topografía / Viaje de arena"
@@ -288,9 +295,9 @@ export function GastoObraFormSheet({ obraId, open, onOpenChange, gastoId }: Prop
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label>Comprobante *</Label>
+              <Label htmlFor={`${fieldId}-comprobante`}>Comprobante *</Label>
               <Select value={tipoComprobante} onValueChange={(v) => setTipoComprobante(v as any)}>
-                <SelectTrigger>
+                <SelectTrigger id={`${fieldId}-comprobante`}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -306,15 +313,27 @@ export function GastoObraFormSheet({ obraId, open, onOpenChange, gastoId }: Prop
               </p>
             </div>
             <div className="space-y-1.5">
-              <Label>Monto total *</Label>
-              <Input
-                type="number"
-                step="0.01"
-                min="0"
-                value={monto}
-                disabled={tipo === "material"}
-                onChange={(e) => setMonto(e.target.value)}
-              />
+              <Label htmlFor={`${fieldId}-monto`}>Monto total *</Label>
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
+                  $
+                </span>
+                <Input
+                  id={`${fieldId}-monto`}
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={monto}
+                  disabled={tipo === "material"}
+                  className="pl-7"
+                  onChange={(e) => setMonto(e.target.value)}
+                  onBlur={() => {
+                    if (!monto.trim()) return;
+                    const value = Number(monto);
+                    if (Number.isFinite(value)) setMonto(value.toFixed(2));
+                  }}
+                />
+              </div>
               {tipo === "material" && (
                 <p className="text-xs text-muted-foreground">
                   Calculado de las partidas: {formatMXN(totalPartidas)}
@@ -325,9 +344,10 @@ export function GastoObraFormSheet({ obraId, open, onOpenChange, gastoId }: Prop
 
           {tipoComprobante !== "ninguno" && (
             <div className="space-y-1.5">
-              <Label>Archivo del comprobante *</Label>
+              <Label htmlFor={`${fieldId}-archivo`}>Archivo del comprobante *</Label>
               <div className="flex items-center gap-2">
                 <Input
+                  id={`${fieldId}-archivo`}
                   type="file"
                   accept="image/*,application/pdf"
                   onChange={(e) => setFile(e.target.files?.[0] ?? null)}
@@ -364,7 +384,7 @@ export function GastoObraFormSheet({ obraId, open, onOpenChange, gastoId }: Prop
                         )
                       }
                     >
-                      <SelectTrigger>
+                      <SelectTrigger aria-label={`Insumo de la partida ${i + 1}`}>
                         <SelectValue placeholder="Insumo" />
                       </SelectTrigger>
                       <SelectContent>
@@ -378,6 +398,7 @@ export function GastoObraFormSheet({ obraId, open, onOpenChange, gastoId }: Prop
                   </div>
                   <div className="col-span-2">
                     <Input
+                      aria-label={`Cantidad de la partida ${i + 1}`}
                       type="number"
                       step="0.001"
                       min="0"
@@ -392,6 +413,7 @@ export function GastoObraFormSheet({ obraId, open, onOpenChange, gastoId }: Prop
                   </div>
                   <div className="col-span-3">
                     <Input
+                      aria-label={`Precio unitario de la partida ${i + 1}`}
                       type="number"
                       step="0.01"
                       min="0"
@@ -422,8 +444,8 @@ export function GastoObraFormSheet({ obraId, open, onOpenChange, gastoId }: Prop
           )}
 
           <div className="space-y-1.5">
-            <Label>Notas</Label>
-            <Textarea value={notas} onChange={(e) => setNotas(e.target.value)} rows={2} />
+            <Label htmlFor={`${fieldId}-notas`}>Notas</Label>
+            <Textarea id={`${fieldId}-notas`} value={notas} onChange={(e) => setNotas(e.target.value)} rows={2} />
           </div>
 
           <div className="flex justify-end gap-2 pt-2">
@@ -442,7 +464,7 @@ export function GastoObraFormSheet({ obraId, open, onOpenChange, gastoId }: Prop
             </Button>
           </div>
         </div>
-      </SheetContent>
-    </Sheet>
+      </DialogContent>
+    </Dialog>
   );
 }

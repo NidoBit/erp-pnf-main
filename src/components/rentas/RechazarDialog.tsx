@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -23,6 +23,7 @@ export function RechazarDialog({
   onConfirm: (motivo: string) => void;
   pending?: boolean;
 }) {
+  const fieldId = useId();
   const [motivo, setMotivo] = useState("");
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -31,8 +32,8 @@ export function RechazarDialog({
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
         <div>
-          <Label>Motivo del rechazo</Label>
-          <Textarea
+          <Label htmlFor={`${fieldId}-1`}>Motivo del rechazo</Label>
+          <Textarea id={`${fieldId}-1`}
             value={motivo}
             onChange={(e) => setMotivo(e.target.value)}
             placeholder="Explica por qué se rechaza…"

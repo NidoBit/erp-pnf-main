@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useId } from "react";
 import { useServerFn } from "@/lib/server-fn/client";
 import { useMutation } from "@tanstack/react-query";
 import { reponerReembolsoCajaChica } from "@/lib/api-client/caja-chica.functions";
@@ -26,6 +26,7 @@ type Props = {
 };
 
 export function ReponerReembolsoDialog({ open, onOpenChange, reembolso, onSaved }: Props) {
+  const fieldId = useId();
   const [monto, setMonto] = useState("");
 
   useEffect(() => {
@@ -61,8 +62,9 @@ export function ReponerReembolsoDialog({ open, onOpenChange, reembolso, onSaved 
         </DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1">
-            <Label>Monto reembolsado (MXN)</Label>
+            <Label htmlFor={`${fieldId}-monto`}>Monto reembolsado (MXN)</Label>
             <Input
+              id={`${fieldId}-monto`}
               type="number"
               min="0"
               step="0.01"

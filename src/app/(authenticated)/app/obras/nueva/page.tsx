@@ -1,7 +1,7 @@
 "use client";
 
 import { Link, useNavigate } from "@/lib/navigation";
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useServerFn } from "@/lib/server-fn/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { crearObra, listCompanyUsers } from "@/lib/api-client/obras.functions";
@@ -63,6 +63,12 @@ function NuevaObra() {
   const puedeAsignarEquipo = can("obras.asignar_team");
 
   const [step, setStep] = useState<1 | 2>(1);
+  const stepHeading = useRef<HTMLHeadingElement>(null);
+  const previousStep = useRef(step);
+  useEffect(() => {
+    if (previousStep.current !== step) stepHeading.current?.focus();
+    previousStep.current = step;
+  }, [step]);
 
   // Step 1
   const [nombre, setNombre] = useState("");
@@ -170,6 +176,7 @@ function NuevaObra() {
 
       {step === 1 && (
         <Card className="p-6 space-y-4">
+          <h2 ref={stepHeading} tabIndex={-1} className="sr-only">Datos generales</h2>
           <div>
             <Label htmlFor="nombre">Nombre de la obra *</Label>
             <Input id="nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} />
@@ -247,7 +254,7 @@ function NuevaObra() {
         <Card className="p-6 space-y-6">
           <div>
             <div className="flex items-center justify-between mb-3">
-              <Label>Equipo asignado *</Label>
+              <h2 ref={stepHeading} tabIndex={-1} className="text-sm font-medium">Equipo asignado *</h2>
               <div className="flex items-center gap-2">
                 <Button variant="outline" size="sm" onClick={() => setInvitingUser(true)}>
                   <Plus className="size-3.5 mr-1" /> Crear usuario
@@ -266,7 +273,7 @@ function NuevaObra() {
             </p>
             <div className="space-y-2">
               {team.map((row, idx) => (
-                <div key={idx} className="flex gap-2 items-center">
+                <div key={idx} className="flex flex-wrap gap-2 items-center">
                   <Select
                     value={row.user_id}
                     onValueChange={(v) => {
@@ -284,7 +291,7 @@ function NuevaObra() {
                       }
                     }}
                   >
-                    <SelectTrigger className="flex-1">
+                    <SelectTrigger aria-label={`Usuario del equipo ${idx + 1}`} className="flex-1 min-w-[160px]">
                       <SelectValue placeholder="Usuario" />
                     </SelectTrigger>
                     <SelectContent>
@@ -303,7 +310,7 @@ function NuevaObra() {
                       setTeam(next);
                     }}
                   >
-                    <SelectTrigger className="w-44">
+                    <SelectTrigger aria-label={`Rol del equipo ${idx + 1}`} className="w-44">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -341,12 +348,12 @@ function NuevaObra() {
                 </div>
               ))}
             </div>
-            {teamError && <p className="text-xs text-destructive mt-2">{teamError}</p>}
+            {teamError && <p role="alert" className="text-xs text-destructive mt-2">{teamError}</p>}
           </div>
 
           <div className="border-t pt-6">
             <div className="flex items-center justify-between mb-3">
-              <Label>Comisiones (opcional)</Label>
+              <h2 className="text-sm font-medium">Comisiones (opcional)</h2>
               <Button
                 variant="outline"
                 size="sm"
@@ -366,7 +373,7 @@ function NuevaObra() {
             </div>
             <div className="space-y-2">
               {comisiones.map((row, idx) => (
-                <div key={idx} className="flex gap-2 items-center">
+                <div key={idx} className="flex flex-wrap gap-2 items-center">
                   <Select
                     value={row.user_id}
                     onValueChange={(v) => {
@@ -375,7 +382,7 @@ function NuevaObra() {
                       setComisiones(next);
                     }}
                   >
-                    <SelectTrigger className="flex-1">
+                    <SelectTrigger aria-label={`Usuario de comisión ${idx + 1}`} className="flex-1 min-w-[160px]">
                       <SelectValue placeholder="Usuario" />
                     </SelectTrigger>
                     <SelectContent>
@@ -395,6 +402,7 @@ function NuevaObra() {
                     </SelectContent>
                   </Select>
                   <Input
+                    aria-label={`Porcentaje de comisión ${idx + 1}`}
                     type="number"
                     min={0}
                     max={100}
@@ -416,7 +424,7 @@ function NuevaObra() {
                       setComisiones(next);
                     }}
                   >
-                    <SelectTrigger className="w-44">
+                    <SelectTrigger aria-label={`Base de cálculo de comisión ${idx + 1}`} className="w-44">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -483,9 +491,9 @@ function Stepper({ step }: { step: 1 | 2 }) {
     { n: 2, label: "Equipo" },
   ];
   return (
-    <div className="flex items-center gap-2">
+    <nav aria-label="Pasos para crear obra" className="flex items-center gap-2">
       {items.map((it, idx) => (
-        <div key={it.n} className="flex items-center gap-2 flex-1">
+        <div key={it.n} aria-current={step === it.n ? "step" : undefined} className="flex items-center gap-2 flex-1">
           <div
             className={`size-7 rounded-full grid place-items-center text-xs font-medium ${
               step >= it.n ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
@@ -499,7 +507,7 @@ function Stepper({ step }: { step: 1 | 2 }) {
           {idx < items.length - 1 && <div className="h-px bg-border flex-1" />}
         </div>
       ))}
-    </div>
+    </nav>
   );
 }
 
@@ -514,6 +522,7 @@ function ClienteSelector({
   clientes: Array<{ id: string; razon_social: string; rfc: string }>;
   onCreated: (c: { id: string }) => void;
 }) {
+  const fieldId = useId();
   const [open, setOpen] = useState(false);
   const [tipoPersona, setTipoPersona] = useState<"moral" | "fisica">("moral");
   const [razonSocial, setRazonSocial] = useState("");
@@ -533,10 +542,10 @@ function ClienteSelector({
 
   return (
     <div>
-      <Label>Cliente *</Label>
+      <Label htmlFor={`${fieldId}-cliente`}>Cliente *</Label>
       <div className="flex gap-2 mt-1.5">
         <Select value={value} onValueChange={onChange}>
-          <SelectTrigger className="flex-1">
+          <SelectTrigger id={`${fieldId}-cliente`} className="flex-1">
             <SelectValue placeholder="Selecciona cliente" />
           </SelectTrigger>
           <SelectContent>
@@ -559,12 +568,12 @@ function ClienteSelector({
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <Label>Tipo de persona</Label>
+              <Label htmlFor={`${fieldId}-tipo`}>Tipo de persona</Label>
               <Select
                 value={tipoPersona}
                 onValueChange={(v) => setTipoPersona(v as "moral" | "fisica")}
               >
-                <SelectTrigger>
+                <SelectTrigger id={`${fieldId}-tipo`}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -574,12 +583,12 @@ function ClienteSelector({
               </Select>
             </div>
             <div>
-              <Label>Razón social</Label>
-              <Input value={razonSocial} onChange={(e) => setRazonSocial(e.target.value)} />
+              <Label htmlFor={`${fieldId}-razon`}>Razón social</Label>
+              <Input id={`${fieldId}-razon`} value={razonSocial} onChange={(e) => setRazonSocial(e.target.value)} />
             </div>
             <div>
-              <Label>RFC</Label>
-              <Input value={rfc} onChange={(e) => setRfc(e.target.value.toUpperCase())} />
+              <Label htmlFor={`${fieldId}-rfc`}>RFC</Label>
+              <Input id={`${fieldId}-rfc`} value={rfc} onChange={(e) => setRfc(e.target.value.toUpperCase())} />
             </div>
           </div>
           <DialogFooter>
@@ -621,6 +630,7 @@ function UnidadNegocioSelector({
   isLoading: boolean;
   onCreated: (u: { id: string }) => void;
 }) {
+  const fieldId = useId();
   const [open, setOpen] = useState(false);
   const [nombre, setNombre] = useState("");
   const create = useServerFn(crearUnidadNegocio);
@@ -637,10 +647,10 @@ function UnidadNegocioSelector({
 
   return (
     <div>
-      <Label>Unidad de negocio *</Label>
+      <Label htmlFor={`${fieldId}-unidad`}>Unidad de negocio *</Label>
       <div className="flex gap-2 mt-1.5">
         <Select value={value} onValueChange={onChange}>
-          <SelectTrigger className="flex-1">
+          <SelectTrigger id={`${fieldId}-unidad`} className="flex-1">
             <SelectValue placeholder={isLoading ? "Cargando…" : "Selecciona unidad"} />
           </SelectTrigger>
           <SelectContent>
@@ -663,13 +673,19 @@ function UnidadNegocioSelector({
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <Label>Nombre *</Label>
+              <Label htmlFor="nueva-unidad-nombre">Nombre *</Label>
               <Input
+                id="nueva-unidad-nombre"
                 placeholder="Ej. Residencial, Comercial, Industrial…"
                 value={nombre}
                 onChange={(e) => setNombre(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && nombre.trim()) {
+                  if (
+                    e.key === "Enter" &&
+                    !e.nativeEvent.isComposing &&
+                    e.nativeEvent.keyCode !== 229 &&
+                    nombre.trim()
+                  ) {
                     e.preventDefault();
                     m.mutate({ data: { nombre: nombre.trim() } });
                   }

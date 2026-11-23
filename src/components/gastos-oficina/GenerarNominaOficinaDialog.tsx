@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useServerFn } from "@/lib/server-fn/client";
 import { toast } from "@/lib/toast";
 import {
@@ -23,6 +23,7 @@ type Props = {
 };
 
 export function GenerarNominaOficinaDialog({ open, onOpenChange, onGenerated }: Props) {
+  const fieldId = useId();
   const generar = useServerFn(generarNominaOficinaDelPeriodo);
   const [inicio, setInicio] = useState<string>("");
   const [fin, setFin] = useState<string>("");
@@ -59,12 +60,12 @@ export function GenerarNominaOficinaDialog({ open, onOpenChange, onGenerated }: 
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <Label>Inicio</Label>
-              <Input type="date" value={inicio} onChange={(e) => setInicio(e.target.value)} />
+              <Label htmlFor={`${fieldId}-inicio`}>Inicio</Label>
+              <Input id={`${fieldId}-inicio`} type="date" value={inicio} onChange={(e) => setInicio(e.target.value)} />
             </div>
             <div>
-              <Label>Fin</Label>
-              <Input type="date" value={fin} onChange={(e) => setFin(e.target.value)} />
+              <Label htmlFor={`${fieldId}-fin`}>Fin</Label>
+              <Input id={`${fieldId}-fin`} type="date" value={fin} onChange={(e) => setFin(e.target.value)} />
             </div>
           </div>
         </div>

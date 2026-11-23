@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { useServerFn } from "@/lib/server-fn/client";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { cotizarRenta } from "@/lib/api-client/rentas.functions";
@@ -44,6 +44,7 @@ export function CotizarRentaDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const fieldId = useId();
   const fetchTerc = useServerFn(listTerceros);
   const tercQ = useQuery({
     queryKey: ["terceros-proveedores"],
@@ -86,9 +87,9 @@ export function CotizarRentaDialog({
         </DialogHeader>
         <div className="space-y-3">
           <div>
-            <Label>Proveedor</Label>
+            <Label htmlFor={`${fieldId}-1`}>Proveedor</Label>
             <Select value={proveedorId} onValueChange={setProveedorId}>
-              <SelectTrigger>
+              <SelectTrigger id={`${fieldId}-1`}>
                 <SelectValue
                   placeholder={tercQ.isLoading ? "Cargando…" : "Selecciona un proveedor"}
                 />
@@ -110,9 +111,9 @@ export function CotizarRentaDialog({
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <Label>Periodicidad</Label>
+              <Label htmlFor={`${fieldId}-2`}>Periodicidad</Label>
               <Select value={periodicidad} onValueChange={setPeriodicidad}>
-                <SelectTrigger>
+                <SelectTrigger id={`${fieldId}-2`}>
                   <SelectValue placeholder="—" />
                 </SelectTrigger>
                 <SelectContent>
@@ -124,8 +125,8 @@ export function CotizarRentaDialog({
               </Select>
             </div>
             <div>
-              <Label>Tarifa por periodo (por unidad)</Label>
-              <Input
+              <Label htmlFor={`${fieldId}-3`}>Tarifa por periodo (por unidad)</Label>
+              <Input id={`${fieldId}-3`}
                 type="number"
                 min="0"
                 step="0.01"
@@ -135,8 +136,8 @@ export function CotizarRentaDialog({
             </div>
           </div>
           <div>
-            <Label>Depósito en garantía</Label>
-            <Input
+            <Label htmlFor={`${fieldId}-4`}>Depósito en garantía</Label>
+            <Input id={`${fieldId}-4`}
               type="number"
               min="0"
               step="0.01"
@@ -145,8 +146,8 @@ export function CotizarRentaDialog({
             />
           </div>
           <div>
-            <Label>Condiciones (opcional)</Label>
-            <Textarea
+            <Label htmlFor={`${fieldId}-5`}>Condiciones (opcional)</Label>
+            <Textarea id={`${fieldId}-5`}
               value={condiciones}
               onChange={(e) => setCondiciones(e.target.value)}
               placeholder="Forma de pago, traslado, penalizaciones, etc."

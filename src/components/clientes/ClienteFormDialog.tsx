@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useServerFn } from "@/lib/server-fn/client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/lib/toast";
@@ -107,6 +107,7 @@ export function ClienteFormDialog({
   initial?: ClienteFormInitial | null;
   onSaved?: (clienteId?: string) => void;
 }) {
+  const fieldId = useId();
   const isEdit = !!initial?.id;
   const base: ClienteFormInitial = initial ?? EMPTY;
 
@@ -200,16 +201,14 @@ export function ClienteFormDialog({
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{isEdit ? "Editar cliente" : "Nuevo cliente"}</DialogTitle>
-          <DialogDescription>
-            Captura los datos fiscales y comerciales. Los documentos se suben desde la ficha.
-          </DialogDescription>
+          
         </DialogHeader>
 
         <div className="space-y-6 py-2">
           <Section title="Identificación">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <Label>Tipo de persona</Label>
+                <Label htmlFor={`${fieldId}-1`}>Tipo de persona</Label>
                 <Select
                   value={f.tipo_persona}
                   onValueChange={(v) => {
@@ -221,7 +220,7 @@ export function ClienteFormDialog({
                     }));
                   }}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger id={`${fieldId}-1`}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -231,8 +230,8 @@ export function ClienteFormDialog({
                 </Select>
               </div>
               <div>
-                <Label>RFC</Label>
-                <Input
+                <Label htmlFor={`${fieldId}-2`}>RFC</Label>
+                <Input id={`${fieldId}-2`}
                   value={f.rfc}
                   onChange={(e) => set("rfc", e.target.value.toUpperCase())}
                   maxLength={13}
@@ -241,13 +240,13 @@ export function ClienteFormDialog({
               </div>
             </div>
             <div>
-              <Label>{f.tipo_persona === "moral" ? "Razón social" : "Nombre completo"}</Label>
-              <Input value={f.razon_social} onChange={(e) => set("razon_social", e.target.value)} />
+              <Label htmlFor={`${fieldId}-3`}>{f.tipo_persona === "moral" ? "Razón social" : "Nombre completo"}</Label>
+              <Input id={`${fieldId}-3`} value={f.razon_social} onChange={(e) => set("razon_social", e.target.value)} />
             </div>
             {f.tipo_persona === "fisica" && (
               <div>
-                <Label>CURP</Label>
-                <Input
+                <Label htmlFor={`${fieldId}-4`}>CURP</Label>
+                <Input id={`${fieldId}-4`}
                   value={f.curp ?? ""}
                   onChange={(e) => set("curp", e.target.value.toUpperCase())}
                   maxLength={18}
@@ -256,12 +255,12 @@ export function ClienteFormDialog({
               </div>
             )}
             <div>
-              <Label>Régimen fiscal</Label>
+              <Label htmlFor={`${fieldId}-5`}>Régimen fiscal</Label>
               <Select
                 value={f.regimen_fiscal ?? ""}
                 onValueChange={(v) => set("regimen_fiscal", v)}
               >
-                <SelectTrigger>
+                <SelectTrigger id={`${fieldId}-5`}>
                   <SelectValue placeholder="Selecciona un régimen fiscal" />
                 </SelectTrigger>
                 <SelectContent>
@@ -278,19 +277,19 @@ export function ClienteFormDialog({
           <Section title="Dirección fiscal">
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
               <div className="sm:col-span-2">
-                <Label>Calle</Label>
-                <Input value={f.calle ?? ""} onChange={(e) => set("calle", e.target.value)} />
+                <Label htmlFor={`${fieldId}-6`}>Calle</Label>
+                <Input id={`${fieldId}-6`} value={f.calle ?? ""} onChange={(e) => set("calle", e.target.value)} />
               </div>
               <div>
-                <Label>Núm. exterior</Label>
-                <Input
+                <Label htmlFor={`${fieldId}-7`}>Núm. exterior</Label>
+                <Input id={`${fieldId}-7`}
                   value={f.numero_exterior ?? ""}
                   onChange={(e) => set("numero_exterior", e.target.value)}
                 />
               </div>
               <div>
-                <Label>Núm. interior</Label>
-                <Input
+                <Label htmlFor={`${fieldId}-8`}>Núm. interior</Label>
+                <Input id={`${fieldId}-8`}
                   value={f.numero_interior ?? ""}
                   onChange={(e) => set("numero_interior", e.target.value)}
                 />
@@ -298,20 +297,20 @@ export function ClienteFormDialog({
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <Label>Colonia</Label>
-                <Input value={f.colonia ?? ""} onChange={(e) => set("colonia", e.target.value)} />
+                <Label htmlFor={`${fieldId}-9`}>Colonia</Label>
+                <Input id={`${fieldId}-9`} value={f.colonia ?? ""} onChange={(e) => set("colonia", e.target.value)} />
               </div>
               <div>
-                <Label>Municipio / Alcaldía</Label>
-                <Input
+                <Label htmlFor={`${fieldId}-10`}>Municipio / Alcaldía</Label>
+                <Input id={`${fieldId}-10`}
                   value={f.municipio ?? ""}
                   onChange={(e) => set("municipio", e.target.value)}
                 />
               </div>
               <div>
-                <Label>Estado</Label>
+                <Label htmlFor={`${fieldId}-11`}>Estado</Label>
                 <Select value={f.estado ?? ""} onValueChange={(v) => set("estado", v)}>
-                  <SelectTrigger>
+                  <SelectTrigger id={`${fieldId}-11`}>
                     <SelectValue placeholder="Selecciona estado" />
                   </SelectTrigger>
                   <SelectContent>
@@ -324,8 +323,8 @@ export function ClienteFormDialog({
                 </Select>
               </div>
               <div>
-                <Label>Código postal</Label>
-                <Input
+                <Label htmlFor={`${fieldId}-12`}>Código postal</Label>
+                <Input id={`${fieldId}-12`}
                   value={f.codigo_postal ?? ""}
                   onChange={(e) => set("codigo_postal", e.target.value)}
                   maxLength={5}
@@ -337,12 +336,12 @@ export function ClienteFormDialog({
           <Section title="Contacto">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <Label>Teléfono</Label>
-                <Input value={f.telefono ?? ""} onChange={(e) => set("telefono", e.target.value)} />
+                <Label htmlFor={`${fieldId}-13`}>Teléfono</Label>
+                <Input id={`${fieldId}-13`} value={f.telefono ?? ""} onChange={(e) => set("telefono", e.target.value)} />
               </div>
               <div>
-                <Label>Correo</Label>
-                <Input
+                <Label htmlFor={`${fieldId}-14`}>Correo</Label>
+                <Input id={`${fieldId}-14`}
                   type="email"
                   value={f.correo ?? ""}
                   onChange={(e) => set("correo", e.target.value)}
@@ -352,15 +351,15 @@ export function ClienteFormDialog({
             {f.tipo_persona === "moral" && (
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <Label>Contacto principal</Label>
-                  <Input
+                  <Label htmlFor={`${fieldId}-15`}>Contacto principal</Label>
+                  <Input id={`${fieldId}-15`}
                     value={f.contacto_nombre ?? ""}
                     onChange={(e) => set("contacto_nombre", e.target.value)}
                   />
                 </div>
                 <div>
-                  <Label>Teléfono del contacto</Label>
-                  <Input
+                  <Label htmlFor={`${fieldId}-16`}>Teléfono del contacto</Label>
+                  <Input id={`${fieldId}-16`}
                     value={f.contacto_telefono ?? ""}
                     onChange={(e) => set("contacto_telefono", e.target.value)}
                   />
@@ -372,8 +371,8 @@ export function ClienteFormDialog({
           <Section title="Comercial">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <Label>Condiciones de pago (días)</Label>
-                <Input
+                <Label htmlFor={`${fieldId}-17`}>Condiciones de pago (días)</Label>
+                <Input id={`${fieldId}-17`}
                   type="number"
                   min={0}
                   value={f.condiciones_pago ?? ""}
@@ -383,8 +382,8 @@ export function ClienteFormDialog({
                 />
               </div>
               <div>
-                <Label>Límite de crédito (MXN)</Label>
-                <Input
+                <Label htmlFor={`${fieldId}-18`}>Límite de crédito (MXN)</Label>
+                <Input id={`${fieldId}-18`}
                   type="number"
                   min={0}
                   step="0.01"
@@ -397,12 +396,12 @@ export function ClienteFormDialog({
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div>
-                <Label>Banco</Label>
-                <Input value={f.banco ?? ""} onChange={(e) => set("banco", e.target.value)} />
+                <Label htmlFor={`${fieldId}-19`}>Banco</Label>
+                <Input id={`${fieldId}-19`} value={f.banco ?? ""} onChange={(e) => set("banco", e.target.value)} />
               </div>
               <div className="sm:col-span-2">
-                <Label>CLABE (18 dígitos)</Label>
-                <Input
+                <Label htmlFor={`${fieldId}-20`}>CLABE (18 dígitos)</Label>
+                <Input id={`${fieldId}-20`}
                   value={f.clabe ?? ""}
                   onChange={(e) => set("clabe", e.target.value.replace(/\D/g, ""))}
                   maxLength={18}
@@ -411,8 +410,8 @@ export function ClienteFormDialog({
               </div>
             </div>
             <div>
-              <Label>Beneficiario</Label>
-              <Input
+              <Label htmlFor={`${fieldId}-21`}>Beneficiario</Label>
+              <Input id={`${fieldId}-21`}
                 value={f.beneficiario ?? ""}
                 onChange={(e) => set("beneficiario", e.target.value)}
               />

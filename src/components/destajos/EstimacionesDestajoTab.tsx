@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useServerFn } from "@/lib/server-fn/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -85,6 +85,7 @@ export function EstimacionesDestajoTab({
   destajoId: string;
   obraId: string | null;
 }) {
+  const fieldId = useId();
   const qc = useQueryClient();
   const fetchList = useServerFn(listEstimacionesDestajo);
   const listQ = useQuery({
@@ -358,8 +359,9 @@ export function EstimacionesDestajoTab({
             <DialogTitle>Rechazar estimación</DialogTitle>
           </DialogHeader>
           <div className="space-y-2">
-            <Label>Motivo del rechazo</Label>
+            <Label htmlFor={`${fieldId}-motivo`}>Motivo del rechazo</Label>
             <Textarea
+              id={`${fieldId}-motivo`}
               value={motivo}
               onChange={(e) => setMotivo(e.target.value)}
               placeholder="Indica qué debe corregir el residente…"
@@ -395,6 +397,7 @@ function NuevaDialog({
   onConfirm: (semanaInicio: string) => void;
   semanasUsadas: Set<string>;
 }) {
+  const fieldId = useId();
   const hoy = toISODate(new Date());
   const [fecha, setFecha] = useState(hoy);
   const semana = calcularSemana(fecha);
@@ -408,8 +411,8 @@ function NuevaDialog({
         </DialogHeader>
         <div className="space-y-3">
           <div>
-            <Label>Fecha</Label>
-            <Input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} />
+            <Label htmlFor={`${fieldId}-fecha`}>Fecha</Label>
+            <Input id={`${fieldId}-fecha`} type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} />
           </div>
           <Card className="p-3 bg-muted/30">
             <p className="text-xs uppercase tracking-wider text-muted-foreground">Semana</p>

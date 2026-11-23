@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useServerFn } from "@/lib/server-fn/client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -28,6 +28,7 @@ type Props = {
 };
 
 export function AutorizarValeDialog({ open, onOpenChange, vale }: Props) {
+  const fieldId = useId();
   const qc = useQueryClient();
   const autorizar = useServerFn(autorizarValeGasolina);
   const rechazar = useServerFn(rechazarValeGasolina);
@@ -89,8 +90,9 @@ export function AutorizarValeDialog({ open, onOpenChange, vale }: Props) {
           </div>
           {mode === "autorizar" ? (
             <div className="space-y-1">
-              <Label>Monto autorizado (MXN)</Label>
+              <Label htmlFor={`${fieldId}-monto`}>Monto autorizado (MXN)</Label>
               <Input
+                id={`${fieldId}-monto`}
                 type="number"
                 min="0"
                 step="0.01"
@@ -104,7 +106,7 @@ export function AutorizarValeDialog({ open, onOpenChange, vale }: Props) {
           ) : (
             <div className="space-y-1">
               <div className="flex items-center justify-between">
-                <Label>Motivo de rechazo</Label>
+                <Label htmlFor={`${fieldId}-motivo`}>Motivo de rechazo</Label>
                 <Button
                   variant="link"
                   size="sm"
@@ -114,7 +116,7 @@ export function AutorizarValeDialog({ open, onOpenChange, vale }: Props) {
                   Volver
                 </Button>
               </div>
-              <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} />
+              <Textarea id={`${fieldId}-motivo`} value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} />
             </div>
           )}
         </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { useServerFn } from "@/lib/server-fn/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PackagePlus } from "lucide-react";
@@ -38,6 +38,7 @@ export function NuevaRentaDialog({
   onClose: () => void;
   onCreated: (id: string) => void;
 }) {
+  const fieldId = useId();
   const [insumoId, setInsumoId] = useState<string>("");
   const [cantidad, setCantidad] = useState("1");
   const [descripcion, setDescripcion] = useState("");
@@ -110,18 +111,14 @@ export function NuevaRentaDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
+      <DialogContent className="!h-auto">
         <DialogHeader>
           <DialogTitle>Nueva solicitud de renta</DialogTitle>
-          <DialogDescription>
-            Selecciona un equipo del catálogo. El administrativo cotizará y el supervisor autorizará
-            antes de comenzar la renta.
-          </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <div>
             <div className="flex items-center justify-between">
-              <Label>Equipo</Label>
+              <Label htmlFor={`${fieldId}-1`}>Equipo</Label>
               <Button
                 type="button"
                 variant="ghost"
@@ -135,7 +132,7 @@ export function NuevaRentaDialog({
             </div>
 
             <Select value={insumoId} onValueChange={setInsumoId} disabled={sinInsumos}>
-              <SelectTrigger>
+              <SelectTrigger id={`${fieldId}-1`}>
                 <SelectValue
                   placeholder={
                     insumosQ.isLoading
@@ -163,8 +160,8 @@ export function NuevaRentaDialog({
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <Label>Cantidad</Label>
-              <Input
+              <Label htmlFor={`${fieldId}-2`}>Cantidad</Label>
+              <Input id={`${fieldId}-2`}
                 type="number"
                 min="1"
                 value={cantidad}
@@ -172,9 +169,9 @@ export function NuevaRentaDialog({
               />
             </div>
             <div>
-              <Label>Periodicidad sugerida</Label>
+              <Label htmlFor={`${fieldId}-3`}>Periodicidad sugerida</Label>
               <Select value={periodicidad} onValueChange={setPeriodicidad}>
-                <SelectTrigger>
+                <SelectTrigger id={`${fieldId}-3`}>
                   <SelectValue placeholder="—" />
                 </SelectTrigger>
                 <SelectContent>
@@ -188,9 +185,9 @@ export function NuevaRentaDialog({
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <Label>Cantidad de periodos a ocupar</Label>
+              <Label htmlFor={`${fieldId}-4`}>Cantidad de periodos a ocupar</Label>
               <div className="relative">
-                <Input
+                <Input id={`${fieldId}-4`}
                   type="number"
                   min="0"
                   step="0.5"
@@ -207,8 +204,8 @@ export function NuevaRentaDialog({
               )}
             </div>
             <div>
-              <Label>Fecha estimada de inicio</Label>
-              <Input
+              <Label htmlFor={`${fieldId}-5`}>Fecha estimada de inicio</Label>
+              <Input id={`${fieldId}-5`}
                 type="date"
                 value={fechaEstimada}
                 onChange={(e) => setFechaEstimada(e.target.value)}
@@ -216,8 +213,8 @@ export function NuevaRentaDialog({
             </div>
           </div>
           <div>
-            <Label>Días de aviso antes de vencer</Label>
-            <Input
+            <Label htmlFor={`${fieldId}-6`}>Días de aviso antes de vencer</Label>
+            <Input id={`${fieldId}-6`}
               type="number"
               min="0"
               max="60"
@@ -226,8 +223,8 @@ export function NuevaRentaDialog({
             />
           </div>
           <div>
-            <Label>Notas (opcional)</Label>
-            <Textarea
+            <Label htmlFor={`${fieldId}-7`}>Notas (opcional)</Label>
+            <Textarea id={`${fieldId}-7`}
               value={descripcion}
               onChange={(e) => setDescripcion(e.target.value)}
               placeholder="Detalles, marca/modelo preferido, condiciones…"

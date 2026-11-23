@@ -244,7 +244,7 @@ export function CapturaEstimacionDestajoSheet({
 
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()}>
-      <SheetContent ref={sacudirRef} side="right" className="w-full sm:max-w-6xl overflow-y-auto">
+      <SheetContent ref={sacudirRef} side="right" className="overflow-y-auto">
         <TooltipProvider delayDuration={150}>
           <SheetHeader className="space-y-1">
             <SheetTitle className="flex items-center gap-2 flex-wrap text-base">
@@ -296,6 +296,7 @@ export function CapturaEstimacionDestajoSheet({
                 <div className="relative flex-1 max-w-sm">
                   <Search className="absolute left-2 top-2 size-3.5 text-muted-foreground" />
                   <Input
+                    aria-label="Buscar por clave o concepto"
                     className="pl-7 h-8 text-sm"
                     placeholder="Buscar por clave o concepto…"
                     value={filter}
@@ -375,6 +376,7 @@ export function CapturaEstimacionDestajoSheet({
                               <span className="text-muted-foreground">—</span>
                             ) : (
                               <Input
+                                aria-label={`Cantidad estimada, ${r.clave} ${r.concepto}`}
                                 type="number"
                                 inputMode="decimal"
                                 step="any"
@@ -431,6 +433,7 @@ export function CapturaEstimacionDestajoSheet({
                             (+) Liberar fondo en esta semana
                           </span>
                           <Input
+                            aria-label="Liberar fondo en esta semana"
                             type="number"
                             inputMode="decimal"
                             step="0.01"

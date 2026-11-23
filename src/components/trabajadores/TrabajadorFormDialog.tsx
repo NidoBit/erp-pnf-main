@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useServerFn } from "@/lib/server-fn/client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/lib/toast";
@@ -90,6 +90,7 @@ export function TrabajadorFormDialog({
   canManage: boolean;
   obraId?: string;
 }) {
+  const fieldId = useId();
   const isEdit = !!initial?.id;
   const [f, setF] = useState<TrabajadorFormInitial>(initial ?? EMPTY);
   const set = <K extends keyof TrabajadorFormInitial>(k: K, v: TrabajadorFormInitial[K]) =>
@@ -177,11 +178,7 @@ export function TrabajadorFormDialog({
                 ? "Nuevo trabajador"
                 : "Solicitar alta de trabajador"}
           </DialogTitle>
-          <DialogDescription>
-            {canManage
-              ? "Captura los datos del trabajador. Los documentos se suben desde la ficha."
-              : "Tu solicitud quedará pendiente de registro por un administrativo o director."}
-          </DialogDescription>
+         
         </DialogHeader>
 
         <div className="space-y-6 py-2">
@@ -193,28 +190,28 @@ export function TrabajadorFormDialog({
           <Section title="Datos personales">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               <div>
-                <Label>
+                <Label htmlFor={`${fieldId}-campo-1`}>
                   Nombre(s)
                   <Req />
                 </Label>
-                <Input value={f.nombres} onChange={(e) => set("nombres", e.target.value)} />
+                <Input id={`${fieldId}-campo-1`} value={f.nombres} onChange={(e) => set("nombres", e.target.value)} />
               </div>
               <div>
-                <Label>
+                <Label htmlFor={`${fieldId}-campo-2`}>
                   Apellido paterno
                   <Req />
                 </Label>
-                <Input
+                <Input id={`${fieldId}-campo-2`}
                   value={f.apellido_paterno}
                   onChange={(e) => set("apellido_paterno", e.target.value)}
                 />
               </div>
               <div>
-                <Label>
+                <Label htmlFor={`${fieldId}-campo-3`}>
                   Apellido materno
                   <Req />
                 </Label>
-                <Input
+                <Input id={`${fieldId}-campo-3`}
                   value={f.apellido_materno ?? ""}
                   onChange={(e) => set("apellido_materno", e.target.value)}
                 />
@@ -223,20 +220,20 @@ export function TrabajadorFormDialog({
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <Label>Fecha de nacimiento</Label>
-                <Input
+                <Label htmlFor={`${fieldId}-campo-4`}>Fecha de nacimiento</Label>
+                <Input id={`${fieldId}-campo-4`}
                   type="date"
                   value={f.fecha_nacimiento ?? ""}
                   onChange={(e) => set("fecha_nacimiento", e.target.value || null)}
                 />
               </div>
               <div>
-                <Label>Sexo{!isEdit && !canManage && <Req />}</Label>
+                <Label htmlFor={`${fieldId}-campo-5`}>Sexo{!isEdit && !canManage && <Req />}</Label>
                 <Select
                   value={f.sexo ?? ""}
                   onValueChange={(v) => set("sexo", (v || null) as TrabajadorFormInitial["sexo"])}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger id={`${fieldId}-campo-5`}>
                     <SelectValue placeholder="Selecciona" />
                   </SelectTrigger>
                   <SelectContent>
@@ -248,8 +245,8 @@ export function TrabajadorFormDialog({
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <Label>CURP</Label>
-                <Input
+                <Label htmlFor={`${fieldId}-campo-6`}>CURP</Label>
+                <Input id={`${fieldId}-campo-6`}
                   value={f.curp ?? ""}
                   onChange={(e) => set("curp", e.target.value.toUpperCase())}
                   maxLength={18}
@@ -257,8 +254,8 @@ export function TrabajadorFormDialog({
                 />
               </div>
               <div>
-                <Label>RFC</Label>
-                <Input
+                <Label htmlFor={`${fieldId}-campo-7`}>RFC</Label>
+                <Input id={`${fieldId}-campo-7`}
                   value={f.rfc ?? ""}
                   onChange={(e) => set("rfc", e.target.value.toUpperCase())}
                   maxLength={13}
@@ -268,35 +265,35 @@ export function TrabajadorFormDialog({
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <Label>Estado civil</Label>
-                <Input
+                <Label htmlFor={`${fieldId}-campo-8`}>Estado civil</Label>
+                <Input id={`${fieldId}-campo-8`}
                   value={f.estado_civil ?? ""}
                   onChange={(e) => set("estado_civil", e.target.value)}
                 />
               </div>
               <div>
-                <Label>Teléfono</Label>
-                <Input value={f.telefono ?? ""} onChange={(e) => set("telefono", e.target.value)} />
+                <Label htmlFor={`${fieldId}-campo-9`}>Teléfono</Label>
+                <Input id={`${fieldId}-campo-9`} value={f.telefono ?? ""} onChange={(e) => set("telefono", e.target.value)} />
               </div>
             </div>
             <div>
-              <Label>Correo</Label>
-              <Input
+              <Label htmlFor={`${fieldId}-campo-10`}>Correo</Label>
+              <Input id={`${fieldId}-campo-10`}
                 type="email"
                 value={f.correo ?? ""}
                 onChange={(e) => set("correo", e.target.value)}
               />
             </div>
             <div>
-              <Label>Dirección</Label>
-              <Input value={f.direccion ?? ""} onChange={(e) => set("direccion", e.target.value)} />
+              <Label htmlFor={`${fieldId}-campo-11`}>Dirección</Label>
+              <Input id={`${fieldId}-campo-11`} value={f.direccion ?? ""} onChange={(e) => set("direccion", e.target.value)} />
             </div>
           </Section>
 
           <Section title="Datos laborales">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <Label>
+                <Label htmlFor={`${fieldId}-campo-12`}>
                   Puesto
                   <Req />
                 </Label>
@@ -304,7 +301,7 @@ export function TrabajadorFormDialog({
                   value={f.puesto ?? ""}
                   onValueChange={(v) => set("puesto", v as TrabajadorPuesto)}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger id={`${fieldId}-campo-12`}>
                     <SelectValue placeholder="Selecciona puesto" />
                   </SelectTrigger>
                   <SelectContent>
@@ -317,12 +314,12 @@ export function TrabajadorFormDialog({
                 </Select>
               </div>
               <div>
-                <Label>
+                <Label htmlFor={`${fieldId}-campo-13`}>
                   Sueldo semanal (MXN)
                   <Req />
                 </Label>
                 <div className="grid grid-cols-2 gap-2">
-                  <Input
+                  <Input id={`${fieldId}-campo-13`}
                     type="number"
                     min={0}
                     step="0.01"
@@ -341,6 +338,7 @@ export function TrabajadorFormDialog({
                   />
                   <Input
                     type="text"
+                    aria-label="Sueldo diario calculado"
                     readOnly
                     tabIndex={-1}
                     className="bg-muted text-muted-foreground"
@@ -356,14 +354,14 @@ export function TrabajadorFormDialog({
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div>
-                <Label>Tipo de contrato</Label>
+                <Label htmlFor={`${fieldId}-campo-14`}>Tipo de contrato</Label>
                 <Select
                   value={f.tipo_contrato ?? ""}
                   onValueChange={(v) =>
                     set("tipo_contrato", (v || null) as TrabajadorFormInitial["tipo_contrato"])
                   }
                 >
-                  <SelectTrigger>
+                  <SelectTrigger id={`${fieldId}-campo-14`}>
                     <SelectValue placeholder="Selecciona" />
                   </SelectTrigger>
                   <SelectContent>
@@ -374,16 +372,16 @@ export function TrabajadorFormDialog({
                 </Select>
               </div>
               <div>
-                <Label>Fecha de ingreso</Label>
-                <Input
+                <Label htmlFor={`${fieldId}-campo-15`}>Fecha de ingreso</Label>
+                <Input id={`${fieldId}-campo-15`}
                   type="date"
                   value={f.fecha_ingreso ?? ""}
                   onChange={(e) => set("fecha_ingreso", e.target.value || null)}
                 />
               </div>
               <div>
-                <Label>Fecha de baja</Label>
-                <Input
+                <Label htmlFor={`${fieldId}-campo-16`}>Fecha de baja</Label>
+                <Input id={`${fieldId}-campo-16`}
                   type="date"
                   value={f.fecha_baja ?? ""}
                   onChange={(e) => set("fecha_baja", e.target.value || null)}
@@ -396,14 +394,14 @@ export function TrabajadorFormDialog({
             <Section title="IMSS">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <Label>Estatus IMSS</Label>
+                  <Label htmlFor={`${fieldId}-campo-17`}>Estatus IMSS</Label>
                   <Select
                     value={f.imss_estatus ?? "sin_alta"}
                     onValueChange={(v) =>
                       set("imss_estatus", v as TrabajadorFormInitial["imss_estatus"])
                     }
                   >
-                    <SelectTrigger>
+                    <SelectTrigger id={`${fieldId}-campo-17`}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -415,8 +413,8 @@ export function TrabajadorFormDialog({
                   </Select>
                 </div>
                 <div>
-                  <Label>Fecha de alta IMSS</Label>
-                  <Input
+                  <Label htmlFor={`${fieldId}-campo-18`}>Fecha de alta IMSS</Label>
+                  <Input id={`${fieldId}-campo-18`}
                     type="date"
                     value={f.imss_fecha_alta ?? ""}
                     onChange={(e) => set("imss_fecha_alta", e.target.value || null)}
@@ -425,16 +423,16 @@ export function TrabajadorFormDialog({
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div>
-                  <Label>NSS</Label>
-                  <Input
+                  <Label htmlFor={`${fieldId}-campo-19`}>NSS</Label>
+                  <Input id={`${fieldId}-campo-19`}
                     value={f.nss ?? ""}
                     onChange={(e) => set("nss", e.target.value)}
                     className="font-mono"
                   />
                 </div>
                 <div>
-                  <Label>SBC (Salario base cotización)</Label>
-                  <Input
+                  <Label htmlFor={`${fieldId}-campo-20`}>SBC (Salario base cotización)</Label>
+                  <Input id={`${fieldId}-campo-20`}
                     type="number"
                     min={0}
                     step="0.01"
@@ -445,8 +443,8 @@ export function TrabajadorFormDialog({
                   />
                 </div>
                 <div>
-                  <Label>Tipo de trabajador</Label>
-                  <Input
+                  <Label htmlFor={`${fieldId}-campo-21`}>Tipo de trabajador</Label>
+                  <Input id={`${fieldId}-campo-21`}
                     value={f.imss_tipo_trabajador ?? ""}
                     onChange={(e) => set("imss_tipo_trabajador", e.target.value)}
                   />

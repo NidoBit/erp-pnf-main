@@ -615,7 +615,7 @@ function ProveedorDetalleSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full sm:max-w-2xl overflow-y-auto">
+      <SheetContent side="right" className="overflow-y-auto">
         <SheetHeader>
           <SheetTitle>{proveedor.razon_social}</SheetTitle>
           <SheetDescription>Detalle de órdenes de compra y saldo</SheetDescription>

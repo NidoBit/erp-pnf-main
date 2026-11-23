@@ -165,7 +165,7 @@ export function CapturaSubcontratoSheet({
 
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()}>
-      <SheetContent ref={sacudirRef} side="right" className="w-full sm:max-w-5xl overflow-y-auto">
+      <SheetContent ref={sacudirRef} side="right" className="overflow-y-auto">
         <SheetHeader>
           <SheetTitle>
             {presupuesto?.nombre ?? "Presupuesto de subcontrato"}

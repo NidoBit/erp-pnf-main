@@ -168,7 +168,7 @@ export function CapturaNominaSheet({
 
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()}>
-      <SheetContent side="right" className="w-full sm:max-w-[1100px] overflow-y-auto">
+      <SheetContent side="right" className="overflow-y-auto">
         <SheetHeader>
           <div className="flex items-center gap-2 flex-wrap">
             <SheetTitle>Nómina semanal</SheetTitle>
@@ -325,6 +325,7 @@ export function CapturaNominaSheet({
                                 )}
                                 <DiaCell
                                   renglonId={r.id}
+                                  trabajador={r.trabajador?.nombre_completo ?? "Trabajador"}
                                   fecha={fecha}
                                   jornada={Number(a?.jornada ?? 0)}
                                   horasExtras={Number(a?.horas_extras ?? 0)}
@@ -399,6 +400,7 @@ export function CapturaNominaSheet({
 
 function DiaCell({
   renglonId,
+  trabajador,
   fecha,
   jornada,
   horasExtras,
@@ -407,6 +409,7 @@ function DiaCell({
   onSaved,
 }: {
   renglonId: string;
+  trabajador: string;
   fecha: string;
   jornada: number;
   horasExtras: number;
@@ -432,7 +435,10 @@ function DiaCell({
   const save = useMutation({
     mutationFn: guardar,
     onSuccess: () => onSaved(),
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => {
+      setJ(jornada);
+      toast.error(e.message);
+    },
   });
 
   const commitJornada = (nj: 0 | 0.5 | 1) => {
@@ -494,14 +500,15 @@ function DiaCell({
             key={opt.v}
             type="button"
             title={opt.title}
-            aria-label={opt.title}
+            aria-label={`${opt.title}, ${trabajador}, ${fecha}`}
+            aria-pressed={j === opt.v}
             disabled={disabled || save.isPending}
             onClick={() => {
               setJ(opt.v);
               commitJornada(opt.v);
             }}
             className={cn(
-              "min-w-8 h-8 px-1 text-xs leading-none transition-colors touch-manipulation sm:min-w-6 sm:h-6 sm:px-0",
+              "min-w-11 h-11 px-1 text-xs leading-none transition-colors touch-manipulation focus-visible:relative focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-[-2px] sm:min-w-6 sm:h-6 sm:px-0 [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:h-11",
               j === opt.v ? opt.active : cn("bg-background", opt.hover),
               disabled && "opacity-60 cursor-not-allowed",
             )}
@@ -523,9 +530,10 @@ function DiaCell({
         <PopoverTrigger asChild>
           <button
             type="button"
+            aria-label={`Horas extras, ${trabajador}, ${fecha}: ${horasExtras} horas`}
             disabled={disabled}
             className={cn(
-              "w-full min-w-14 h-7 text-xs rounded border border-border bg-background hover:bg-muted touch-manipulation sm:h-6",
+              "w-full min-w-14 h-11 text-xs rounded border border-border bg-background hover:bg-muted touch-manipulation sm:h-6 [@media(pointer:coarse)]:h-11",
               "inline-flex items-center justify-center gap-1 disabled:opacity-60 disabled:cursor-not-allowed",
               horasExtras > 0 && "border-primary/50 text-primary-ink font-medium",
             )}
@@ -654,13 +662,10 @@ function AsignarTrabajadoresDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="!h-auto !max-w-2xl">
         <DialogHeader>
           <DialogTitle>Asignar trabajadores a la semana</DialogTitle>
-          <DialogDescription>
-            Marca los trabajadores que estarán activos en esta obra durante la semana. Los que ya
-            tienen asistencia capturada no se pueden quitar.
-          </DialogDescription>
+          
         </DialogHeader>
         <div className="space-y-3">
           <div className="flex items-center gap-2">
@@ -754,5 +759,3 @@ function AsignarTrabajadoresDialog({
     </Dialog>
   );
 }
-
-

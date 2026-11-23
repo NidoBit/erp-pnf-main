@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useServerFn } from "@/lib/server-fn/client";
 import { useMutation } from "@tanstack/react-query";
 import { marcarDevolucion } from "@/lib/api-client/rentas.functions";
@@ -26,6 +26,7 @@ export function DevolverRentaDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const fieldId = useId();
   const hoy = new Date().toISOString().slice(0, 10);
   const [fecha, setFecha] = useState(hoy);
 
@@ -49,8 +50,8 @@ export function DevolverRentaDialog({
           </DialogDescription>
         </DialogHeader>
         <div>
-          <Label>Fecha de devolución</Label>
-          <Input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} />
+          <Label htmlFor={`${fieldId}-1`}>Fecha de devolución</Label>
+          <Input id={`${fieldId}-1`} type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} />
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>

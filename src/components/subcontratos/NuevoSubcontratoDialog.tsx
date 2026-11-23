@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useId } from "react";
 import { useServerFn } from "@/lib/server-fn/client";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { crearSubcontrato } from "@/lib/api-client/subcontratos.functions";
@@ -36,6 +36,7 @@ export function NuevoSubcontratoDialog({
   onClose: () => void;
   onCreated: (subcontratoId: string) => void;
 }) {
+  const fieldId = useId();
   const fetchTerc = useServerFn(listTerceros);
   const tercQ = useQuery({
     queryKey: ["terceros-contratistas"],
@@ -75,16 +76,12 @@ export function NuevoSubcontratoDialog({
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Nuevo subcontrato</DialogTitle>
-          <DialogDescription>
-            Crea el subcontrato y captura su presupuesto. Quedará en borrador hasta que el
-            supervisor lo autorice.
-          </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <div>
-            <Label>Contratista</Label>
+            <Label htmlFor={`${fieldId}-contratista`}>Contratista</Label>
             <Select value={contratistaId} onValueChange={setContratistaId}>
-              <SelectTrigger>
+              <SelectTrigger id={`${fieldId}-contratista`}>
                 <SelectValue
                   placeholder={tercQ.isLoading ? "Cargando…" : "Selecciona un contratista"}
                 />
@@ -105,16 +102,18 @@ export function NuevoSubcontratoDialog({
             )}
           </div>
           <div>
-            <Label>Nombre del subcontrato</Label>
+            <Label htmlFor={`${fieldId}-nombre`}>Nombre del subcontrato</Label>
             <Input
+              id={`${fieldId}-nombre`}
               value={nombre}
               onChange={(e) => setNombre(e.target.value)}
               placeholder="Ej. Instalación eléctrica nivel 1"
             />
           </div>
           <div>
-            <Label>Descripción (opcional)</Label>
+            <Label htmlFor={`${fieldId}-descripcion`}>Descripción (opcional)</Label>
             <Textarea
+              id={`${fieldId}-descripcion`}
               value={descripcion}
               onChange={(e) => setDescripcion(e.target.value)}
               placeholder="Alcance general del subcontrato…"
@@ -127,15 +126,16 @@ export function NuevoSubcontratoDialog({
             </p>
 
             <div className="flex items-start gap-3">
-              <Switch checked={anticipoOn} onCheckedChange={setAnticipoOn} className="mt-1" />
+              <Switch id={`${fieldId}-anticipo`} checked={anticipoOn} onCheckedChange={setAnticipoOn} className="mt-1" />
               <div className="flex-1">
-                <Label className="text-sm">Requiere anticipo</Label>
+                <Label htmlFor={`${fieldId}-anticipo`} className="text-sm">Requiere anticipo</Label>
                 <p className="text-xs text-muted-foreground">
                   Se amortizará proporcionalmente al avance de cada estimación.
                 </p>
                 {anticipoOn && (
                   <div className="mt-2 flex items-center gap-2">
                     <Input
+                      aria-label="Porcentaje de anticipo"
                       type="number"
                       inputMode="decimal"
                       step="0.01"
@@ -153,15 +153,16 @@ export function NuevoSubcontratoDialog({
             </div>
 
             <div className="flex items-start gap-3">
-              <Switch checked={fondoOn} onCheckedChange={setFondoOn} className="mt-1" />
+              <Switch id={`${fieldId}-fondo`} checked={fondoOn} onCheckedChange={setFondoOn} className="mt-1" />
               <div className="flex-1">
-                <Label className="text-sm">Aplicar fondo de garantía</Label>
+                <Label htmlFor={`${fieldId}-fondo`} className="text-sm">Aplicar fondo de garantía</Label>
                 <p className="text-xs text-muted-foreground">
                   Se retendrá este % de cada estimación; podrás liberarlo parcialmente.
                 </p>
                 {fondoOn && (
                   <div className="mt-2 flex items-center gap-2">
                     <Input
+                      aria-label="Porcentaje de fondo de garantía"
                       type="number"
                       inputMode="decimal"
                       step="0.01"

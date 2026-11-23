@@ -179,10 +179,7 @@ export function PermisosTab({ obraId }: { obraId?: string }) {
           >
             <DialogHeader>
               <DialogTitle>Añadir rol</DialogTitle>
-              <DialogDescription>
-                El perfil base determina los flujos de trabajo y el acceso a los módulos. Se
-                copiarán sus permisos actuales; después puedes ajustarlos en la tabla.
-              </DialogDescription>
+              
             </DialogHeader>
             <div className="space-y-2">
               <Label htmlFor="role-name">Nombre del rol</Label>
@@ -244,9 +241,7 @@ export function PermisosTab({ obraId }: { obraId?: string }) {
                   </span>
                 ))}
               </div>
-              <p className="text-xs text-muted-foreground">
-                El perfil base propone un color predeterminado; puedes ajustarlo con el selector RGB.
-              </p>
+              
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setCreating(false)}>
@@ -285,7 +280,7 @@ export function PermisosTab({ obraId }: { obraId?: string }) {
           <TableHeader className="sticky top-0 z-20 bg-background">
             <TableRow>
               <TableHead
-                className={obraId ? "min-w-32 md:min-w-[220px]" : "min-w-[280px]"}
+                className={`text-center ${obraId ? "min-w-32 md:min-w-[220px]" : "min-w-[280px]"}`}
               >
                 Acción
               </TableHead>
@@ -349,7 +344,7 @@ export function PermisosTab({ obraId }: { obraId?: string }) {
                         <TableCell
                           className={`text-center ${obraId ? "hidden md:table-cell" : ""}`}
                         >
-                          <Checkbox checked disabled aria-label="Director (siempre)" />
+                          <Checkbox className="mx-auto" checked disabled aria-label="Director (siempre)" />
                         </TableCell>
                         {roles.map((r) => {
                           const checked = isChecked(
@@ -403,6 +398,7 @@ export function PermisosTab({ obraId }: { obraId?: string }) {
                                 </div>
                               ) : (
                                 <Checkbox
+                                  className="mx-auto"
                                   checked={checked}
                                   disabled={!director || q.isPending || q.isError || mut.isPending}
                                   onCheckedChange={(v) =>

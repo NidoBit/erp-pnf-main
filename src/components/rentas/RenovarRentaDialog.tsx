@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useServerFn } from "@/lib/server-fn/client";
 import { useMutation } from "@tanstack/react-query";
 import { solicitarRenovacion } from "@/lib/api-client/rentas.functions";
@@ -31,6 +31,7 @@ export function RenovarRentaDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const fieldId = useId();
   const [fechaFinNueva, setFechaFinNueva] = useState("");
   const [tarifa, setTarifa] = useState("");
   const [motivo, setMotivo] = useState("");
@@ -58,8 +59,8 @@ export function RenovarRentaDialog({
         </DialogHeader>
         <div className="space-y-3">
           <div>
-            <Label>Nueva fecha fin</Label>
-            <Input
+            <Label htmlFor={`${fieldId}-1`}>Nueva fecha fin</Label>
+            <Input id={`${fieldId}-1`}
               type="date"
               min={fechaFinActual}
               value={fechaFinNueva}
@@ -67,8 +68,8 @@ export function RenovarRentaDialog({
             />
           </div>
           <div>
-            <Label>Tarifa nueva (opcional, si cambia)</Label>
-            <Input
+            <Label htmlFor={`${fieldId}-2`}>Tarifa nueva (opcional, si cambia)</Label>
+            <Input id={`${fieldId}-2`}
               type="number"
               min="0"
               step="0.01"
@@ -78,8 +79,8 @@ export function RenovarRentaDialog({
             />
           </div>
           <div>
-            <Label>Motivo (opcional)</Label>
-            <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+            <Label htmlFor={`${fieldId}-3`}>Motivo (opcional)</Label>
+            <Textarea id={`${fieldId}-3`} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
           </div>
         </div>
         <DialogFooter>

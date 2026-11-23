@@ -255,7 +255,7 @@ function NuevaNominaDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
+      <DialogContent className="!h-auto !max-w-lg">
         <DialogHeader>
           <DialogTitle>Nueva nómina semanal</DialogTitle>
           <DialogDescription>

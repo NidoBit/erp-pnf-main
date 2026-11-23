@@ -88,7 +88,7 @@ export function TrabajadorDetalle({
       <Sheet open={open} onOpenChange={(o) => !o && onClose()}>
         <SheetContent
           side="right"
-          className="w-full sm:max-w-2xl lg:max-w-3xl overflow-y-auto"
+          className="overflow-y-auto"
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             onReturnFocus();

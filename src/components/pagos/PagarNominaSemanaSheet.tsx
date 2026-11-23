@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { useServerFn } from "@/lib/server-fn/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
@@ -61,6 +61,7 @@ export function PagarNominaSemanaSheet({
   open: boolean;
   onOpenChange: (o: boolean) => void;
 }) {
+  const fieldId = useId();
   const qc = useQueryClient();
   const fetchCuentas = useServerFn(listCuentas);
   const fetchTrabajadores = useServerFn(listTrabajadoresPagoSemana);
@@ -184,7 +185,7 @@ export function PagarNominaSemanaSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full sm:max-w-3xl overflow-y-auto">
+      <SheetContent side="right" className="overflow-y-auto">
         <SheetHeader className="pr-10">
           <SheetTitle>Pagar nómina semanal</SheetTitle>
           <SheetDescription>
@@ -196,13 +197,13 @@ export function PagarNominaSemanaSheet({
         <div className="space-y-6 mt-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <Label>Fecha de pago</Label>
-              <Input type="date" value={fechaPago} onChange={(e) => setFechaPago(e.target.value)} />
+              <Label htmlFor={`${fieldId}-fecha`}>Fecha de pago</Label>
+              <Input id={`${fieldId}-fecha`} type="date" value={fechaPago} onChange={(e) => setFechaPago(e.target.value)} />
             </div>
             <div>
-              <Label>Caja fuerte para vales</Label>
+              <Label htmlFor={`${fieldId}-caja`}>Caja fuerte para vales</Label>
               <Select value={cuentaCajaFuerteId} onValueChange={setCuentaCajaFuerteId}>
-                <SelectTrigger>
+                <SelectTrigger id={`${fieldId}-caja`}>
                   <SelectValue placeholder="Selecciona…" />
                 </SelectTrigger>
                 <SelectContent>
@@ -361,8 +362,8 @@ export function PagarNominaSemanaSheet({
           </div>
 
           <div>
-            <Label>Notas</Label>
-            <Textarea value={notas} onChange={(e) => setNotas(e.target.value)} rows={2} />
+            <Label htmlFor={`${fieldId}-notas`}>Notas</Label>
+            <Textarea id={`${fieldId}-notas`} value={notas} onChange={(e) => setNotas(e.target.value)} rows={2} />
           </div>
 
           <div className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-3 sm:gap-3">

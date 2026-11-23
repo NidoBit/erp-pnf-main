@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useServerFn } from "@/lib/server-fn/client";
 import { useMutation } from "@tanstack/react-query";
 import { registrarEvento } from "@/lib/api-client/rentas.functions";
@@ -34,6 +34,7 @@ export function RegistrarEventoDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const fieldId = useId();
   const hoy = new Date().toISOString().slice(0, 10);
   const [tipo, setTipo] = useState<"averia" | "inactividad" | "nota">("averia");
   const [fechaInicio, setFechaInicio] = useState(hoy);
@@ -61,9 +62,9 @@ export function RegistrarEventoDialog({
         </DialogHeader>
         <div className="space-y-3">
           <div>
-            <Label>Tipo</Label>
+            <Label htmlFor={`${fieldId}-1`}>Tipo</Label>
             <Select value={tipo} onValueChange={(v) => setTipo(v as any)}>
-              <SelectTrigger>
+              <SelectTrigger id={`${fieldId}-1`}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -75,21 +76,21 @@ export function RegistrarEventoDialog({
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <Label>Desde</Label>
-              <Input
+              <Label htmlFor={`${fieldId}-2`}>Desde</Label>
+              <Input id={`${fieldId}-2`}
                 type="date"
                 value={fechaInicio}
                 onChange={(e) => setFechaInicio(e.target.value)}
               />
             </div>
             <div>
-              <Label>Hasta (opcional)</Label>
-              <Input type="date" value={fechaFin} onChange={(e) => setFechaFin(e.target.value)} />
+              <Label htmlFor={`${fieldId}-3`}>Hasta (opcional)</Label>
+              <Input id={`${fieldId}-3`} type="date" value={fechaFin} onChange={(e) => setFechaFin(e.target.value)} />
             </div>
           </div>
           <div>
-            <Label>Descripción</Label>
-            <Textarea
+            <Label htmlFor={`${fieldId}-4`}>Descripción</Label>
+            <Textarea id={`${fieldId}-4`}
               value={descripcion}
               onChange={(e) => setDescripcion(e.target.value)}
               placeholder="Qué pasó, cómo afectó, observaciones…"
