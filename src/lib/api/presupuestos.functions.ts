@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission } from "@/lib/permisos/require";
 import { notifySupervisoresOC, notifyResidenteOC } from "./_oc-notify.server";
+import { calcularSemana } from "@/lib/estimacion-utils";
 
 import {
   completarJerarquiaPresupuesto,
@@ -32,6 +33,22 @@ async function getCompanyAndIsDirector(supabase: any, userId: string) {
     .eq("role", "director")
     .maybeSingle();
   return { companyId: profile.company_id as string, isDirector: !!dir };
+}
+
+async function validarEliminacionesEstimadas(supabase: any, obraId: string, claves: string[]) {
+  if (claves.length === 0) return;
+  const { data: estimados, error: renglonesError } = await supabase
+    .from("obra_estimacion_renglones")
+    .select("renglon_clave, obra_estimaciones!inner(obra_id)")
+    .eq("obra_estimaciones.obra_id", obraId)
+    .in("renglon_clave", claves)
+    .limit(1);
+  if (renglonesError) throw new Error(renglonesError.message);
+  if (estimados?.length) {
+    throw new Error(
+      `No se puede eliminar ${estimados[0].renglon_clave}: ya fue utilizado en una estimación`,
+    );
+  }
 }
 
 /**
@@ -283,6 +300,20 @@ export const autorizarPresupuesto = createServerFn({ method: "POST" })
       .select("id", { count: "exact", head: true })
       .eq("presupuesto_id", data.id);
     if (!count || count === 0) throw new Error("El presupuesto no tiene renglones cargados");
+
+    if (pres.tipo === "adenda") {
+      const { data: eliminaciones, error: eliminacionesError } = await supabase
+        .from("obra_presupuesto_renglones")
+        .select("clave")
+        .eq("presupuesto_id", data.id)
+        .eq("tipo_movimiento", "eliminacion");
+      if (eliminacionesError) throw new Error(eliminacionesError.message);
+      await validarEliminacionesEstimadas(
+        supabase,
+        pres.obra_id,
+        (eliminaciones ?? []).map((r) => r.clave),
+      );
+    }
 
     const { error } = await supabase
       .from("obra_presupuestos")
@@ -784,13 +815,44 @@ async function loadBaseYOcs(supabase: any, obraId: string) {
 
 export const getVigente = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ obraId: z.string().uuid() }).parse(d))
+  .inputValidator((d: unknown) =>
+    z
+      .object({ obraId: z.string().uuid(), incluirAcumuladoEstimado: z.boolean().optional() })
+      .parse(d),
+  )
   .handler(async ({ data, context }) => {
     const { supabase } = context;
     const { base, baseRenglones, ocsRenglones } = await loadBaseYOcs(supabase, data.obraId);
     if (!base) return { vigente: [], montoTotal: 0, hasBase: false };
     const { vigente, montoTotal } = reconstruirVigente(baseRenglones, ocsRenglones);
-    return { vigente, montoTotal, hasBase: true };
+    let acumuladoEstimadoPrevio: Record<string, number> = {};
+
+    if (data.incluirAcumuladoEstimado) {
+      const semanaActual = calcularSemana(new Date()).inicio;
+      const { data: estimaciones, error: estimacionesError } = await supabase
+        .from("obra_estimaciones")
+        .select("id")
+        .eq("obra_id", data.obraId)
+        .lt("semana_inicio", semanaActual);
+      if (estimacionesError) throw new Error(estimacionesError.message);
+
+      const estimacionIds = (estimaciones ?? []).map((estimacion: { id: string }) => estimacion.id);
+      if (estimacionIds.length > 0) {
+        const { data: renglonesEstimados, error: renglonesError } = await supabase
+          .from("obra_estimacion_renglones")
+          .select("renglon_clave, cantidad_ejecutada")
+          .in("estimacion_id", estimacionIds);
+        if (renglonesError) throw new Error(renglonesError.message);
+
+        for (const renglon of renglonesEstimados ?? []) {
+          acumuladoEstimadoPrevio[renglon.renglon_clave] =
+            (acumuladoEstimadoPrevio[renglon.renglon_clave] ?? 0) +
+            Number(renglon.cantidad_ejecutada ?? 0);
+        }
+      }
+    }
+
+    return { vigente, montoTotal, hasBase: true, acumuladoEstimadoPrevio };
   });
 
 const ocInputSchema = z.object({
@@ -846,6 +908,12 @@ export const guardarRenglonesOC = createServerFn({ method: "POST" })
           .join(" | ")}`,
       );
     }
+
+    await validarEliminacionesEstimadas(
+      supabase,
+      presupuesto.obra_id,
+      renglones.filter((r) => r.tipo_movimiento === "eliminacion").map((r) => r.clave),
+    );
 
     const { error: delErr } = await supabase
       .from("obra_presupuesto_renglones")

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffectiveRoles } from "@/stores/auth";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useServerFn } from "@/lib/server-fn/client";
 import { useNavigate, useSearch } from "@/lib/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -115,6 +115,7 @@ export function PresupuestoModule({ obraId }: { obraId: string }) {
   const navigate = useNavigate();
 
   const [creating, setCreating] = useState<null | "adenda">(null);
+  const crearOrdenRef = useRef<HTMLButtonElement>(null);
   const [editing, setEditing] = useState<{ id: string; tipo: "base" | "adenda" } | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
   const [verVigente, setVerVigente] = useState(false);
@@ -241,7 +242,7 @@ export function PresupuestoModule({ obraId }: { obraId: string }) {
             </Button>
           )}
           {puedeCrearOC && base?.estatus === "autorizado" && (
-            <Button variant="outline" onClick={() => setCreating("adenda")}>
+            <Button ref={crearOrdenRef} variant="outline" onClick={() => setCreating("adenda")}>
               <Plus className="size-4 mr-1" /> Nueva orden de cambio
             </Button>
           )}
@@ -332,6 +333,7 @@ export function PresupuestoModule({ obraId }: { obraId: string }) {
           tipo="adenda"
           numeroSugerido={Math.max(0, ...adendas.map((a) => a.numero)) + 1}
           onClose={() => setCreating(null)}
+          onReturnFocus={() => crearOrdenRef.current?.focus()}
           onCreated={(id) => {
             setCreating(null);
             refresh();
@@ -519,7 +521,7 @@ function PresupuestoCard({
           </Button>
         )}
         {puedeEliminar && (
-          <Button size="sm" variant="ghost" onClick={onDelete}>
+          <Button size="sm" variant="ghost" onClick={onDelete} aria-label={`Eliminar ${p.nombre}`}>
             <Trash2 className="size-4" />
           </Button>
         )}
@@ -533,14 +535,17 @@ function CrearPresupuestoDialog({
   tipo,
   numeroSugerido,
   onClose,
+  onReturnFocus,
   onCreated,
 }: {
   obraId: string;
   tipo: "base" | "adenda";
   numeroSugerido: number;
   onClose: () => void;
+  onReturnFocus: () => void;
   onCreated: (id: string) => void;
 }) {
+  const fieldId = useId();
   const [nombre, setNombre] = useState(
     tipo === "base" ? "Presupuesto base" : `Orden de cambio ${numeroSugerido}`,
   );
@@ -557,7 +562,7 @@ function CrearPresupuestoDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
+      <DialogContent className="!h-auto !max-h-[calc(100dvh-2rem)] !max-w-lg" onCloseAutoFocus={(event) => { event.preventDefault(); onReturnFocus(); }}>
         <DialogHeader>
           <DialogTitle>
             {tipo === "base" ? "Crear presupuesto base" : "Nueva orden de cambio"}
@@ -568,12 +573,13 @@ function CrearPresupuestoDialog({
         </DialogHeader>
         <div className="space-y-3">
           <div>
-            <Label>Nombre</Label>
-            <Input value={nombre} onChange={(e) => setNombre(e.target.value)} />
+            <Label htmlFor={`${fieldId}-nombre`}>Nombre</Label>
+            <Input id={`${fieldId}-nombre`} value={nombre} onChange={(e) => setNombre(e.target.value)} />
           </div>
           <div>
-            <Label>Descripción (opcional)</Label>
+            <Label htmlFor={`${fieldId}-descripcion`}>Descripción (opcional)</Label>
             <Textarea
+              id={`${fieldId}-descripcion`}
               value={descripcion}
               onChange={(e) => setDescripcion(e.target.value)}
               placeholder={tipo === "adenda" ? "Motivo de la orden de cambio…" : ""}
@@ -614,6 +620,7 @@ function RechazarOCDialog({
   obraId: string;
   onClose: () => void;
 }) {
+  const fieldId = useId();
   const [motivo, setMotivo] = useState("");
   const qc = useQueryClient();
   const rechazar = useServerFn(rechazarPresupuesto);
@@ -637,13 +644,16 @@ function RechazarOCDialog({
           </DialogDescription>
         </DialogHeader>
         <div>
-          <Label>Motivo del rechazo</Label>
+          <Label htmlFor={`${fieldId}-motivo`}>Motivo del rechazo</Label>
           <Textarea
+            id={`${fieldId}-motivo`}
+            aria-describedby={`${fieldId}-motivo-ayuda`}
             value={motivo}
             onChange={(e) => setMotivo(e.target.value)}
             placeholder="Explica al residente qué debe corregir…"
             rows={4}
           />
+          <p id={`${fieldId}-motivo-ayuda`} className="text-xs text-muted-foreground mt-1">Escribe al menos 3 caracteres.</p>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>

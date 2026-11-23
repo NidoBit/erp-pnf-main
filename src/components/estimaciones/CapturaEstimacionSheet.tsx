@@ -9,12 +9,12 @@ import {
 } from "@/lib/api-client/estimaciones.functions";
 import { calcularSemana, formatRangoSemana } from "@/lib/estimacion-utils";
 import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetDescription,
-} from "@/components/ui/sheet";
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -149,10 +149,14 @@ export function CapturaEstimacionSheet({
     computed.totalVigente > 0 ? (computed.totalAcum / computed.totalVigente) * 100 : 0;
 
   return (
-    <Sheet open onOpenChange={(o) => !o && onClose()}>
-      <SheetContent ref={sacudirRef} side="right" className="w-full sm:max-w-6xl overflow-y-auto">
-        <SheetHeader>
-          <SheetTitle className="flex items-center gap-2 flex-wrap">
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent
+        ref={sacudirRef}
+        style={{ width: "min(calc(100vw - 2rem), 1600px)" }}
+        className="flex h-[calc(100dvh-2rem)] max-h-[calc(100dvh-2rem)] max-w-[1600px] flex-col gap-4 overflow-hidden p-4 sm:p-6"
+      >
+        <DialogHeader className="pr-10">
+          <DialogTitle className="flex items-center gap-2 flex-wrap">
             Estimación semanal
             <Badge variant={soloLectura ? "default" : "secondary"}>
               {soloLectura ? "Cerrada" : "Activa"}
@@ -160,22 +164,18 @@ export function CapturaEstimacionSheet({
             <span className="ml-auto text-sm text-muted-foreground">
               {formatRangoSemana(semana.inicio, semana.fin)}
             </span>
-          </SheetTitle>
-          <SheetDescription>
-            Captura la cantidad ejecutada por concepto durante esta semana. Los grupos suman
-            automáticamente.
-          </SheetDescription>
-        </SheetHeader>
+          </DialogTitle>
+        </DialogHeader>
 
         {q.isLoading ? (
-          <p className="mt-6 text-sm text-muted-foreground">Cargando…</p>
+          <p className="text-sm text-muted-foreground">Cargando…</p>
         ) : !q.data?.hasBase ? (
-          <Card className="mt-6 border-dashed p-8 text-center text-sm text-muted-foreground">
+          <Card className="border-dashed p-8 text-center text-sm text-muted-foreground">
             No hay presupuesto base autorizado. No es posible estimar todavía.
           </Card>
         ) : (
           <>
-            <div className="grid gap-3 grid-cols-2 sm:grid-cols-4 mt-6">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <StatCard label="Producción semana" value={formatMXN(computed.totalSemana)} />
               <StatCard label="Acumulado a la fecha" value={formatMXN(computed.totalAcum)} />
               <StatCard label="Total vigente" value={formatMXN(computed.totalVigente)} />
@@ -186,7 +186,7 @@ export function CapturaEstimacionSheet({
               />
             </div>
 
-            <div className="flex items-center gap-2 mt-4">
+            <div className="flex items-center gap-2">
               <div className="relative flex-1 max-w-sm">
                 <Search className="absolute left-2 top-2.5 size-4 text-muted-foreground" />
                 <Input
@@ -204,7 +204,7 @@ export function CapturaEstimacionSheet({
             </div>
 
             <TooltipProvider delayDuration={200}>
-              <Card className="mt-4 overflow-x-auto">
+              <Card className="min-h-0 flex-1 overflow-auto">
                 <table className="w-full min-w-[760px] text-xs table-fixed">
                   <colgroup>
                     <col className="w-24" />
@@ -317,7 +317,7 @@ export function CapturaEstimacionSheet({
             </TooltipProvider>
 
             {!soloLectura && (
-              <div className="flex gap-2 mt-4 flex-wrap justify-end sticky bottom-0 bg-background py-3">
+              <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t bg-background pt-3">
                 <Button
                   disabled={guardarM.isPending || computed.erroresPorClave.size > 0}
                   onClick={handleGuardar}
@@ -334,8 +334,8 @@ export function CapturaEstimacionSheet({
             )}
           </>
         )}
-      </SheetContent>
-    </Sheet>
+      </DialogContent>
+    </Dialog>
   );
 }
 

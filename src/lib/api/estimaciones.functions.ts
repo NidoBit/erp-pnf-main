@@ -30,7 +30,7 @@ async function getCompanyAndAccess(supabase: any, userId: string, obraId: string
     .maybeSingle();
   const obraRole = (team?.role as string | null) ?? null;
   const isObraMember = !!team;
-  const isEditorObra = obraRole === "residente" || obraRole === "supervisor";
+  const isEditorObra = isDirector || obraRole === "residente" || obraRole === "supervisor";
 
   return { companyId, isDirector, isObraMember, obraRole, canEdit: isEditorObra };
 }
@@ -91,7 +91,9 @@ async function loadVigente(supabase: any, obraId: string) {
     );
   }
   const { vigente } = reconstruirVigente(baseRenglones, ocsRenglones);
-  return { vigente, hasBase: true };
+  // La reconstrucción conserva los renglones eliminados para el historial del presupuesto,
+  // pero no deben estar disponibles para capturar nuevas estimaciones.
+  return { vigente: vigente.filter((r) => r.origen !== "eliminada"), hasBase: true };
 }
 
 export const listEstimaciones = createServerFn({ method: "POST" })
@@ -170,8 +172,11 @@ export const getOrCreateBorrador = createServerFn({ method: "POST" })
       .select("renglon_clave, cantidad_ejecutada, importe_ejecutado")
       .eq("estimacion_id", estimacion.id);
     const capturados = new Map<string, number>();
+    const clavesVigentes = new Set(vigente.map((r) => r.clave));
     for (const r of renglones ?? []) {
-      capturados.set(r.renglon_clave, Number(r.cantidad_ejecutada ?? 0));
+      if (clavesVigentes.has(r.renglon_clave)) {
+        capturados.set(r.renglon_clave, Number(r.cantidad_ejecutada ?? 0));
+      }
     }
 
     // Acumulado previo: cantidades de semanas anteriores a la vigente

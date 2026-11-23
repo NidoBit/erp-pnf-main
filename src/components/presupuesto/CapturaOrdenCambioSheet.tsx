@@ -17,20 +17,17 @@ import {
   type VigenteNode,
 } from "@/lib/presupuesto-utils";
 import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetDescription,
-} from "@/components/ui/sheet";
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Plus, Trash2, AlertCircle, CheckCircle2, Search, Eye } from "lucide-react";
-import { VigenteViewerDialog } from "./VigenteViewerDialog";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Plus, Trash2, AlertCircle, CheckCircle2, Pencil, Circle, Search, X } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { useSacudir } from "@/components/anim/useSacudir";
 import { formatMXN } from "@/lib/format";
@@ -73,25 +70,59 @@ export function CapturaOrdenCambioSheet({
     queryFn: () => fetchOne({ data: { id: presupuestoId } }),
   });
   const vigQ = useQuery({
-    queryKey: ["presupuesto-vigente", obraId],
-    queryFn: () => fetchVigente({ data: { obraId } }),
+    queryKey: ["presupuesto-vigente", obraId, "acumulado-estimado"],
+    queryFn: () => fetchVigente({ data: { obraId, incluirAcumuladoEstimado: true } }),
   });
 
   const presupuesto = presQ.data?.presupuesto;
   const yaAutorizado = presupuesto?.estatus !== "borrador";
   const vigente = (vigQ.data?.vigente ?? []) as VigenteNode[];
+  const acumuladoEstimadoPrevio = vigQ.data?.acumuladoEstimadoPrevio ?? {};
   const vigenteMap = useMemo(() => {
     const m = new Map<string, VigenteNode>();
     for (const n of vigente) m.set(n.clave, n);
     return m;
   }, [vigente]);
-  const hojasVigentes = useMemo(() => vigente.filter((n) => !n.es_grupo), [vigente]);
-
   const [mods, setMods] = useState<ModRow[]>([]);
   const [adds, setAdds] = useState<AddRow[]>([]);
   const [dels, setDels] = useState<DelRow[]>([]);
+  const [busqueda, setBusqueda] = useState("");
   const [cantidadDrafts, setCantidadDrafts] = useState<Record<string, string>>({});
   const [precioDrafts, setPrecioDrafts] = useState<Record<string, string>>({});
+  const movimientosTotal = mods.length + adds.length + dels.length;
+  const [movimientosAbiertos, setMovimientosAbiertos] = useState(false);
+  const vigenteFiltrado = useMemo(() => {
+    const termino = busqueda.trim().toLocaleLowerCase("es-MX");
+    if (!termino) return vigente;
+
+    const porClave = new Map(vigente.map((r) => [r.clave, r]));
+    const coincidencias = new Set(
+      vigente
+        .filter(
+          (r) =>
+            r.clave.toLocaleLowerCase("es-MX").includes(termino) ||
+            r.concepto.toLocaleLowerCase("es-MX").includes(termino),
+        )
+        .map((r) => r.clave),
+    );
+    const visibles = new Set(coincidencias);
+    for (const clave of coincidencias) {
+      let padre = porClave.get(clave)?.parent_clave;
+      while (padre) {
+        visibles.add(padre);
+        padre = porClave.get(padre)?.parent_clave ?? null;
+      }
+    }
+    return vigente.filter((r) => {
+      if (visibles.has(r.clave)) return true;
+      let padre = r.parent_clave;
+      while (padre) {
+        if (coincidencias.has(padre)) return true;
+        padre = porClave.get(padre)?.parent_clave ?? null;
+      }
+      return false;
+    });
+  }, [vigente, busqueda]);
 
   // Cargar renglones existentes de la OC (si la estamos editando)
   useEffect(() => {
@@ -223,40 +254,54 @@ export function CapturaOrdenCambioSheet({
     );
   };
 
-  // ====== Pickers ======
-  const [pickMod, setPickMod] = useState(false);
-  const [pickDel, setPickDel] = useState(false);
-  const [showVigente, setShowVigente] = useState(false);
-
-  const addMod = (n: VigenteNode) => {
-    if (mods.some((m) => m.clave === n.clave)) {
-      toast.error(`${n.clave} ya está en modificaciones`);
-      return;
-    }
-    setMods((rs) => [
-      ...rs,
-      {
+  const aplicarAccion = (n: VigenteNode, accion: "modificar" | "eliminar") => {
+    setMods((rs) => rs.filter((r) => r.clave !== n.clave));
+    setDels((rs) => rs.filter((r) => r.clave !== n.clave));
+    if (accion === "modificar") {
+      setMods((rs) => [...rs, {
         _id: nextId(),
         clave: n.clave,
         cantidad: n.cantidad,
         precio_unitario: n.precio_unitario,
-      },
-    ]);
-    setPickMod(false);
+      }]);
+    } else {
+      setDels((rs) => [...rs, { _id: nextId(), clave: n.clave }]);
+    }
   };
-  const addDel = (n: VigenteNode) => {
-    if (dels.some((d) => d.clave === n.clave)) return;
-    setDels((rs) => [...rs, { _id: nextId(), clave: n.clave }]);
+
+  const agregarHermano = (n: VigenteNode) => {
+    const parent = n.parent_clave;
+    const claves = [...vigente.map((r) => r.clave), ...adds.map((r) => r.clave)];
+    const max = claves
+      .filter((clave) => {
+        const idx = clave.lastIndexOf(".");
+        return (idx < 0 ? null : clave.slice(0, idx)) === parent;
+      })
+      .map((clave) => Number(clave.slice(clave.lastIndexOf(".") + 1)))
+      .filter(Number.isFinite)
+      .reduce((mayor, actual) => Math.max(mayor, actual), 0);
+    const clave = parent ? `${parent}.${max + 1}` : String(max + 1);
+    setAdds((rs) => [...rs, {
+      _id: nextId(),
+      clave,
+      concepto: "",
+      unidad: "",
+      cantidad: null,
+      precio_unitario: null,
+    }]);
   };
 
   const loading = presQ.isLoading || vigQ.isLoading;
   const tieneBase = vigQ.data?.hasBase;
 
   return (
-    <Sheet open onOpenChange={(o) => !o && onClose()}>
-      <SheetContent ref={sacudirRef} side="right" className="w-full sm:max-w-5xl overflow-y-auto">
-        <SheetHeader>
-          <SheetTitle className="flex items-center gap-2 flex-wrap">
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent
+        ref={sacudirRef}
+        className="flex h-max w-[calc(100%-2rem)] max-w-6xl max-h-[calc(100dvh-2rem)] flex-col content-start gap-4 overflow-y-auto sm:p-6"
+      >
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 flex-wrap">
             {presupuesto?.nombre ?? "Orden de cambio"}
             {presupuesto && presupuesto.estatus !== "borrador" && (
               <Badge className="ml-2">
@@ -267,12 +312,8 @@ export function CapturaOrdenCambioSheet({
                     : "Rechazada"}
               </Badge>
             )}
-          </SheetTitle>
-          <SheetDescription>
-            Captura las modificaciones, adiciones y eliminaciones sobre el presupuesto vigente. El
-            base nunca se modifica.
-          </SheetDescription>
-        </SheetHeader>
+          </DialogTitle>
+        </DialogHeader>
 
         {loading ? (
           <p className="text-sm text-muted-foreground mt-6">Cargando…</p>
@@ -281,17 +322,30 @@ export function CapturaOrdenCambioSheet({
             No hay presupuesto base autorizado todavía.
           </Card>
         ) : (
-          <div className="mt-6 space-y-4">
+          <div className="mt-0 space-y-4">
             {/* Resumen */}
             <div className="flex items-center justify-end gap-2 flex-wrap">
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => setShowVigente(true)}
-                className="mr-auto"
-              >
-                <Eye className="size-4 mr-1" /> Ver vigente
-              </Button>
+              <span className="text-sm font-medium">Presupuesto vigente</span>
+              <div className="relative min-w-[180px] flex-1">
+                <Search aria-hidden="true" className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
+                <Input
+                  value={busqueda}
+                  onChange={(event) => setBusqueda(event.target.value)}
+                  placeholder="Buscar por clave o concepto…"
+                  aria-label="Buscar renglones por clave o concepto"
+                  className="h-9 pl-9 pr-9"
+                />
+                {busqueda && (
+                  <button
+                    type="button"
+                    aria-label="Limpiar búsqueda"
+                    onClick={() => setBusqueda("")}
+                    className="absolute right-2 top-1.5 grid size-6 place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  >
+                    <X className="size-4" />
+                  </button>
+                )}
+              </div>
               {calc.errores.length > 0 ? (
                 <Badge variant="destructive" className="gap-1">
                   <AlertCircle className="size-3" />
@@ -307,25 +361,133 @@ export function CapturaOrdenCambioSheet({
                   <CheckCircle2 className="size-3" />Δ {formatMXN(calc.montoDelta)}
                 </Badge>
               )}
+              <Button
+                disabled={guardarM.isPending || calc.errores.length > 0 || yaAutorizado}
+                onClick={() => handleGuardar(false)}
+              >
+                {guardarM.isPending ? "Guardando…" : "Guardar borrador"}
+              </Button>
+              <Button
+                disabled={
+                  guardarM.isPending ||
+                  solicitarM.isPending ||
+                  calc.errores.length > 0 ||
+                  yaAutorizado ||
+                  input.length === 0
+                }
+                onClick={() => handleGuardar(true)}
+              >
+                {guardarM.isPending ? "Guardando…" : "Guardar y solicitar autorización"}
+              </Button>
             </div>
 
-            <Tabs defaultValue="mod">
-              <TabsList>
-                <TabsTrigger value="mod">Modificar ({mods.length})</TabsTrigger>
-                <TabsTrigger value="add">Agregar ({adds.length})</TabsTrigger>
-                <TabsTrigger value="del">Eliminar ({dels.length})</TabsTrigger>
-              </TabsList>
+            <div className="space-y-4">
+              <Card className="max-h-[60vh] contain-paint overflow-auto">
+                <table className="w-full min-w-[900px] table-fixed text-sm">
+                  <thead className="sticky top-0 z-10 bg-muted text-xs uppercase tracking-wider text-muted-foreground">
+                    <tr>
+                      <th className="w-32 p-2 text-center">Clave</th>
+                      <th className="p-2 text-center">Concepto</th>
+                      <th className="w-16 p-2 text-center">Unidad</th>
+                      <th className="w-20 p-2 text-center">Cantidad</th>
+                      <th className="w-28 p-2 text-center" title="Cantidad estimada en semanas anteriores">Acum. previo</th>
+                      <th className="w-24 p-2 text-center">PU</th>
+                      <th className="w-28 p-2 text-center">Importe</th>
+                      <th className="w-28 p-2 text-center">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {vigenteFiltrado.length === 0 ? (
+                      <tr>
+                        <td colSpan={8} className="p-6 text-center text-sm text-muted-foreground">
+                          No hay renglones que coincidan con la búsqueda.
+                        </td>
+                      </tr>
+                    ) : vigenteFiltrado.map((r) => {
+                      const modificado = mods.some((x) => x.clave === r.clave);
+                      const eliminado = dels.some((x) => x.clave === r.clave);
+                      const habilitado = !yaAutorizado && !r.es_grupo && r.origen !== "eliminada";
+                      return (
+                        <tr key={r.clave} className={`border-t border-border ${r.es_grupo ? "bg-muted/30 font-medium" : "hover:bg-muted/20"}`}>
+                          <td className="p-2 text-center tabular-nums whitespace-nowrap">
+                            <span className="flex items-center justify-center gap-2">
+                              {(modificado || eliminado) && (
+                                <>
+                                  <Circle aria-hidden="true" className={`size-2.5 fill-current ${eliminado ? "text-destructive" : "text-sky-700 dark:text-sky-300"}`} />
+                                  <span className="sr-only">{eliminado ? "Eliminado" : "Modificado"}</span>
+                                </>
+                              )}
+                              {r.clave}
+                            </span>
+                          </td>
+                          <td className="p-2 max-w-0">
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <div className="truncate whitespace-nowrap overflow-hidden text-ellipsis cursor-default">
+                                  {r.concepto}
+                                </div>
+                              </TooltipTrigger>
+                              <TooltipContent
+                                side="top"
+                                align="start"
+                                className="max-w-md whitespace-normal"
+                              >
+                                {r.concepto}
+                              </TooltipContent>
+                            </Tooltip>
+                          </td>
+                          <td className="p-2 text-center text-muted-foreground">{r.unidad ?? "—"}</td>
+                          <td className="p-2 text-center tabular-nums">
+                            {r.es_grupo ? "—" : r.cantidad != null ? Number(r.cantidad).toFixed(2) : "—"}
+                          </td>
+                          <td className="p-2 text-center tabular-nums text-muted-foreground whitespace-nowrap">
+                            {r.es_grupo
+                              ? "—"
+                              : Number(acumuladoEstimadoPrevio[r.clave] ?? 0) > 0
+                                ? Number(acumuladoEstimadoPrevio[r.clave]).toLocaleString("es-MX", {
+                                    maximumFractionDigits: 2,
+                                  })
+                                : "—"}
+                          </td>
+                          <td className="p-2 text-center tabular-nums">{r.precio_unitario != null ? formatMXN(Number(r.precio_unitario)) : "—"}</td>
+                          <td className="p-2 text-center tabular-nums">{formatMXN(Number(r.importe ?? 0))}</td>
+                          <td className="p-1 text-center">
+                            <div className="flex justify-center gap-1">
+                              <Button size="icon" variant={modificado ? "secondary" : "ghost"} className={`size-8 ${modificado ? "text-sky-700 dark:text-sky-300" : ""}`} aria-label={`${modificado ? "Quitar modificación de" : "Modificar"} ${r.clave}`} aria-pressed={modificado} title={modificado ? "Quitar modificación" : "Modificar renglón"} disabled={!habilitado} onClick={() => modificado ? setMods((rs) => rs.filter((x) => x.clave !== r.clave)) : aplicarAccion(r, "modificar")}>
+                                <Pencil className="size-4" />
+                              </Button>
+                              <Button size="icon" variant="ghost" className="size-8" aria-label={`Agregar concepto en la partida de ${r.clave}`} title="Agregar concepto en esta partida" disabled={!habilitado || modificado || eliminado} onClick={() => agregarHermano(r)}>
+                                <Plus className="size-4" />
+                              </Button>
+                              <Button size="icon" variant={eliminado ? "secondary" : "ghost"} className={`size-8 ${eliminado ? "text-destructive" : ""}`} aria-label={`${eliminado ? "Restaurar" : "Eliminar"} ${r.clave}`} aria-pressed={eliminado} title={eliminado ? "Restaurar renglón" : "Eliminar renglón"} disabled={!habilitado} onClick={() => eliminado ? setDels((rs) => rs.filter((x) => x.clave !== r.clave)) : aplicarAccion(r, "eliminar")}>
+                                <Trash2 className="size-4" />
+                              </Button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </Card>
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground" aria-label="Leyenda de acciones">
+                <span className="inline-flex items-center gap-1.5"><Circle aria-hidden="true" className="size-2.5 fill-current text-sky-700 dark:text-sky-300" /> Modificado</span>
+                <span className="inline-flex items-center gap-1.5"><Circle aria-hidden="true" className="size-2.5 fill-current text-emerald-700 dark:text-emerald-300" /> Agregado</span>
+                <span className="inline-flex items-center gap-1.5"><Circle aria-hidden="true" className="size-2.5 fill-current text-destructive" /> Eliminado</span>
+              </div>
 
-              {/* ===== MODIFICAR ===== */}
-              <TabsContent value="mod" className="mt-4 space-y-3">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setPickMod(true)}
-                  disabled={yaAutorizado}
-                >
-                  <Plus className="size-4 mr-1" /> Seleccionar concepto…
-                </Button>
+              <details
+                className="rounded-md border"
+                open={movimientosAbiertos}
+                onToggle={(event) => setMovimientosAbiertos(event.currentTarget.open)}
+              >
+                <summary className="cursor-pointer px-3 py-2 text-sm font-medium">
+                  Movimientos capturados ({movimientosTotal}) · revisa cantidades, precios y claves
+                </summary>
+                <div className="space-y-5 border-t p-3">
+                  {mods.length > 0 && (
+                    <section className="space-y-2">
+                      <h3 className="text-sm font-medium">Modificaciones ({mods.length})</h3>
                 {mods.length === 0 ? (
                   <Card className="border-dashed p-6 text-center text-sm text-muted-foreground">
                     Sin modificaciones.
@@ -480,30 +642,12 @@ export function CapturaOrdenCambioSheet({
                     </table>
                   </Card>
                 )}
-              </TabsContent>
+                    </section>
+                  )}
 
-              {/* ===== AGREGAR ===== */}
-              <TabsContent value="add" className="mt-4 space-y-3">
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={yaAutorizado}
-                  onClick={() =>
-                    setAdds((rs) => [
-                      ...rs,
-                      {
-                        _id: nextId(),
-                        clave: "",
-                        concepto: "",
-                        unidad: "",
-                        cantidad: null,
-                        precio_unitario: null,
-                      },
-                    ])
-                  }
-                >
-                  <Plus className="size-4 mr-1" /> Agregar renglón
-                </Button>
+                  {adds.length > 0 && (
+                    <section className="space-y-2">
+                      <h3 className="text-sm font-medium">Adiciones ({adds.length})</h3>
                 {adds.length === 0 ? (
                   <Card className="border-dashed p-6 text-center text-sm text-muted-foreground">
                     Sin adiciones.
@@ -513,12 +657,12 @@ export function CapturaOrdenCambioSheet({
                     <table className="w-full text-sm">
                       <thead className="bg-muted/50 text-xs uppercase tracking-wider text-muted-foreground">
                         <tr>
-                          <th className="text-left p-2 w-24">Clave</th>
-                          <th className="text-left p-2">Concepto</th>
-                          <th className="text-left p-2 w-20">Unidad</th>
-                          <th className="text-right p-2 w-24">Cantidad</th>
-                          <th className="text-right p-2 w-24">PU</th>
-                          <th className="text-right p-2 w-28">Δ Importe</th>
+                          <th className="text-center p-2 w-24">Clave</th>
+                          <th className="text-center p-2">Concepto</th>
+                          <th className="text-center p-2 w-20">Unidad</th>
+                          <th className="text-center p-2 w-24">Cantidad</th>
+                          <th className="text-center p-2 w-24">PU</th>
+                          <th className="text-center p-2 w-28">Δ Importe</th>
                           <th className="w-10"></th>
                         </tr>
                       </thead>
@@ -540,7 +684,10 @@ export function CapturaOrdenCambioSheet({
                               }`}
                             >
                               <td className="p-1">
-                                <Input
+                                <div className="flex items-center gap-2">
+                                  <Circle aria-hidden="true" className="size-2.5 shrink-0 fill-current text-emerald-700 dark:text-emerald-300" />
+                                  <span className="sr-only">Agregado</span>
+                                  <Input
                                   value={r.clave}
                                   placeholder="3.1"
                                   className="h-8"
@@ -551,7 +698,8 @@ export function CapturaOrdenCambioSheet({
                                       ),
                                     )
                                   }
-                                />
+                                  />
+                                </div>
                               </td>
                               <td className="p-1">
                                 <Input
@@ -692,18 +840,12 @@ export function CapturaOrdenCambioSheet({
                     </table>
                   </Card>
                 )}
-              </TabsContent>
+                    </section>
+                  )}
 
-              {/* ===== ELIMINAR ===== */}
-              <TabsContent value="del" className="mt-4 space-y-3">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setPickDel(true)}
-                  disabled={yaAutorizado}
-                >
-                  <Plus className="size-4 mr-1" /> Seleccionar conceptos…
-                </Button>
+                  {dels.length > 0 && (
+                    <section className="space-y-2">
+                      <h3 className="text-sm font-medium">Eliminaciones ({dels.length})</h3>
                 {dels.length === 0 ? (
                   <Card className="border-dashed p-6 text-center text-sm text-muted-foreground">
                     Sin eliminaciones.
@@ -761,156 +903,17 @@ export function CapturaOrdenCambioSheet({
                     </table>
                   </Card>
                 )}
-              </TabsContent>
-            </Tabs>
-
-            <div className="flex items-center justify-end gap-2 sticky bottom-0 bg-background py-3 border-t">
-              <Button variant="outline" onClick={onClose}>
-                Cerrar
-              </Button>
-              <Button
-                disabled={guardarM.isPending || calc.errores.length > 0 || yaAutorizado}
-                onClick={() => handleGuardar(false)}
-              >
-                {guardarM.isPending ? "Guardando…" : "Guardar borrador"}
-              </Button>
-              <Button
-                disabled={
-                  guardarM.isPending ||
-                  solicitarM.isPending ||
-                  calc.errores.length > 0 ||
-                  yaAutorizado ||
-                  input.length === 0
-                }
-                onClick={() => handleGuardar(true)}
-              >
-                Guardar y solicitar autorización
-              </Button>
+                    </section>
+                  )}
+                </div>
+              </details>
             </div>
+
           </div>
         )}
 
-        {/* Picker de modificación */}
-        {pickMod && (
-          <ConceptoPicker
-            hojas={hojasVigentes}
-            excluir={new Set(mods.map((m) => m.clave))}
-            onClose={() => setPickMod(false)}
-            onSelect={addMod}
-            title="Selecciona un concepto a modificar"
-          />
-        )}
-        {/* Picker de eliminación (multi) */}
-        {pickDel && (
-          <ConceptoPicker
-            hojas={hojasVigentes}
-            excluir={new Set(dels.map((d) => d.clave))}
-            onClose={() => setPickDel(false)}
-            onSelect={(n) => {
-              addDel(n);
-            }}
-            title="Selecciona conceptos a eliminar"
-            multi
-          />
-        )}
-        <VigenteViewerDialog
-          open={showVigente}
-          onClose={() => setShowVigente(false)}
-          vigente={vigente as any[]}
-          total={vigQ.data?.montoTotal}
-        />
-      </SheetContent>
-    </Sheet>
-  );
-}
-
-function ConceptoPicker({
-  hojas,
-  excluir,
-  onClose,
-  onSelect,
-  title,
-  multi,
-}: {
-  hojas: VigenteNode[];
-  excluir: Set<string>;
-  onClose: () => void;
-  onSelect: (n: VigenteNode) => void;
-  title: string;
-  multi?: boolean;
-}) {
-  const [q, setQ] = useState("");
-  const filtradas = useMemo(() => {
-    const term = q.trim().toLowerCase();
-    return hojas.filter(
-      (h) =>
-        !excluir.has(h.clave) &&
-        (!term || h.clave.toLowerCase().includes(term) || h.concepto.toLowerCase().includes(term)),
-    );
-  }, [hojas, excluir, q]);
-
-  return (
-    <Sheet open onOpenChange={(o) => !o && onClose()}>
-      <SheetContent side="right" className="w-full sm:max-w-md overflow-y-auto">
-        <SheetHeader>
-          <SheetTitle>{title}</SheetTitle>
-        </SheetHeader>
-        <div className="mt-4 space-y-3">
-          <div className="relative">
-            <Search className="size-4 absolute left-2 top-2.5 text-muted-foreground" />
-            <Input
-              autoFocus
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Buscar por clave o concepto…"
-              className="pl-8"
-            />
-          </div>
-          {filtradas.length === 0 ? (
-            <p className="text-sm text-muted-foreground p-4 text-center">Sin resultados.</p>
-          ) : (
-            <TooltipProvider delayDuration={200}>
-              <ul className="divide-y border rounded-md">
-                {filtradas.map((h) => (
-                  <li key={h.clave}>
-                    <button
-                      className="w-full text-left p-2 hover:bg-muted/50 text-sm flex items-center gap-2"
-                      onClick={() => onSelect(h)}
-                    >
-                      <span className="font-mono text-xs text-muted-foreground w-16">
-                        {h.clave}
-                      </span>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <span className="flex-1 truncate cursor-default">{h.concepto}</span>
-                        </TooltipTrigger>
-                        <TooltipContent
-                          side="top"
-                          align="start"
-                          className="max-w-md whitespace-normal"
-                        >
-                          {h.concepto}
-                        </TooltipContent>
-                      </Tooltip>
-                      <span className="text-xs text-muted-foreground">
-                        {formatMXN(Number(h.importe))}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </TooltipProvider>
-          )}
-          {multi && (
-            <div className="flex justify-end">
-              <Button variant="outline" onClick={onClose}>
-                Listo
-              </Button>
-            </div>
-          )}
-        </div>
-      </SheetContent>
-    </Sheet>
+      </DialogContent>
+    </Dialog>
   );
 }
 

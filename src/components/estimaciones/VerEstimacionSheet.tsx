@@ -36,9 +36,9 @@ export function VerEstimacionSheet({
 
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()}>
-      <SheetContent side="right" className="w-full sm:max-w-5xl overflow-y-auto">
+      <SheetContent side="right" className="overflow-y-auto">
         <SheetHeader>
-          <SheetTitle className="flex items-center gap-2 flex-wrap">
+          <SheetTitle className="flex flex-wrap items-center gap-2 pr-12 sm:pr-14">
             Estimación #{est?.numero ?? "…"}
             {est && (
               <Badge variant={esActiva ? "secondary" : "default"}>
@@ -46,7 +46,7 @@ export function VerEstimacionSheet({
               </Badge>
             )}
             {est && (
-              <span className="ml-auto text-base font-semibold">
+              <span className="ml-auto shrink-0 text-base font-semibold">
                 {formatMXN(Number(est.monto_total))}
               </span>
             )}

@@ -45,8 +45,8 @@ type Estimacion = {
 };
 
 export function EstimacionesModule({ obraId }: { obraId: string }) {
-  const { isResidente, isSupervisor } = useObraRole(obraId);
-  const canEdit = isResidente || isSupervisor;
+  const { isResidente, isSupervisor, isDirector } = useObraRole(obraId);
+  const canEdit = isDirector || isResidente || isSupervisor;
   const qc = useQueryClient();
   const fetchList = useServerFn(listEstimaciones);
   const listQ = useQuery({
@@ -233,7 +233,7 @@ function NuevaEstimacionDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
+      <DialogContent className="!h-auto !max-w-lg">
         <DialogHeader>
           <DialogTitle>Nueva estimación semanal</DialogTitle>
           <DialogDescription>
