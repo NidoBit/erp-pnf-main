@@ -46,6 +46,9 @@ export function AuthSync() {
         queryClient.invalidateQueries({ queryKey: ["obras"] });
       } catch (error) {
         console.error("session sync failed", error);
+        if (error instanceof Error && error.message.startsWith("Unauthorized:")) {
+          await supabase.auth.signOut({ scope: "local" });
+        }
         reset();
       }
     };

@@ -23,7 +23,7 @@ test.describe("páginas públicas", () => {
   test("el formulario de login es accesible y navegable", async ({ page }) => {
     await page.goto("/login");
 
-    await expect(page.getByText("Iniciar sesión", { exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Iniciar sesión", level: 1 })).toBeVisible();
     await expect(page.getByLabel("Correo electrónico", { exact: true })).toBeVisible();
     await expect(page.getByLabel("Contraseña", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Ingresar", exact: true })).toBeVisible();
@@ -31,6 +31,21 @@ test.describe("páginas públicas", () => {
 
     await page.getByRole("link", { name: "Volver al inicio" }).click();
     await expect(page).toHaveURL(/\/$/);
+  });
+
+  test("el login conserva y anuncia los errores de autenticación", async ({ page }) => {
+    await page.route("**/auth/v1/token?**", (route) =>
+      route.fulfill({
+        status: 400,
+        json: { error: "invalid_grant", error_description: "Invalid login credentials" },
+      }),
+    );
+    await page.goto("/login");
+    await page.getByLabel("Correo electrónico").fill("usuario@example.com");
+    await page.getByLabel("Contraseña", { exact: true }).fill("incorrecta");
+    await page.getByRole("button", { name: "Ingresar" }).click();
+    await expect(page.getByRole("status")).toHaveText("El correo o la contraseña son incorrectos.");
+    await expect(page.getByRole("button", { name: "Ingresar" })).toBeEnabled();
   });
 
   test("el onboarding muestra el paso 1 de registro de empresa", async ({ page }) => {

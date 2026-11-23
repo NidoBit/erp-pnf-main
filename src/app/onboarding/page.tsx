@@ -153,12 +153,12 @@ function Onboarding() {
               {step === 1 ? (
                 <form onSubmit={handleStep1} className="space-y-4">
                   <div className="space-y-1.5">
-                    <Label>Tipo de persona</Label>
+                    <Label htmlFor="tipo-persona">Tipo de persona</Label>
                     <Select
                       value={tipoPersona}
                       onValueChange={(v) => setTipoPersona(v as TipoPersona)}
                     >
-                      <SelectTrigger>
+                      <SelectTrigger id="tipo-persona">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>

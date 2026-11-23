@@ -10,8 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { toast } from "@/lib/toast";
+import { Card, CardContent, CardHeader, CardDescription } from "@/components/ui/card";
+import { safeErrorMessage } from "@/lib/toast";
 
 const REMEMBER_EMAIL_KEY = "login:remember-email";
 const KEEP_SESSION_KEY = "login:keep-session";
@@ -27,6 +27,7 @@ function LoginPage() {
   const [rememberEmail, setRememberEmail] = useState(false);
   const [keepSession, setKeepSession] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [loginError, setLoginError] = useState("");
   const submitLocked = useRef(false);
 
   // Cargar email recordado al montar
@@ -51,6 +52,7 @@ function LoginPage() {
     e.preventDefault();
     if (submitLocked.current) return;
     submitLocked.current = true;
+    setLoginError("");
     setSubmitting(true);
     setLoading(true);
     try {
@@ -59,7 +61,7 @@ function LoginPage() {
         submitLocked.current = false;
         setSubmitting(false);
         setLoading(false);
-        toast.error(error.message);
+        setLoginError(safeErrorMessage(error.message, "No se pudo iniciar sesión."));
         return;
       }
 
@@ -85,7 +87,7 @@ function LoginPage() {
       submitLocked.current = false;
       setSubmitting(false);
       setLoading(false);
-      toast.error(error instanceof Error ? error.message : "No se pudo iniciar sesión.");
+      setLoginError(safeErrorMessage(error, "No se pudo iniciar sesión."));
     }
   };
 
@@ -109,7 +111,7 @@ function LoginPage() {
               priority
               className="mx-auto mb-3 size-20 rounded-lg object-contain"
             />
-            <CardTitle>Iniciar sesión</CardTitle>
+            <h1 className="font-semibold leading-none tracking-tight">Iniciar sesión</h1>
             <CardDescription>Accede a tu cuenta de ERP PNF.</CardDescription>
           </CardHeader>
           <CardContent>
@@ -152,24 +154,35 @@ function LoginPage() {
                 <div className="flex items-center gap-2">
                   <Checkbox
                     id="remember-email"
+                    className="h-6 w-6"
                     checked={rememberEmail}
                     onCheckedChange={(v) => setRememberEmail(v === true)}
                   />
-                  <Label htmlFor="remember-email" className="cursor-pointer font-normal">
+                  <Label
+                    htmlFor="remember-email"
+                    className="flex min-h-12 flex-1 cursor-pointer items-center font-normal"
+                  >
                     Recuerda mi cuenta
                   </Label>
                 </div>
                 <div className="flex items-center gap-2">
                   <Checkbox
                     id="keep-session"
+                    className="h-6 w-6"
                     checked={keepSession}
                     onCheckedChange={(v) => setKeepSession(v === true)}
                   />
-                  <Label htmlFor="keep-session" className="cursor-pointer font-normal">
+                  <Label
+                    htmlFor="keep-session"
+                    className="flex min-h-12 flex-1 cursor-pointer items-center font-normal"
+                  >
                     Mantén mi sesión abierta
                   </Label>
                 </div>
               </div>
+              <p role="status" aria-live="polite" className="text-sm text-destructive">
+                {loginError}
+              </p>
               <Button type="submit" className="w-full" disabled={submitting}>
                 {submitting ? "Ingresando…" : "Ingresar"}
               </Button>
