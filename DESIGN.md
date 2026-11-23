@@ -388,8 +388,8 @@ Los diálogos son cuadrados en el teléfono y adoptan 8 px a partir de `sm`; los
 - **Legend:** cuando hay varios valores ajustados en una tabla, se muestra una leyenda de 12 px con el mismo cuadro crema.
 
 ### Capture Sheets (signature)
-- **Style:** panel lateral de altura completa, 75 % del ancho en móvil y 384 px en escritorio, fondo Hoja, padding 24 px, título de 18 px.
-- **Behavior:** es la superficie de captura en campo. El cuerpo hace scroll y las acciones viven en un footer fijo; el cierre es una X de 16 px en la esquina. No se usa un diálogo centrado para capturas de más de tres campos.
+- **Style:** `SheetContent` de captura y detalle se presenta como panel centrado sobre una capa oscura: ocupa `calc(100% - 2rem)` de ancho y alto, con máximo de 1600 px, fondo Hoja, radio de 8 px y padding de 16 px (24 px desde `sm`). En móvil queda casi a pantalla completa.
+- **Behavior:** el contenido del panel puede desplazarse verticalmente; cada flujo define si mantiene sus acciones en un footer fijo. El cierre conserva un área táctil de 44 px aunque el icono mida 16 px. Usa `side="left"` para la navegación móvil; no describas las capturas como paneles laterales de ancho fijo.
 
 ## Do's and Don'ts
 

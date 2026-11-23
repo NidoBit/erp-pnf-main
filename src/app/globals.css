@@ -153,6 +153,20 @@
   }
 }
 
+/* Tablas: desplazan su contenido dentro de un contenedor común y conservan
+   visible el encabezado durante el recorrido vertical. */
+:where(div, section, article, figure, main, li):not(.sr-only):has(> table) {
+  max-height: min(70vh, 48rem);
+  overflow: auto;
+}
+
+:where(table thead th) {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background-color: var(--muted);
+}
+
 /*
  * Riel del menú lateral. El navegador dibuja un scrollbar gris claro con
  * flechas que no pertenece a nadie; aquí toma la tinta del sidebar, pierde los

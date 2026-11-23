@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-03T19:24:58.044Z",
+  "generatedAt": "2026-11-20T22:31:16.888Z",
   "title": "Design System: ERP PNF",
   "extensions": {
     "colorMeta": {
@@ -503,19 +503,14 @@
         "purpose": "Transiciones de color, fondo y borde en controles y filas."
       },
       {
-        "name": "sheet-in",
-        "value": "500ms ease-in-out",
-        "purpose": "Entrada del sheet lateral de captura."
-      },
-      {
-        "name": "sheet-out",
-        "value": "300ms ease-in-out",
-        "purpose": "Salida del sheet lateral de captura."
-      },
-      {
         "name": "dialog",
         "value": "200ms ease-out",
         "purpose": "Entrada y salida de diálogos centrados, con zoom de 95 % a 100 %."
+      },
+      {
+        "name": "sheet",
+        "value": "200ms ease-in-out",
+        "purpose": "Entrada y salida del panel de captura centrado; se desactiva con movimiento reducido."
       }
     ],
     "breakpoints": [
@@ -621,9 +616,9 @@
     {
       "name": "Mobile Bottom Bar",
       "kind": "nav",
-      "description": "Barra inferior de campo: 64 px, Hoja, cinco destinos con icono de 20 px y etiqueta de 10 px.",
-      "html": "<nav class=\"ds-bottom\" aria-label=\"Obra\"><a class=\"ds-bottom-item\" href=\"#\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M3 21V9l9-6 9 6v12\"/><path d=\"M9 21v-6h6v6\"/></svg><span>Obras</span></a><a class=\"ds-bottom-item is-active\" href=\"#\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M6 3h12v18l-6-4-6 4Z\"/></svg><span>Presupuesto</span></a><a class=\"ds-bottom-item\" href=\"#\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M9 5h6M9 5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2\"/></svg><span>Requisiciones</span><b class=\"ds-bottom-count\">3</b></a><a class=\"ds-bottom-item\" href=\"#\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><circle cx=\"9\" cy=\"8\" r=\"3\"/><path d=\"M3 20a6 6 0 0 1 12 0\"/><path d=\"M16 5a3 3 0 0 1 0 6\"/><path d=\"M18 20a6 6 0 0 0-3-5\"/></svg><span>Nómina</span></a><a class=\"ds-bottom-item\" href=\"#\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M4 7h16v12H4z\"/><path d=\"M4 11h16\"/><path d=\"M8 7V4h8v3\"/></svg><span>Almacén</span></a></nav>",
-      "css": ".ds-bottom{box-sizing:border-box;display:flex;align-items:stretch;width:100%;height:64px;background:var(--card,#fff);border-top:1px solid var(--border,#e5e7eb);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}.ds-bottom-item{position:relative;display:flex;flex:1;min-width:0;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--muted-foreground,#5f6773);text-decoration:none;font-size:10px;line-height:1}.ds-bottom-item svg{width:20px;height:20px;flex:none}.ds-bottom-item span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ds-bottom-item.is-active{color:var(--primary-ink,#c2410c)}.ds-bottom-count{position:absolute;top:8px;right:calc(50% - 18px);display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:9999px;background:#e11d48;color:#fff;font-size:10px;font-weight:600;line-height:1}"
+      "description": "Barra inferior de 64 px: en obra muestra tres destinos, el módulo activo cuando corresponde y acceso a Más.",
+      "html": "<nav class=\"ds-bottom\" aria-label=\"Obra\"><a class=\"ds-bottom-item\" href=\"#\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M3 21V9l9-6 9 6v12\"/><path d=\"M9 21v-6h6v6\"/></svg><span>Obras</span></a><a class=\"ds-bottom-item is-active\" href=\"#\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M6 3h12v18l-6-4-6 4Z\"/></svg><span>Presupuesto</span></a><a class=\"ds-bottom-item\" href=\"#\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M9 5h6M9 5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2\"/></svg><span>Requisiciones</span><b class=\"ds-bottom-count\">3</b></a><button class=\"ds-bottom-item ds-bottom-more\" type=\"button\" aria-label=\"Más opciones\"><svg viewBox=\"0 0 24 24\" fill=\"currentColor\" aria-hidden=\"true\"><circle cx=\"5\" cy=\"12\" r=\"2\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/><circle cx=\"19\" cy=\"12\" r=\"2\"/></svg><span>Más</span></button></nav>",
+      "css": ".ds-bottom{box-sizing:border-box;display:flex;align-items:stretch;width:100%;height:64px;background:var(--card,#fff);border-top:1px solid var(--border,#e5e7eb);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}.ds-bottom-item{position:relative;display:flex;flex:1;min-width:0;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--muted-foreground,#5f6773);text-decoration:none;font-size:10px;line-height:1}.ds-bottom-item svg{width:20px;height:20px;flex:none}.ds-bottom-item span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ds-bottom-item.is-active{color:var(--primary-ink,#c2410c)}.ds-bottom-count{position:absolute;top:8px;right:calc(50% - 18px);display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:9999px;background:#e11d48;color:#fff;font-size:10px;font-weight:600;line-height:1}.ds-bottom-more{flex:none;width:64px;border:0;border-left:1px solid var(--border,#e5e7eb);background:transparent;cursor:pointer}"
     }
   ],
   "narrative": {
@@ -732,4 +727,4 @@
       "Don't agregar otro destino a la barra inferior de obra sin retirar uno; ya concentra todos los módulos de la obra."
     ]
   }
-}\n
+}
