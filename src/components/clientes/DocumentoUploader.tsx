@@ -4,32 +4,15 @@ import { useRef, useState } from "react";
 import { useServerFn } from "@/lib/server-fn/client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/lib/toast";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
-import { Download, FileUp, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import {
   subirDocumentoCliente,
   eliminarDocumentoCliente,
 } from "@/lib/api-client/clientes.functions";
-import { estadoVencimiento, formatDate, type EstadoDoc } from "@/lib/format";
+import { estadoVencimiento } from "@/lib/format";
+import { DocumentoUploaderView } from "@/components/DocumentoUploaderView";
 
 const BUCKET = "clientes-docs";
-
-const ESTADO_STYLES: Record<EstadoDoc, string> = {
-  ok: "bg-emerald-100 text-emerald-800 hover:bg-emerald-100",
-  por_vencer: "bg-amber-100 text-amber-800 hover:bg-amber-100",
-  vencido: "bg-rose-100 text-rose-800 hover:bg-rose-100",
-  sin_documento: "bg-muted text-muted-foreground hover:bg-muted",
-};
-const ESTADO_LABEL: Record<EstadoDoc, string> = {
-  ok: "Vigente",
-  por_vencer: "Por vencer",
-  vencido: "Vencido",
-  sin_documento: "Sin documento",
-};
 
 export function DocumentoUploader({
   clienteId,
@@ -122,65 +105,24 @@ export function DocumentoUploader({
   }
 
   return (
-    <div className="border rounded-lg p-4 space-y-4">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h4 className="font-medium">{titulo}</h4>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            {url ? `Vence: ${formatDate(vencimiento)}` : "No se ha cargado"}
-          </p>
-        </div>
-        <Badge className={ESTADO_STYLES[estado]} variant="secondary">
-          {ESTADO_LABEL[estado]}
-        </Badge>
-      </div>
-
-      {url && (
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={descargar}>
-            <Download className="size-4 mr-1" /> Descargar
-          </Button>
-          {canEdit && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => delM.mutate({ data: { id: clienteId, tipo } })}
-              disabled={delM.isPending}
-              className="text-rose-600 hover:text-rose-700"
-            >
-              <Trash2 className="size-4 mr-1" /> Eliminar
-            </Button>
-          )}
-        </div>
-      )}
-
-      {canEdit && (
-        <div className="grid grid-cols-2 gap-3 pt-2 border-t">
-          <div>
-            <Label className="text-xs">Archivo (PDF)</Label>
-            <Input
-              ref={fileRef}
-              type="file"
-              accept=".pdf,application/pdf"
-              onChange={(e) => setPendingFile(e.target.files?.[0] ?? null)}
-            />
-          </div>
-          <div>
-            <Label className="text-xs">Fecha de vencimiento</Label>
-            <Input
-              type="date"
-              value={pendingVenc}
-              onChange={(e) => setPendingVenc(e.target.value)}
-            />
-          </div>
-          <div className="col-span-2">
-            <Button size="sm" onClick={onSubmit} disabled={uploading || saveM.isPending}>
-              <FileUp className="size-4 mr-1" />
-              {uploading || saveM.isPending ? "Guardando…" : url ? "Actualizar" : "Cargar"}
-            </Button>
-          </div>
-        </div>
-      )}
-    </div>
+    <DocumentoUploaderView
+      titulo={titulo}
+      url={url}
+      vencimiento={vencimiento}
+      canEdit={canEdit}
+      conVencimiento={true}
+      estado={estado}
+      fileRef={fileRef}
+      pendingVenc={pendingVenc}
+      saving={uploading || saveM.isPending}
+      deleting={delM.isPending}
+      accept=".pdf,application/pdf"
+      fileLabel="Archivo (PDF)"
+      onDownload={descargar}
+      onDelete={() => delM.mutate({ data: { id: clienteId, tipo } })}
+      onSubmit={onSubmit}
+      onFileChange={setPendingFile}
+      onDateChange={setPendingVenc}
+    />
   );
 }
