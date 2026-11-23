@@ -104,6 +104,14 @@ export const crearTarea = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!profile?.company_id) throw new Error("Sin empresa asociada");
 
+    const { data: assignee } = await supabase
+      .from("profiles")
+      .select("id")
+      .eq("id", data.asignado_a)
+      .eq("company_id", profile.company_id)
+      .maybeSingle();
+    if (!assignee) throw new Error("La persona asignada no pertenece a esta empresa");
+
     const { data: tarea, error } = await supabase
       .from("obra_tareas")
       .insert({
@@ -118,6 +126,27 @@ export const crearTarea = createServerFn({ method: "POST" })
       .select("id")
       .single();
     if (error) throw new Error(error.message);
+
+    if (data.asignado_a !== userId) {
+      try {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { error: notificationError } = await supabaseAdmin.from("notificaciones").insert({
+          user_id: data.asignado_a,
+          company_id: profile.company_id,
+          obra_id: data.obraId,
+          tipo: "tarea_asignada",
+          titulo: "Nueva tarea asignada",
+          mensaje: `Se te asignó la tarea «${data.titulo}».`,
+          link: `/app/obras/${data.obraId}/tareas`,
+        });
+        if (notificationError) {
+          console.error("[notificaciones] tarea_asignada", notificationError.message);
+        }
+      } catch (notificationError: any) {
+        console.error("[notificaciones] tarea_asignada", notificationError?.message);
+      }
+    }
+
     return { id: tarea.id };
   });
 

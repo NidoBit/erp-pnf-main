@@ -188,7 +188,7 @@ export function NotificacionesBell() {
                 className="h-7 text-xs"
                 onClick={() => void enableBrowserNotifications()}
               >
-                Activar avisos de Chrome
+                Activar avisos
               </Button>
             )}
             {noLeidas > 0 && (

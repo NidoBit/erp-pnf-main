@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useServerFn } from "@/lib/server-fn/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/lib/toast";
@@ -33,6 +33,7 @@ interface Props {
 }
 
 export function NuevaTareaDialog({ obraId, open, onOpenChange, defaultAsignado }: Props) {
+  const fieldId = useId();
   const qc = useQueryClient();
   const fetchUsers = useServerFn(listCompanyUsers);
   const crear = useServerFn(crearTarea);
@@ -74,18 +75,19 @@ export function NuevaTareaDialog({ obraId, open, onOpenChange, defaultAsignado }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="!h-auto !max-w-lg">
         <DialogHeader>
           <DialogTitle>Nueva tarea</DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
           <div>
-            <Label>Título *</Label>
-            <Input value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={255} />
+            <Label htmlFor={`${fieldId}-titulo`}>Título *</Label>
+            <Input id={`${fieldId}-titulo`} value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={255} />
           </div>
           <div>
-            <Label>Descripción</Label>
+            <Label htmlFor={`${fieldId}-descripcion`}>Descripción</Label>
             <Textarea
+              id={`${fieldId}-descripcion`}
               value={descripcion}
               onChange={(e) => setDescripcion(e.target.value)}
               rows={3}
@@ -93,9 +95,9 @@ export function NuevaTareaDialog({ obraId, open, onOpenChange, defaultAsignado }
             />
           </div>
           <div>
-            <Label>Asignar a *</Label>
+            <Label htmlFor={`${fieldId}-asignado`}>Asignar a *</Label>
             <Select value={asignado} onValueChange={setAsignado}>
-              <SelectTrigger>
+              <SelectTrigger id={`${fieldId}-asignado`}>
                 <SelectValue placeholder="Selecciona un usuario" />
               </SelectTrigger>
               <SelectContent>
@@ -108,8 +110,9 @@ export function NuevaTareaDialog({ obraId, open, onOpenChange, defaultAsignado }
             </Select>
           </div>
           <div>
-            <Label>Fecha límite</Label>
+            <Label htmlFor={`${fieldId}-fecha`}>Fecha límite</Label>
             <Input
+              id={`${fieldId}-fecha`}
               type="date"
               value={fechaLimite}
               onChange={(e) => setFechaLimite(e.target.value)}
