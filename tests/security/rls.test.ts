@@ -166,12 +166,26 @@ describe("RLS laxa en obras y obra_team", () => {
   /** SEC-03 regression: a user without obra-management permission cannot edit. */
   it("un residente no puede editar una obra por PostgREST", async () => {
     try {
-      const { error } = await residente.client
+      const { data: before, error: beforeError } = await admin
+        .from("obras")
+        .select("nombre")
+        .eq("id", tempObraId)
+        .single();
+      expect(beforeError).toBeNull();
+      expect(before).not.toBeNull();
+
+      await residente.client
         .from("obras")
         .update({ nombre: "Obra temporal editada por residente" })
         .eq("id", tempObraId);
 
-      expect(error).not.toBeNull();
+      const { data: after, error: afterError } = await admin
+        .from("obras")
+        .select("nombre")
+        .eq("id", tempObraId)
+        .single();
+      expect(afterError).toBeNull();
+      expect(after?.nombre).toBe(before?.nombre);
     } finally {
       await admin
         .from("obras")
