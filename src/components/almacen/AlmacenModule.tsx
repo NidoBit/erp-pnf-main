@@ -221,7 +221,12 @@ function HistorialTab({ obraId }: { obraId: string }) {
                 </TableCell>
                 <TableCell>{formatDate(s.cerrada_at)}</TableCell>
                 <TableCell className="text-right">
-                  <Button size="sm" variant="outline" onClick={() => setOpenSemana(s.id)}>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    aria-expanded={openSemana === s.id}
+                    onClick={() => setOpenSemana((current) => (current === s.id ? null : s.id))}
+                  >
                     {openSemana === s.id ? "Ocultar" : "Ver"}
                   </Button>
                 </TableCell>

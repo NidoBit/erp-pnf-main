@@ -122,6 +122,10 @@ export function RecepcionDialog({ ocId, open, onOpenChange }: Props) {
 
   const guardarMut = useMutation({
     mutationFn: async () => {
+      if (sinRemision && !motivoSinRemision.trim()) {
+        throw new Error("Indica el motivo por el que no hay remisión física");
+      }
+
       const partidas: Array<any> = [];
       for (const it of items) {
         const n = Number(cantidades[it.insumo.id] ?? "0");
@@ -239,13 +243,16 @@ export function RecepcionDialog({ ocId, open, onOpenChange }: Props) {
 
               {sinRemision ? (
                 <div className="space-y-1.5">
-                  <Label htmlFor="motivo">Motivo (opcional)</Label>
+                  <Label htmlFor="motivo">
+                    Motivo <span className="text-destructive">*</span>
+                  </Label>
                   <Textarea
                     id="motivo"
                     value={motivoSinRemision}
                     onChange={(e) => setMotivoSinRemision(e.target.value)}
                     rows={2}
                     maxLength={300}
+                    required
                     placeholder="Ej. Proveedor entregó sin documento…"
                   />
                 </div>

@@ -316,6 +316,10 @@ export const registrarRecepcion = createServerFn({ method: "POST" })
         message: "Se requiere foto de la remisión o marcar 'Sin remisión'",
         path: ["evidenciaPath"],
       })
+      .refine((v) => !v.sinRemision || !!v.motivoSinRemision?.trim(), {
+        message: "Indica el motivo por el que no hay remisión física",
+        path: ["motivoSinRemision"],
+      })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
