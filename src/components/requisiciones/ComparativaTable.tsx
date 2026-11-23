@@ -1,5 +1,7 @@
 "use client";
 
+import { formatMXN as mxn } from "@/lib/format";
+
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@/lib/server-fn/client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -60,7 +62,6 @@ interface Props {
   readOnly?: boolean;
 }
 
-const mxn = (n: number) => n.toLocaleString("es-MX", { style: "currency", currency: "MXN" });
 type Asignacion = { proveedorId: string; cantidad: number };
 
 const OC_BADGE: Record<string, { label: string; className: string }> = {

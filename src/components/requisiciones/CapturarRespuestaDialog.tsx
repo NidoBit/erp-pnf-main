@@ -323,9 +323,6 @@ export function CapturarRespuestaDialog({ solicitud, open, onOpenChange, requisi
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium">Cargos adicionales</p>
-              <p className="text-xs text-muted-foreground">
-                Se prorratean entre los insumos al guardar (flete, seguro, maniobras…).
-              </p>
             </div>
             <Button type="button" variant="outline" size="sm" onClick={addExtra}>
               <Plus className="size-4 mr-1" /> Agregar cargo

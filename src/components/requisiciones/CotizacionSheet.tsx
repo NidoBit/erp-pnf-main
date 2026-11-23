@@ -1,5 +1,7 @@
 "use client";
 
+import { formatMXN as mxn } from "@/lib/format";
+
 import { useState } from "react";
 import { useServerFn } from "@/lib/server-fn/client";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
@@ -78,8 +80,6 @@ const REQ_BADGE: Record<string, { label: string; className: string }> = {
   completada: { label: "Completada", className: "bg-emerald-100 text-emerald-800" },
   rechazada: { label: "Rechazada", className: "bg-rose-100 text-rose-800" },
 };
-
-const mxn = (n: number) => n.toLocaleString("es-MX", { style: "currency", currency: "MXN" });
 
 export function CotizacionSheet({
   requisicionId,
@@ -179,343 +179,361 @@ export function CotizacionSheet({
           {cotQ.isLoading ? (
             <p className="text-sm text-muted-foreground">Cargando…</p>
           ) : (
-          <Tabs value={tab} onValueChange={(v) => setTab(v as CotizacionTab)}>
-            <TabsList className="flex h-auto w-full justify-start overflow-x-auto">
-              <TabsTrigger className="shrink-0" value="requisicion">Requisición</TabsTrigger>
-              <TabsTrigger className="shrink-0" value="solicitudes">
-                Cotizaciones ({(solsQ.data ?? []).length})
-              </TabsTrigger>
-              <TabsTrigger className="shrink-0" value="comparativa">Comparativa</TabsTrigger>
-              <TabsTrigger className="shrink-0" value="ocs">OCs ({ocs.length})</TabsTrigger>
-              <TabsTrigger className="shrink-0" value="recepciones">Recepciones</TabsTrigger>
-            </TabsList>
+            <Tabs value={tab} onValueChange={(v) => setTab(v as CotizacionTab)}>
+              <TabsList className="flex h-auto w-full justify-start overflow-x-auto">
+                <TabsTrigger className="shrink-0" value="requisicion">
+                  Requisición
+                </TabsTrigger>
+                <TabsTrigger className="shrink-0" value="solicitudes">
+                  Cotizaciones ({(solsQ.data ?? []).length})
+                </TabsTrigger>
+                <TabsTrigger className="shrink-0" value="comparativa">
+                  Comparativa
+                </TabsTrigger>
+                <TabsTrigger className="shrink-0" value="ocs">
+                  OCs ({ocs.length})
+                </TabsTrigger>
+                <TabsTrigger className="shrink-0" value="recepciones">
+                  Recepciones
+                </TabsTrigger>
+              </TabsList>
 
-            <TabsContent value="requisicion" className="mt-4 space-y-4">
-              <Card className="p-4 space-y-2">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <div>
-                    <p className="font-semibold">{req?.folio ?? "—"}</p>
-                    <p className="text-xs text-muted-foreground">
-                      Solicitante: {req?.solicitante ?? "—"}
-                    </p>
+              <TabsContent value="requisicion" className="mt-4 space-y-4">
+                <Card className="p-4 space-y-2">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div>
+                      <p className="font-semibold">{req?.folio ?? "—"}</p>
+                      <p className="text-xs text-muted-foreground">
+                        Solicitante: {req?.solicitante ?? "—"}
+                      </p>
+                    </div>
+                    {req?.estatus && (
+                      <Badge
+                        className={
+                          REQ_BADGE[req.estatus]?.className ?? "bg-slate-100 text-slate-700"
+                        }
+                      >
+                        {REQ_BADGE[req.estatus]?.label ?? req.estatus}
+                      </Badge>
+                    )}
                   </div>
-                  {req?.estatus && (
-                    <Badge
-                      className={REQ_BADGE[req.estatus]?.className ?? "bg-slate-100 text-slate-700"}
-                    >
-                      {REQ_BADGE[req.estatus]?.label ?? req.estatus}
-                    </Badge>
+                  <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground">
+                    <p>Creada: {req?.created_at ? formatDate(req.created_at) : "—"}</p>
+                    <p>Enviada: {req?.enviada_at ? formatDate(req.enviada_at) : "—"}</p>
+                  </div>
+                  {req?.notas && (
+                    <p className="text-sm bg-muted/40 p-2 rounded-md">
+                      <strong>Notas:</strong> {req.notas}
+                    </p>
                   )}
-                </div>
-                <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground">
-                  <p>Creada: {req?.created_at ? formatDate(req.created_at) : "—"}</p>
-                  <p>Enviada: {req?.enviada_at ? formatDate(req.enviada_at) : "—"}</p>
-                </div>
-                {req?.notas && (
-                  <p className="text-sm bg-muted/40 p-2 rounded-md">
-                    <strong>Notas:</strong> {req.notas}
-                  </p>
-                )}
-              </Card>
-
-              <div className="border rounded-md overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Insumo</TableHead>
-                      <TableHead className="text-right">Cantidad</TableHead>
-                      <TableHead>Fecha requerida</TableHead>
-                      <TableHead>Nota</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {reqItems.length === 0 && (
-                      <TableRow>
-                        <TableCell
-                          colSpan={4}
-                          className="text-center text-sm text-muted-foreground"
-                        >
-                          Sin insumos
-                        </TableCell>
-                      </TableRow>
-                    )}
-                    {reqItems.map((it: any) => (
-                      <TableRow key={it.id}>
-                        <TableCell>{it.insumo?.nombre}</TableCell>
-                        <TableCell className="text-right">
-                          {Number(it.cantidad)} {it.insumo?.unidad}
-                        </TableCell>
-                        <TableCell>
-                          {it.fecha_requerida ? formatDate(it.fecha_requerida) : "—"}
-                        </TableCell>
-                        <TableCell className="text-muted-foreground">{it.nota ?? "—"}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            </TabsContent>
-
-            <TabsContent value="solicitudes" className="mt-4">
-              <SolicitudesTab
-                requisicionId={requisicionId}
-                reqItems={reqItems}
-                proveedores={proveedores}
-                solicitudes={solsQ.data ?? []}
-                bloqueadoPorOC={ocs.some((o: any) => o.estatus !== "rechazada")}
-                readOnly={readOnly}
-              />
-            </TabsContent>
-
-            <TabsContent
-              value="comparativa"
-              forceMount
-              className="mt-4 data-[state=inactive]:hidden"
-            >
-              <ComparativaTable
-                reqItems={reqItems}
-                solicitudes={solsQ.data ?? []}
-                paquetes={paquetes}
-                ocs={ocs}
-                requisicionId={requisicionId}
-                roles={roles}
-                readOnly={readOnly}
-              />
-            </TabsContent>
-
-            <TabsContent value="ocs" className="space-y-3 mt-4">
-              {ocs.length === 0 && (
-                <Card className="p-8 text-center border-dashed">
-                  <FileText className="size-8 mx-auto text-muted-foreground" />
-                  <p className="mt-2 text-sm text-muted-foreground">Aún no hay órdenes de compra</p>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Asigna proveedores en Comparativa y envíalos a autorización.
-                  </p>
                 </Card>
-              )}
-              {ocs.map((oc) => {
-                const items = oc.paquete?.items ?? [];
-                const total = Number(oc.total);
-                const pagado = Number(oc.monto_pagado ?? 0);
-                const saldoPendiente = +(total - pagado).toFixed(2);
-                const estadoPagoRaw: "pendiente" | "parcial" | "pagado" =
-                  oc.estado_pago ?? "pendiente";
-                const fullyPaid =
-                  estadoPagoRaw === "pagado" || (pagado > 0 && pagado + 0.01 >= total);
-                const estadoPago: "pendiente" | "parcial" | "pagado" = fullyPaid
-                  ? "pagado"
-                  : estadoPagoRaw;
-                const recibidoMap: Record<string, number> = oc.recibido_por_insumo ?? {};
-                const recepcionCompleta: boolean = !!oc.recepcion_completa;
-                const cerrada = recepcionCompleta && estadoPago === "pagado";
-                const meta = OC_BADGE[oc.estatus];
-                const puedePagar =
-                  can("cxp.registrar_pago") &&
-                  (oc.estatus === "autorizada" ||
-                    oc.estatus === "enviada" ||
-                    oc.estatus === "recibida_parcial" ||
-                    oc.estatus === "recibida") &&
-                  !fullyPaid;
-                const puedeRecibirRol = roles.includes("director") || roles.includes("residente");
-                const puedeRecibir =
-                  puedeRecibirRol &&
-                  (oc.estatus === "enviada" || oc.estatus === "recibida_parcial") &&
-                  !cerrada;
-                return (
-                  <Card key={oc.id} className="p-4 space-y-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <p className="font-semibold">{oc.folio}</p>
-                          {cerrada ? (
-                            <Badge className="bg-emerald-100 text-emerald-800">Cerrada</Badge>
-                          ) : (
-                            <>
-                              <Badge className={meta?.className}>{meta?.label}</Badge>
-                              {(oc.estatus === "autorizada" ||
-                                oc.estatus === "enviada" ||
-                                oc.estatus === "recibida_parcial" ||
-                                oc.estatus === "recibida" ||
-                                estadoPago !== "pendiente") && (
-                                <Badge
-                                  className={
-                                    estadoPago === "pagado"
-                                      ? "bg-emerald-100 text-emerald-800"
-                                      : estadoPago === "parcial"
-                                        ? "bg-amber-100 text-amber-800"
-                                        : "bg-slate-100 text-slate-700"
-                                  }
-                                >
-                                  {estadoPago === "pagado"
-                                    ? "Pagada"
-                                    : estadoPago === "parcial"
-                                      ? "Pago parcial"
-                                      : "Sin pago"}
-                                </Badge>
-                              )}
-                            </>
-                          )}
-                        </div>
-                        <p className="text-sm text-muted-foreground">
-                          {oc.proveedor?.razon_social}
-                        </p>
-                      </div>
-                      <div className="text-right">
-                        <p className="text-lg font-semibold">{mxn(total)}</p>
-                        {pagado > 0 && (
-                          <p className="text-xs text-muted-foreground">
-                            Pagado {mxn(pagado)} · pend. {mxn(saldoPendiente)}
-                          </p>
-                        )}
-                      </div>
-                    </div>
 
-                    <div className="border rounded-md overflow-x-auto">
-                      <Table>
-                        <TableHeader>
-                          <TableRow>
-                            <TableHead>Insumo</TableHead>
-                            <TableHead className="text-right">Pedido</TableHead>
-                            <TableHead className="text-right">Recibido</TableHead>
-                            <TableHead className="text-right">P. Unit</TableHead>
-                            <TableHead className="text-right">Subtotal</TableHead>
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {items.map((it: any) => {
-                            const pedido = Number(it.cantidad);
-                            const recibido = Number(recibidoMap[it.insumo?.id] ?? 0);
-                            const cls =
-                              recibido <= 0
-                                ? "text-muted-foreground"
-                                : recibido + 1e-6 < pedido
-                                  ? "text-amber-700"
-                                  : "text-emerald-700";
-                            return (
-                              <TableRow key={it.id}>
-                                <TableCell>{it.insumo?.nombre}</TableCell>
-                                <TableCell className="text-right">
-                                  {pedido} {it.insumo?.unidad}
-                                </TableCell>
-                                <TableCell className={`text-right font-medium ${cls}`}>
-                                  {recibido} {it.insumo?.unidad}
-                                </TableCell>
-                                <TableCell className="text-right">
-                                  {mxn(Number(it.precio_unitario))}
-                                </TableCell>
-                                <TableCell className="text-right">
-                                  {mxn(Number(it.subtotal))}
-                                </TableCell>
-                              </TableRow>
-                            );
-                          })}
-                        </TableBody>
-                      </Table>
-                    </div>
-
-                    {oc.estatus === "borrador" && (
-                      <div className="flex justify-end gap-2">
-                        <Button size="sm" variant="outline" onClick={() => setTab("comparativa")}>
-                          Editar en Comparativa
-                        </Button>
-                        <Button
-                          size="sm"
-                          onClick={() => enviarMut.mutate(oc.id)}
-                          disabled={enviarMut.isPending}
-                        >
-                          <Send className="size-4 mr-1" /> Enviar a supervisor
-                        </Button>
-                      </div>
-                    )}
-                    {oc.estatus === "pendiente_autorizacion" && (
-                      <p className="text-sm text-muted-foreground">
-                        Enviada al supervisor ·{" "}
-                        {oc.enviada_supervisor_at ? formatDate(oc.enviada_supervisor_at) : "—"}
-                      </p>
-                    )}
-                    {oc.estatus === "autorizada" && (
-                      <div className="flex items-center justify-between gap-2 flex-wrap">
-                        <p className="text-sm flex items-center gap-1 text-emerald-700">
-                          <CheckCircle2 className="size-4" /> Autorizada{" "}
-                          {oc.autorizada_at ? `· ${formatDate(oc.autorizada_at)}` : ""}
-                        </p>
-                        {puedeCrearOC && (
-                          <Button
-                            size="sm"
-                            onClick={() => enviarProvMut.mutate(oc.id)}
-                            disabled={enviarProvMut.isPending}
+                <div className="border rounded-md overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Insumo</TableHead>
+                        <TableHead className="text-right">Cantidad</TableHead>
+                        <TableHead>Fecha requerida</TableHead>
+                        <TableHead>Nota</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {reqItems.length === 0 && (
+                        <TableRow>
+                          <TableCell
+                            colSpan={4}
+                            className="text-center text-sm text-muted-foreground"
                           >
-                            <Send className="size-4 mr-1" /> Marcar como enviada al proveedor
-                          </Button>
-                        )}
-                      </div>
-                    )}
-                    {(oc.estatus === "enviada" ||
-                      oc.estatus === "recibida_parcial" ||
-                      oc.estatus === "recibida") &&
-                      !cerrada && (
-                        <div className="flex items-center justify-between gap-2 flex-wrap">
-                          <p className="text-sm flex items-center gap-1 text-blue-700">
-                            <Send className="size-4" /> Enviada al proveedor{" "}
-                            {oc.enviada_proveedor_at
-                              ? `· ${formatDate(oc.enviada_proveedor_at)}`
-                              : ""}
-                          </p>
-                          {puedeRecibir && <OCRecepcionButton ocId={oc.id} onSaved={invalidate} />}
-                        </div>
+                            Sin insumos
+                          </TableCell>
+                        </TableRow>
                       )}
-                    {cerrada && (
-                      <p className="text-sm flex items-center gap-1 text-emerald-700">
-                        <CheckCircle2 className="size-4" /> Cerrada
-                        {oc.ultima_recepcion_at ? ` · ${formatDate(oc.ultima_recepcion_at)}` : ""}
-                      </p>
-                    )}
-                    {oc.estatus === "rechazada" && (
-                      <div className="space-y-2">
-                        {oc.notas_supervisor && (
-                          <p className="text-sm text-rose-700 bg-rose-50 p-2 rounded-md">
-                            <strong>Motivo:</strong> {oc.notas_supervisor}
-                          </p>
-                        )}
-                        <div className="flex justify-end gap-2">
-                          <Button size="sm" variant="outline" onClick={() => setTab("comparativa")}>
-                            Revisar en Comparativa
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => reabrirMut.mutate(oc.id)}
-                            disabled={reabrirMut.isPending}
-                          >
-                            Reabrir
-                          </Button>
-                        </div>
-                      </div>
-                    )}
+                      {reqItems.map((it: any) => (
+                        <TableRow key={it.id}>
+                          <TableCell>{it.insumo?.nombre}</TableCell>
+                          <TableCell className="text-right">
+                            {Number(it.cantidad)} {it.insumo?.unidad}
+                          </TableCell>
+                          <TableCell>
+                            {it.fecha_requerida ? formatDate(it.fecha_requerida) : "—"}
+                          </TableCell>
+                          <TableCell className="text-muted-foreground">{it.nota ?? "—"}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </TabsContent>
 
-                    {(oc.estatus === "autorizada" ||
+              <TabsContent value="solicitudes" className="mt-4">
+                <SolicitudesTab
+                  requisicionId={requisicionId}
+                  reqItems={reqItems}
+                  proveedores={proveedores}
+                  solicitudes={solsQ.data ?? []}
+                  bloqueadoPorOC={ocs.some((o: any) => o.estatus !== "rechazada")}
+                  readOnly={readOnly}
+                />
+              </TabsContent>
+
+              <TabsContent
+                value="comparativa"
+                forceMount
+                className="mt-4 data-[state=inactive]:hidden"
+              >
+                <ComparativaTable
+                  reqItems={reqItems}
+                  solicitudes={solsQ.data ?? []}
+                  paquetes={paquetes}
+                  ocs={ocs}
+                  requisicionId={requisicionId}
+                  roles={roles}
+                  readOnly={readOnly}
+                />
+              </TabsContent>
+
+              <TabsContent value="ocs" className="space-y-3 mt-4">
+                {ocs.length === 0 && (
+                  <Card className="p-8 text-center border-dashed">
+                    <FileText className="size-8 mx-auto text-muted-foreground" />
+                    <p className="mt-2 text-sm text-muted-foreground">
+                      Aún no hay órdenes de compra
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Asigna proveedores en Comparativa y envíalos a autorización.
+                    </p>
+                  </Card>
+                )}
+                {ocs.map((oc) => {
+                  const items = oc.paquete?.items ?? [];
+                  const total = Number(oc.total);
+                  const pagado = Number(oc.monto_pagado ?? 0);
+                  const saldoPendiente = +(total - pagado).toFixed(2);
+                  const estadoPagoRaw: "pendiente" | "parcial" | "pagado" =
+                    oc.estado_pago ?? "pendiente";
+                  const fullyPaid =
+                    estadoPagoRaw === "pagado" || (pagado > 0 && pagado + 0.01 >= total);
+                  const estadoPago: "pendiente" | "parcial" | "pagado" = fullyPaid
+                    ? "pagado"
+                    : estadoPagoRaw;
+                  const recibidoMap: Record<string, number> = oc.recibido_por_insumo ?? {};
+                  const recepcionCompleta: boolean = !!oc.recepcion_completa;
+                  const cerrada = recepcionCompleta && estadoPago === "pagado";
+                  const meta = OC_BADGE[oc.estatus];
+                  const puedePagar =
+                    can("cxp.registrar_pago") &&
+                    (oc.estatus === "autorizada" ||
                       oc.estatus === "enviada" ||
                       oc.estatus === "recibida_parcial" ||
-                      oc.estatus === "recibida" ||
-                      pagado > 0) && (
-                      <OCPagosPanel
-                        ocId={oc.id}
-                        ocFolio={oc.folio}
-                        saldoPendiente={saldoPendiente}
-                        puedePagar={puedePagar}
-                        puedeCancelar={puedeCancelarOC}
-                        onChange={invalidate}
-                      />
-                    )}
-                  </Card>
-                );
-              })}
-            </TabsContent>
+                      oc.estatus === "recibida") &&
+                    !fullyPaid;
+                  const puedeRecibirRol = roles.includes("director") || roles.includes("residente");
+                  const puedeRecibir =
+                    puedeRecibirRol &&
+                    (oc.estatus === "enviada" || oc.estatus === "recibida_parcial") &&
+                    !cerrada;
+                  return (
+                    <Card key={oc.id} className="p-4 space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <p className="font-semibold">{oc.folio}</p>
+                            {cerrada ? (
+                              <Badge className="bg-emerald-100 text-emerald-800">Cerrada</Badge>
+                            ) : (
+                              <>
+                                <Badge className={meta?.className}>{meta?.label}</Badge>
+                                {(oc.estatus === "autorizada" ||
+                                  oc.estatus === "enviada" ||
+                                  oc.estatus === "recibida_parcial" ||
+                                  oc.estatus === "recibida" ||
+                                  estadoPago !== "pendiente") && (
+                                  <Badge
+                                    className={
+                                      estadoPago === "pagado"
+                                        ? "bg-emerald-100 text-emerald-800"
+                                        : estadoPago === "parcial"
+                                          ? "bg-amber-100 text-amber-800"
+                                          : "bg-slate-100 text-slate-700"
+                                    }
+                                  >
+                                    {estadoPago === "pagado"
+                                      ? "Pagada"
+                                      : estadoPago === "parcial"
+                                        ? "Pago parcial"
+                                        : "Sin pago"}
+                                  </Badge>
+                                )}
+                              </>
+                            )}
+                          </div>
+                          <p className="text-sm text-muted-foreground">
+                            {oc.proveedor?.razon_social}
+                          </p>
+                        </div>
+                        <div className="text-right">
+                          <p className="text-lg font-semibold">{mxn(total)}</p>
+                          {pagado > 0 && (
+                            <p className="text-xs text-muted-foreground">
+                              Pagado {mxn(pagado)} · pend. {mxn(saldoPendiente)}
+                            </p>
+                          )}
+                        </div>
+                      </div>
 
-            <TabsContent value="recepciones" className="mt-4">
-              <RecepcionesTab requisicionId={requisicionId} />
-            </TabsContent>
-          </Tabs>
+                      <div className="border rounded-md overflow-x-auto">
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead>Insumo</TableHead>
+                              <TableHead className="text-right">Pedido</TableHead>
+                              <TableHead className="text-right">Recibido</TableHead>
+                              <TableHead className="text-right">P. Unit</TableHead>
+                              <TableHead className="text-right">Subtotal</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {items.map((it: any) => {
+                              const pedido = Number(it.cantidad);
+                              const recibido = Number(recibidoMap[it.insumo?.id] ?? 0);
+                              const cls =
+                                recibido <= 0
+                                  ? "text-muted-foreground"
+                                  : recibido + 1e-6 < pedido
+                                    ? "text-amber-700"
+                                    : "text-emerald-700";
+                              return (
+                                <TableRow key={it.id}>
+                                  <TableCell>{it.insumo?.nombre}</TableCell>
+                                  <TableCell className="text-right">
+                                    {pedido} {it.insumo?.unidad}
+                                  </TableCell>
+                                  <TableCell className={`text-right font-medium ${cls}`}>
+                                    {recibido} {it.insumo?.unidad}
+                                  </TableCell>
+                                  <TableCell className="text-right">
+                                    {mxn(Number(it.precio_unitario))}
+                                  </TableCell>
+                                  <TableCell className="text-right">
+                                    {mxn(Number(it.subtotal))}
+                                  </TableCell>
+                                </TableRow>
+                              );
+                            })}
+                          </TableBody>
+                        </Table>
+                      </div>
+
+                      {oc.estatus === "borrador" && (
+                        <div className="flex justify-end gap-2">
+                          <Button size="sm" variant="outline" onClick={() => setTab("comparativa")}>
+                            Editar en Comparativa
+                          </Button>
+                          <Button
+                            size="sm"
+                            onClick={() => enviarMut.mutate(oc.id)}
+                            disabled={enviarMut.isPending}
+                          >
+                            <Send className="size-4 mr-1" /> Enviar a supervisor
+                          </Button>
+                        </div>
+                      )}
+                      {oc.estatus === "pendiente_autorizacion" && (
+                        <p className="text-sm text-muted-foreground">
+                          Enviada al supervisor ·{" "}
+                          {oc.enviada_supervisor_at ? formatDate(oc.enviada_supervisor_at) : "—"}
+                        </p>
+                      )}
+                      {oc.estatus === "autorizada" && (
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <p className="text-sm flex items-center gap-1 text-emerald-700">
+                            <CheckCircle2 className="size-4" /> Autorizada{" "}
+                            {oc.autorizada_at ? `· ${formatDate(oc.autorizada_at)}` : ""}
+                          </p>
+                          {puedeCrearOC && (
+                            <Button
+                              size="sm"
+                              onClick={() => enviarProvMut.mutate(oc.id)}
+                              disabled={enviarProvMut.isPending}
+                            >
+                              <Send className="size-4 mr-1" /> Marcar como enviada al proveedor
+                            </Button>
+                          )}
+                        </div>
+                      )}
+                      {(oc.estatus === "enviada" ||
+                        oc.estatus === "recibida_parcial" ||
+                        oc.estatus === "recibida") &&
+                        !cerrada && (
+                          <div className="flex items-center justify-between gap-2 flex-wrap">
+                            <p className="text-sm flex items-center gap-1 text-blue-700">
+                              <Send className="size-4" /> Enviada al proveedor{" "}
+                              {oc.enviada_proveedor_at
+                                ? `· ${formatDate(oc.enviada_proveedor_at)}`
+                                : ""}
+                            </p>
+                            {puedeRecibir && (
+                              <OCRecepcionButton ocId={oc.id} onSaved={invalidate} />
+                            )}
+                          </div>
+                        )}
+                      {cerrada && (
+                        <p className="text-sm flex items-center gap-1 text-emerald-700">
+                          <CheckCircle2 className="size-4" /> Cerrada
+                          {oc.ultima_recepcion_at ? ` · ${formatDate(oc.ultima_recepcion_at)}` : ""}
+                        </p>
+                      )}
+                      {oc.estatus === "rechazada" && (
+                        <div className="space-y-2">
+                          {oc.notas_supervisor && (
+                            <p className="text-sm text-rose-700 bg-rose-50 p-2 rounded-md">
+                              <strong>Motivo:</strong> {oc.notas_supervisor}
+                            </p>
+                          )}
+                          <div className="flex justify-end gap-2">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setTab("comparativa")}
+                            >
+                              Revisar en Comparativa
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => reabrirMut.mutate(oc.id)}
+                              disabled={reabrirMut.isPending}
+                            >
+                              Reabrir
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+
+                      {(oc.estatus === "autorizada" ||
+                        oc.estatus === "enviada" ||
+                        oc.estatus === "recibida_parcial" ||
+                        oc.estatus === "recibida" ||
+                        pagado > 0) && (
+                        <OCPagosPanel
+                          ocId={oc.id}
+                          ocFolio={oc.folio}
+                          saldoPendiente={saldoPendiente}
+                          puedePagar={puedePagar}
+                          puedeCancelar={puedeCancelarOC}
+                          onChange={invalidate}
+                        />
+                      )}
+                    </Card>
+                  );
+                })}
+              </TabsContent>
+
+              <TabsContent value="recepciones" className="mt-4">
+                <RecepcionesTab requisicionId={requisicionId} />
+              </TabsContent>
+            </Tabs>
           )}
         </div>
       </DialogContent>

@@ -1,5 +1,7 @@
 "use client";
 
+import { formatMXN as mxn } from "@/lib/format";
+
 import { useServerFn } from "@/lib/server-fn/client";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@/lib/navigation";
@@ -23,8 +25,6 @@ import {
 } from "@/components/ui/table";
 import { formatDate } from "@/lib/format";
 import { getRequisicionRecepciones } from "@/lib/api-client/requisiciones.functions";
-
-const mxn = (n: number) => n.toLocaleString("es-MX", { style: "currency", currency: "MXN" });
 
 const OC_ESTATUS_BADGE: Record<string, { label: string; className: string }> = {
   borrador: { label: "Borrador", className: "bg-slate-100 text-slate-700" },
