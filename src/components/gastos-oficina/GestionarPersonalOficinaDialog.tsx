@@ -105,15 +105,12 @@ export function GestionarPersonalOficinaDialog({ open, onOpenChange, onChanged }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl">
+      <DialogContent className="!max-w-3xl grid-rows-[auto_minmax(0,1fr)_auto]">
         <DialogHeader>
           <DialogTitle>Personal de oficina</DialogTitle>
-          <DialogDescription>
-            Marca qué trabajadores pertenecen a la nómina fija de oficina (semanal) y captura su
-            sueldo semanal.
-          </DialogDescription>
+
         </DialogHeader>
-        <div className="max-h-[60vh] overflow-auto">
+        <div className="min-h-0 overflow-auto">
           <Table>
             <TableHeader>
               <TableRow>

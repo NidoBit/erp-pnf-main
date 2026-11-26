@@ -49,13 +49,10 @@ export function GenerarNominaOficinaDialog({ open, onOpenChange, onGenerated }: 
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="!h-auto !max-w-lg">
         <DialogHeader>
           <DialogTitle>Generar nómina semanal</DialogTitle>
-          <DialogDescription>
-            Crea una solicitud por cada trabajador de oficina para la semana indicada. Los
-            duplicados del mismo periodo se omiten.
-          </DialogDescription>
+
         </DialogHeader>
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-3">

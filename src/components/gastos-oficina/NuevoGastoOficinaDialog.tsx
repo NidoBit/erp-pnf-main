@@ -96,7 +96,7 @@ export function NuevoGastoOficinaDialog({ open, onOpenChange, onCreated }: Props
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="!h-auto !max-w-lg">
         <DialogHeader>
           <DialogTitle>Nuevo gasto de oficina</DialogTitle>
           <DialogDescription>
