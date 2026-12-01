@@ -11,4 +11,5 @@ export type * from "@/lib/api/team.functions";
 export const listTeamMembers = clientFn<typeof Impl.listTeamMembers>("api/team.functions.listTeamMembers");
 export const inviteTeamMember = clientFn<typeof Impl.inviteTeamMember>("api/team.functions.inviteTeamMember");
 export const updateMemberRole = clientFn<typeof Impl.updateMemberRole>("api/team.functions.updateMemberRole");
-export const removeMember = clientFn<typeof Impl.removeMember>("api/team.functions.removeMember");
+export const setMemberActive = clientFn<typeof Impl.setMemberActive>("api/team.functions.setMemberActive");
+export const deleteMemberAccount = clientFn<typeof Impl.deleteMemberAccount>("api/team.functions.deleteMemberAccount");

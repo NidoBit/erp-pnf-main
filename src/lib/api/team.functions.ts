@@ -55,7 +55,7 @@ export const listTeamMembers = createServerFn({ method: "GET" })
 
     const { data: members, error } = await supabase
       .from("profiles")
-      .select("id, nombre_completo, email, created_at")
+      .select("id, nombre_completo, email, created_at, is_active")
       .eq("company_id", profile.company_id)
       .order("nombre_completo");
     if (error) throw new Error(error.message);
@@ -164,26 +164,95 @@ export const updateMemberRole = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-export const removeMember = createServerFn({ method: "POST" })
+async function requireCompanyMember(
+  supabase: any,
+  userId: string,
+  companyId: string,
+  ensureAnotherActiveDirector: boolean,
+) {
+  const { data: member, error } = await supabaseAdmin
+    .from("profiles")
+    .select("id, is_active")
+    .eq("id", userId)
+    .eq("company_id", companyId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!member) throw new Error("El usuario no pertenece a esta empresa");
+
+  const { data: roleRows, error: rolesError } = await supabaseAdmin
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", userId)
+    .eq("company_id", companyId);
+  if (rolesError) throw new Error(rolesError.message);
+
+  if (ensureAnotherActiveDirector && roleRows?.some((row) => row.role === "director")) {
+    const { data: directors, error: directorsError } = await supabaseAdmin
+      .from("user_roles")
+      .select("user_id")
+      .eq("company_id", companyId)
+      .eq("role", "director");
+    if (directorsError) throw new Error(directorsError.message);
+    const otherDirectorIds = (directors ?? [])
+      .map((row) => row.user_id)
+      .filter((id) => id !== userId);
+    const { data: activeDirectors, error: activeDirectorsError } = otherDirectorIds.length
+      ? await supabaseAdmin
+          .from("profiles")
+          .select("id")
+          .in("id", otherDirectorIds)
+          .eq("is_active", true)
+      : { data: [], error: null };
+    if (activeDirectorsError) throw new Error(activeDirectorsError.message);
+    if (!activeDirectors?.length) {
+      throw new Error("No puedes desactivar o eliminar al único Director de la empresa");
+    }
+  }
+  return member;
+}
+
+export const setMemberActive = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ user_id: z.string().uuid(), is_active: z.boolean() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const companyId = await requireDirector(supabase, userId);
+    if (data.user_id === userId) throw new Error("No puedes removerte a ti mismo");
+    const member = await requireCompanyMember(supabase, data.user_id, companyId, !data.is_active);
+    if (member.is_active === data.is_active) return { ok: true };
+
+    const { error: authError } = await supabaseAdmin.auth.admin.updateUserById(data.user_id, {
+      ban_duration: data.is_active ? "none" : "876000h",
+    });
+    if (authError) throw new Error(authError.message);
+
+    const { error } = await supabaseAdmin
+      .from("profiles")
+      .update({ is_active: data.is_active })
+      .eq("id", data.user_id)
+      .eq("company_id", companyId);
+    if (error) {
+      await supabaseAdmin.auth.admin.updateUserById(data.user_id, {
+        ban_duration: data.is_active ? "876000h" : "none",
+      });
+      throw new Error(error.message);
+    }
+
+    return { ok: true };
+  });
+
+export const deleteMemberAccount = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ user_id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const companyId = await requireDirector(supabase, userId);
+    if (data.user_id === userId) throw new Error("No puedes eliminar tu propia cuenta");
+    await requireCompanyMember(supabase, data.user_id, companyId, true);
 
-    if (data.user_id === userId) throw new Error("No puedes removerte a ti mismo");
-
-    await supabaseAdmin
-      .from("user_roles")
-      .delete()
-      .eq("user_id", data.user_id)
-      .eq("company_id", companyId);
-
-    const { error } = await supabaseAdmin
-      .from("profiles")
-      .update({ company_id: null })
-      .eq("id", data.user_id)
-      .eq("company_id", companyId);
+    const { error } = await supabaseAdmin.auth.admin.deleteUser(data.user_id);
     if (error) throw new Error(error.message);
 
     return { ok: true };

@@ -7,7 +7,8 @@ import {
   listTeamMembers,
   inviteTeamMember,
   updateMemberRole,
-  removeMember,
+  setMemberActive,
+  deleteMemberAccount,
 } from "@/lib/api-client/team.functions";
 import { listCompanyRoles } from "@/lib/api-client/permisos.functions";
 import { useEffectiveIsDirector, type AppRole } from "@/stores/auth";
@@ -49,7 +50,14 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Plus, Pencil, Trash2 } from "lucide-react";
+import { Plus, Pencil, Trash2, UserRoundCheck, UserRoundX, MoreHorizontal } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { toast } from "@/lib/toast";
 
 const ROLE_OPTIONS: { value: AppRole; label: string }[] = [
@@ -71,6 +79,7 @@ type Member = {
   nombre_completo: string;
   email: string;
   roles: string[];
+  is_active: boolean;
 };
 
 export function EquipoModule() {
@@ -90,15 +99,28 @@ export function EquipoModule() {
   const inviteTrigger = useRef<HTMLButtonElement>(null);
   const editTrigger = useRef<HTMLButtonElement | null>(null);
   const [editing, setEditing] = useState<Member | null>(null);
-  const [toRemove, setToRemove] = useState<Member | null>(null);
+  const [pendingAction, setPendingAction] = useState<{
+    member: Member;
+    action: "deactivate" | "delete";
+  } | null>(null);
 
-  const remove = useServerFn(removeMember);
-  const removeM = useMutation({
-    mutationFn: remove,
+  const setActive = useServerFn(setMemberActive);
+  const activeM = useMutation({
+    mutationFn: setActive,
     onSuccess: () => {
-      toast.success("Miembro removido");
+      toast.success("Estado de la cuenta actualizado");
       qc.invalidateQueries({ queryKey: ["team-members"] });
-      setToRemove(null);
+      setPendingAction(null);
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const deleteAccount = useServerFn(deleteMemberAccount);
+  const deleteM = useMutation({
+    mutationFn: deleteAccount,
+    onSuccess: () => {
+      toast.success("Cuenta eliminada de Supabase Auth");
+      qc.invalidateQueries({ queryKey: ["team-members"] });
+      setPendingAction(null);
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -110,7 +132,6 @@ export function EquipoModule() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
-        
         <Button ref={inviteTrigger} onClick={() => setInviting(true)}>
           <Plus className="size-4 mr-1" /> Crear usuario
         </Button>
@@ -145,13 +166,16 @@ export function EquipoModule() {
                   <TableCell className="font-medium">{m.nombre_completo || "—"}</TableCell>
                   <TableCell className="text-sm">{m.email}</TableCell>
                   <TableCell>
-                    {m.roles.length === 0 ? (
-                      <span className="text-xs text-muted-foreground">sin rol</span>
-                    ) : (
-                      <Badge variant="secondary" className="text-xs">
-                        {roleLabel(m.roles[0])}
-                      </Badge>
-                    )}
+                    <div className="flex flex-wrap items-center gap-2">
+                      {m.roles.length === 0 ? (
+                        <span className="text-xs text-muted-foreground">sin rol</span>
+                      ) : (
+                        <Badge variant="secondary" className="text-xs">
+                          {roleLabel(m.roles[0])}
+                        </Badge>
+                      )}
+                      {!m.is_active && <Badge variant="outline">Desactivado</Badge>}
+                    </div>
                   </TableCell>
                   <TableCell className="text-right">
                     <Button
@@ -165,14 +189,39 @@ export function EquipoModule() {
                     >
                       <Pencil className="size-4" />
                     </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={`Quitar ${m.nombre_completo ?? "integrante"} del equipo`}
-                      onClick={() => setToRemove(m as Member)}
-                    >
-                      <Trash2 className="size-4" />
-                    </Button>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Acciones para ${m.nombre_completo || m.email}`}
+                        >
+                          <MoreHorizontal className="size-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem
+                          onClick={() =>
+                            m.is_active
+                              ? setPendingAction({ member: m as Member, action: "deactivate" })
+                              : activeM.mutate({ data: { user_id: m.id, is_active: true } })
+                          }
+                        >
+                          {m.is_active ? <UserRoundX /> : <UserRoundCheck />}
+                          {m.is_active ? "Desactivar cuenta" : "Reactivar cuenta"}
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          className="text-destructive focus:text-destructive"
+                          onClick={() =>
+                            setPendingAction({ member: m as Member, action: "delete" })
+                          }
+                        >
+                          <Trash2 />
+                          Eliminar cuenta permanentemente
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </TableCell>
                 </TableRow>
               ))
@@ -198,21 +247,39 @@ export function EquipoModule() {
         />
       )}
 
-      <AlertDialog open={!!toRemove} onOpenChange={(o) => !o && setToRemove(null)}>
+      <AlertDialog open={!!pendingAction} onOpenChange={(o) => !o && setPendingAction(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>¿Remover de la empresa?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {pendingAction?.action === "delete"
+                ? "¿Eliminar cuenta permanentemente?"
+                : "¿Desactivar cuenta?"}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              "{toRemove?.nombre_completo || toRemove?.email}" perderá acceso a esta empresa y su
-              rol.
+              {pendingAction?.action === "delete"
+                ? `Se eliminará de Supabase Auth la cuenta de ${pendingAction.member.nombre_completo || pendingAction.member.email}. Esta acción no se puede deshacer.`
+                : `${pendingAction?.member.nombre_completo || pendingAction?.member.email} no podrá iniciar sesión. Su cuenta, empresa y rol se conservarán para reactivarla después.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
             <AlertDialogAction
-              onClick={() => toRemove && removeM.mutate({ data: { user_id: toRemove.id } })}
+              className={
+                pendingAction?.action === "delete"
+                  ? "bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  : undefined
+              }
+              disabled={activeM.isPending || deleteM.isPending}
+              onClick={() => {
+                if (!pendingAction) return;
+                if (pendingAction.action === "delete") {
+                  deleteM.mutate({ data: { user_id: pendingAction.member.id } });
+                } else {
+                  activeM.mutate({ data: { user_id: pendingAction.member.id, is_active: false } });
+                }
+              }}
             >
-              Remover
+              {pendingAction?.action === "delete" ? "Eliminar permanentemente" : "Desactivar"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -263,6 +330,7 @@ export function InviteDialog({
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent
+        className="!h-auto !max-h-[calc(100dvh-2rem)] !w-[calc(100%-2rem)] !max-w-lg"
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           onReturnFocus();
@@ -363,6 +431,7 @@ function EditRoleDialog({
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent
+        className="!h-auto !max-h-[calc(100dvh-2rem)] !w-[calc(100%-2rem)] !max-w-lg"
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           onReturnFocus();

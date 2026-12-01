@@ -52,11 +52,17 @@ export const requireSupabaseAuth: ServerFnMiddleware = {
       throw new Error("Unauthorized: No user ID found in token");
     }
 
-    const { data: profile } = await supabase
+    const { data: profile, error: profileError } = await supabase
       .from("profiles")
-      .select("company_id")
+      .select("company_id, is_active")
       .eq("id", data.claims.sub)
       .maybeSingle();
+
+    if (profileError) throw new Error("No se pudo validar el estado de la cuenta");
+    if (!profile) throw new Error("Unauthorized: User profile not found");
+    if (!profile.is_active) {
+      throw new Error("Tu cuenta está desactivada. Contacta al Director de tu empresa.");
+    }
 
     return {
       supabase,

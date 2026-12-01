@@ -4151,6 +4151,7 @@ export type Database = {
           created_at: string
           email: string
           id: string
+          is_active: boolean
           nombre_completo: string
         }
         ComputedFields: never
@@ -4159,6 +4160,7 @@ export type Database = {
           created_at?: string
           email?: string
           id: string
+          is_active?: boolean
           nombre_completo?: string
         }
         Update: {
@@ -4166,6 +4168,7 @@ export type Database = {
           created_at?: string
           email?: string
           id?: string
+          is_active?: boolean
           nombre_completo?: string
         }
         Relationships: [
