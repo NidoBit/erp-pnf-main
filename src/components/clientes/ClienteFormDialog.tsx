@@ -25,6 +25,7 @@ import {
 import { crearCliente, actualizarCliente } from "@/lib/api-client/clientes.functions";
 
 import { ESTADOS_MX } from "@/lib/mx-estados";
+import { validarRfcCliente } from "@/lib/cliente-rfc";
 
 function clienteErrorMessage(error: Error) {
   const message = error.message;
@@ -144,15 +145,8 @@ export function ClienteFormDialog({
   const submit = () => {
     if (!f.razon_social.trim()) return toast.error("Razón social requerida");
     const rfc = f.rfc.trim().toUpperCase();
-    const len = f.tipo_persona === "moral" ? 12 : 13;
-    if (rfc.length !== len) {
-      return toast.error(
-        `RFC debe tener ${len} caracteres para persona ${f.tipo_persona === "moral" ? "moral" : "física"}`,
-      );
-    }
-    if (!/^[A-ZÑ&]{3,4}\d{6}[A-Z\d]{3}$/.test(rfc)) {
-      return toast.error("El RFC no tiene un formato válido. Verifica las letras, la fecha y los últimos 3 caracteres.");
-    }
+    const errorRfc = validarRfcCliente(rfc, f.tipo_persona);
+    if (errorRfc) return toast.error(errorRfc);
     if (f.clabe && !/^\d{18}$/.test(f.clabe)) {
       return toast.error("CLABE debe ser 18 dígitos numéricos");
     }

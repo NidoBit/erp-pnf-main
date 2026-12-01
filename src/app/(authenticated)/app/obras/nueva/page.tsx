@@ -6,6 +6,7 @@ import { useServerFn } from "@/lib/server-fn/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { crearObra, listCompanyUsers } from "@/lib/api-client/obras.functions";
 import { listClientes, crearCliente } from "@/lib/api-client/clientes.functions";
+import { validarRfcCliente } from "@/lib/cliente-rfc";
 import {
   listUnidadesNegocio,
   crearUnidadNegocio,
@@ -130,6 +131,10 @@ function NuevaObra() {
     const teamLimpio = team.filter((t) => !!t.user_id);
     const comisionesLimpias = comisiones.filter((c) => !!c.user_id);
 
+    if (new Set(teamLimpio.map((member) => member.user_id)).size !== teamLimpio.length) {
+      setTeamError("Cada persona solo puede aparecer una vez en el equipo de la obra");
+      return;
+    }
     if (teamLimpio.length !== team.length || comisionesLimpias.length !== comisiones.length) {
       setTeamError("Selecciona un usuario para cada miembro del equipo");
       return;
@@ -295,7 +300,9 @@ function NuevaObra() {
                       <SelectValue placeholder="Usuario" />
                     </SelectTrigger>
                     <SelectContent>
-                      {(usersQ.data ?? []).map((u) => (
+                      {(usersQ.data ?? [])
+                        .filter((u) => !team.some((member, memberIndex) => memberIndex !== idx && member.user_id === u.id))
+                        .map((u) => (
                         <SelectItem key={u.id} value={u.id}>
                           {u.nombre_completo || u.email}
                         </SelectItem>
@@ -562,7 +569,7 @@ function ClienteSelector({
       </div>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
+        <DialogContent className="!h-auto !max-w-md">
           <DialogHeader>
             <DialogTitle>Nuevo cliente</DialogTitle>
           </DialogHeader>
@@ -584,19 +591,22 @@ function ClienteSelector({
             </div>
             <div>
               <Label htmlFor={`${fieldId}-razon`}>Razón social</Label>
-              <Input id={`${fieldId}-razon`} value={razonSocial} onChange={(e) => setRazonSocial(e.target.value)} />
+              <Input id={`${fieldId}-razon`} value={razonSocial} maxLength={255} onChange={(e) => setRazonSocial(e.target.value)} />
             </div>
             <div>
               <Label htmlFor={`${fieldId}-rfc`}>RFC</Label>
               <Input id={`${fieldId}-rfc`} value={rfc} onChange={(e) => setRfc(e.target.value.toUpperCase())} />
             </div>
           </div>
-          <DialogFooter>
+          <DialogFooter className="gap-y-2">
             <Button variant="outline" onClick={() => setOpen(false)}>
               Cancelar
             </Button>
             <Button
-              onClick={() =>
+              onClick={() => {
+                if (!razonSocial.trim()) return toast.error("Escribe la razón social del cliente.");
+                const errorRfc = validarRfcCliente(rfc.trim(), tipoPersona);
+                if (errorRfc) return toast.error(errorRfc);
                 m.mutate({
                   data: {
                     tipo_persona: tipoPersona,
@@ -604,8 +614,8 @@ function ClienteSelector({
                     rfc: rfc.trim(),
                     datos_contacto: { nombre_contacto: "", email: "", telefono: "" },
                   },
-                })
-              }
+                });
+              }}
               disabled={m.isPending}
             >
               {m.isPending ? "Creando…" : "Crear"}
@@ -667,7 +677,7 @@ function UnidadNegocioSelector({
       </div>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
+        <DialogContent className="!h-auto !max-w-md">
           <DialogHeader>
             <DialogTitle>Nueva unidad de negocio</DialogTitle>
           </DialogHeader>
@@ -693,7 +703,7 @@ function UnidadNegocioSelector({
               />
             </div>
           </div>
-          <DialogFooter>
+          <DialogFooter className="gap-y-2">
             <Button variant="outline" onClick={() => setOpen(false)}>
               Cancelar
             </Button>
