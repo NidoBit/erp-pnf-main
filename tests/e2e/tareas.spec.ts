@@ -35,9 +35,10 @@ test("la prioridad es opcional y se puede cambiar o quitar", async ({ page }) =>
 
   const abrir = page.getByRole("button", { name: nombre, exact: true });
   const fila = page.getByRole("row").filter({ has: abrir });
+  await expect(page.getByRole("columnheader", { name: "Prioridad", exact: true })).toBeVisible();
   let anterior = "Alta";
   for (const nueva of ["Media", "Baja", "Sin prioridad"]) {
-    await expect(fila).toContainText(`Prioridad: ${anterior}`);
+    await expect(fila.getByRole("cell", { name: anterior, exact: true })).toBeVisible();
     await abrir.click();
     await page.getByRole("button", { name: "Editar tarea", exact: true }).click();
     await expect(prioridad).toHaveText(anterior);
@@ -46,7 +47,7 @@ test("la prioridad es opcional y se puede cambiar o quitar", async ({ page }) =>
     await page.getByRole("button", { name: "Guardar cambios", exact: true }).click();
     anterior = nueva;
   }
-  await expect(fila).not.toContainText("Prioridad:");
+  await expect(fila.getByRole("cell", { name: "Sin prioridad", exact: true })).toBeVisible();
   await abrir.click();
   await expect(page.getByRole("dialog").getByText("Sin prioridad", { exact: true })).toBeVisible();
   const registro = await adminClient()
@@ -92,6 +93,22 @@ test("una tarea conserva la evidencia al reabrir y requiere confirmación para b
   expect(aviso.data).toHaveLength(1);
   await page.goto("/app/admin/tareas");
   await expect(fila).toContainText("Vencida");
+  const encabezado = page.getByRole("columnheader", { name: "Prioridad", exact: true });
+  await expect(encabezado).toBeVisible();
+  // Con las dos obras de la demo, una ventana baja requiere recorrer las filas.
+  await page.setViewportSize({ width: 1280, height: 480 });
+  const recorrido = await encabezado.evaluate((celda) => {
+    const contenedor = celda.closest("table")!.parentElement!;
+    const antes = celda.getBoundingClientRect().top;
+    contenedor.scrollTop = contenedor.scrollHeight;
+    return {
+      desplazamiento: contenedor.scrollTop,
+      diferencia: Math.abs(celda.getBoundingClientRect().top - antes),
+    };
+  });
+  expect(recorrido.desplazamiento).toBeGreaterThan(0);
+  expect(recorrido.diferencia).toBeLessThanOrEqual(1);
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(url);
   await abrir();
   await page.getByRole("button", { name: "Iniciar tarea" }).click();

@@ -195,7 +195,7 @@ export function TareasModule({ obraId }: { obraId?: string }) {
           </p>
         ) : (
           <Table>
-            <TableHeader>
+            <TableHeader className="sticky top-0 z-20 bg-muted">
               <TableRow>
                 {obraId && (
                   <TableHead className="w-10">
@@ -206,6 +206,7 @@ export function TareasModule({ obraId }: { obraId?: string }) {
                 {!obraId && <TableHead>Obra</TableHead>}
                 <TableHead className="hidden md:table-cell">Responsable</TableHead>
                 <TableHead className="hidden sm:table-cell">Fecha límite</TableHead>
+                <TableHead scope="col">Prioridad</TableHead>
                 <TableHead>Estatus</TableHead>
               </TableRow>
             </TableHeader>
@@ -245,9 +246,6 @@ export function TareasModule({ obraId }: { obraId?: string }) {
                       >
                         {t.titulo}
                       </button>
-                      {t.prioridad && (
-                        <p className="text-xs font-medium">Prioridad: {t.prioridad}</p>
-                      )}
                       {t.descripcion && (
                         <p className="line-clamp-2 text-xs text-muted-foreground">
                           {t.descripcion}
@@ -263,6 +261,9 @@ export function TareasModule({ obraId }: { obraId?: string }) {
                       {t.asignado_nombre ?? "—"}
                     </TableCell>
                     <TableCell className="hidden sm:table-cell">{plazo}</TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      {t.prioridad ?? "Sin prioridad"}
+                    </TableCell>
                     <TableCell>
                       <Badge variant="outline" className={`border-transparent ${sello[t.estatus]}`}>
                         {estatusTarea[t.estatus]}
