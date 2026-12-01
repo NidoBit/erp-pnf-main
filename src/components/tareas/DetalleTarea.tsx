@@ -52,9 +52,10 @@ async function prepararFoto(archivo: File) {
 }
 
 function FotoCierre({ id }: { id: string }) {
+  const userId = useAuthStore((s) => s.userId);
   const [ver, setVer] = useState(false);
   const foto = useQuery({
-    queryKey: ["foto-tarea", id],
+    queryKey: ["foto-tarea", id, userId],
     queryFn: () => fotoHistorialTarea({ data: { id } }),
     enabled: ver,
   });
@@ -98,7 +99,7 @@ export function DetalleTarea({
   const [nota, setNota] = useState("");
   const [archivo, setArchivo] = useState<File>();
   const historial = useQuery({
-    queryKey: ["historial-tarea", tarea.id],
+    queryKey: ["historial-tarea", tarea.id, userId],
     queryFn: () => historialTarea({ data: { id: tarea.id } }),
   });
   const cambio = useMutation({

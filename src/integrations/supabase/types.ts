@@ -4867,6 +4867,18 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      tarea_guardar: {
+        Args: {
+          _obra: string
+          _titulo: string
+          _asignado: string
+          _descripcion?: string
+          _fecha?: string
+          _id?: string
+          _version?: string
+        }
+        Returns: string
+      }
       tarea_responsables: {
         Args: { _obra: string }
         Returns: {

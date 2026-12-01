@@ -113,6 +113,7 @@ Las reglas se expresan desde el comportamiento observado. Para cambios, consulta
 1. Las altas de proveedores/terceros y trabajadores pueden requerir autorización. Solo se autoriza o rechaza una solicitud que siga pendiente.
 2. Los insumos se administran en catálogos de empresa; algunas solicitudes de alta/cambio pasan por propuesta y autorización.
 3. Las tareas se relacionan con una obra, tienen responsable/creador y estado. Las transiciones disponibles son las definidas por el catálogo del módulo.
+4. Cada usuario consulta las tareas que tiene asignadas en las obras a las que tiene acceso. Dirección puede consultar todas las tareas de su empresa. El historial y las fotos siguen al responsable actual, incluso cuando quien creó la tarea se la asigna a otra persona.
 
 ## 10. Límites conocidos
 

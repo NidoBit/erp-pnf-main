@@ -109,49 +109,32 @@ export const listResponsablesTarea = createServerFn({ method: "POST" })
     return respuesta.data;
   });
 
+async function guardarTarea(
+  { supabase }: ServerFnContext,
+  data: z.infer<typeof campos> & Partial<z.infer<typeof version>>,
+) {
+  const { data: id, error } = await supabase.rpc("tarea_guardar", {
+    _obra: data.obraId,
+    _titulo: data.titulo,
+    _asignado: data.asignado_a,
+    _descripcion: data.descripcion ?? undefined,
+    _fecha: data.fecha_limite ?? undefined,
+    _id: data.id,
+    _version: data.version,
+  });
+  if (error) throw new Error(error.message);
+  return { id };
+}
+
 export const crearTarea = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(campos)
-  .handler(async ({ context, data }) => {
-    const { data: perfil, error } = await context.supabase
-      .from("profiles")
-      .select("company_id")
-      .eq("id", context.userId)
-      .single();
-    if (error || !perfil.company_id) throw new Error("Sin empresa asociada");
-    const { obraId, ...detalle } = data;
-    const respuesta = await context.supabase
-      .from("obra_tareas")
-      .insert({
-        ...detalle,
-        obra_id: obraId,
-        company_id: perfil.company_id,
-        creado_por: context.userId,
-      })
-      .select("id")
-      .single();
-    if (respuesta.error) throw new Error(respuesta.error.message);
-    return respuesta.data;
-  });
+  .handler(({ context, data }) => guardarTarea(context, data));
 
 export const editarTarea = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(campos.merge(version))
-  .handler(async ({ context, data }) => {
-    const { id, version, obraId, ...detalle } = data;
-    const respuesta = await context.supabase
-      .from("obra_tareas")
-      .update(detalle)
-      .eq("id", id)
-      .eq("obra_id", obraId)
-      .eq("updated_at", version)
-      .select("id")
-      .maybeSingle();
-    if (respuesta.error) throw new Error(respuesta.error.message);
-    if (!respuesta.data)
-      throw new Error("La tarea cambió o ya no está disponible. Vuelve a abrirla.");
-    return respuesta.data;
-  });
+  .handler(({ context, data }) => guardarTarea(context, data));
 
 export const actualizarTareaEstatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

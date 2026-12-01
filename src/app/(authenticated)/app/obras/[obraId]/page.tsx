@@ -37,6 +37,7 @@ import { refrescarTareas } from "@/components/tareas/refrescarTareas";
 import { NuevaTareaDialog } from "@/components/tareas/NuevaTareaDialog";
 import { gsap, MOTION, MOTION_OK, useGSAP } from "@/lib/anim/gsap";
 import { useStagger } from "@/components/anim/useStagger";
+import { useAuthStore } from "@/stores/auth";
 
 const ROLE_LABELS: Record<string, string> = {
   director: "Director",
@@ -57,6 +58,7 @@ function lunesSemanaActual(): string {
 
 function ObraDashboard() {
   const { obraId } = useParams();
+  const userId = useAuthStore((s) => s.userId);
   const fetchDashboard = useServerFn(getObraDashboard);
   const fetchSemana = useServerFn(getEstadoResultadosSemana);
   const fetchTareas = useServerFn(listMisTareasObra);
@@ -87,7 +89,9 @@ function ObraDashboard() {
   });
 
   const tareas = useQuery({
-    queryKey: ["mis-tareas-obra", obraId],
+    queryKey: ["mis-tareas-obra", obraId, userId],
+    refetchOnWindowFocus: true,
+    refetchInterval: 30_000,
     queryFn: () => fetchTareas({ data: { obraId } }),
   });
 

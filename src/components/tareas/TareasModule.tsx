@@ -79,13 +79,15 @@ export function TareasModule({ obraId }: { obraId?: string }) {
   const [obra, setObra] = useState("todas");
   const [fechaElegida, setFecha] = useState<string>();
   const fecha = fechaElegida ?? (soloAbiertas ? "urgentes" : "todas");
-  const [detalle, setDetalle] = useState<Tarea | null>(null);
+  const [detalleId, setDetalleId] = useState<string | null>(null);
   const [formulario, setFormulario] = useState<Tarea | "nueva" | null>(null);
   const lista = useQuery({
     queryKey: obraId
-      ? ["tareas-obra", obraId, userId]
+      ? ["tareas-obra", obraId, userId, director]
       : ["tareas-administracion", userId, director],
     queryFn: () => (obraId ? listTareasObra({ data: { obraId } }) : listTareasAdministracion()),
+    refetchOnWindowFocus: true,
+    refetchInterval: 30_000,
   });
   const completar = useMutation({
     mutationFn: (t: Tarea) =>
@@ -100,12 +102,17 @@ export function TareasModule({ obraId }: { obraId?: string }) {
     onSettled: (_data, _err, t) => refrescarTareas(qc, t.obra_id),
   });
   const tareas = lista.data ?? [];
+  const detalle = tareas.find((t) => t.id === detalleId);
   const obras = new Map(tareas.map((t) => [t.obra_id, t.obra_nombre ?? "Obra"]));
   const personas = new Map(tareas.map((t) => [t.asignado_a, t.asignado_nombre ?? "Sin nombre"]));
   const visibles = tareas.filter((t) => {
     if (obra !== "todas" && obra !== t.obra_id) return false;
     if (estatus !== "todos" && t.estatus !== estatus) return false;
-    if (asignado !== "todos" && t.asignado_a !== (asignado === "mias" ? userId : asignado))
+    if (
+      director &&
+      asignado !== "todos" &&
+      t.asignado_a !== (asignado === "mias" ? userId : asignado)
+    )
       return false;
     if (fecha === "todas") return true;
     const vence = vencimientoTarea(t.fecha_limite);
@@ -119,8 +126,9 @@ export function TareasModule({ obraId }: { obraId?: string }) {
     <div className="space-y-4">
       <header className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Tareas</h1>
-
+          <h1 className="text-2xl font-semibold tracking-tight">
+            {director ? "Tareas" : "Mis tareas"}
+          </h1>
         </div>
         {obraId && (
           <Button onClick={() => setFormulario("nueva")}>
@@ -150,12 +158,14 @@ export function TareasModule({ obraId }: { obraId?: string }) {
               ),
             ]}
           />
-          <Filtro
-            nombre="Responsable"
-            valor={asignado}
-            cambiar={setAsignado}
-            opciones={[["todos", "Todos los asignados"], ["mias", "Solo mías"], ...personas]}
-          />
+          {director && (
+            <Filtro
+              nombre="Responsable"
+              valor={asignado}
+              cambiar={setAsignado}
+              opciones={[["todos", "Todos los asignados"], ["mias", "Solo mías"], ...personas]}
+            />
+          )}
           <Filtro
             nombre="Vencimiento"
             valor={fecha}
@@ -231,7 +241,7 @@ export function TareasModule({ obraId }: { obraId?: string }) {
                     <TableCell className="whitespace-normal">
                       <button
                         className={`text-left font-medium underline-offset-2 hover:underline focus-visible:underline ${t.estatus === "completada" ? "line-through text-muted-foreground" : ""}`}
-                        onClick={() => setDetalle(t)}
+                        onClick={() => setDetalleId(t.id)}
                       >
                         {t.titulo}
                       </button>
@@ -265,25 +275,27 @@ export function TareasModule({ obraId }: { obraId?: string }) {
       {detalle && (
         <DetalleTarea
           tarea={detalle}
-          cerrar={() => setDetalle(null)}
+          cerrar={() => setDetalleId(null)}
           soloConsulta={!obraId}
           editar={() => {
             setFormulario(detalle);
-            setDetalle(null);
+            setDetalleId(null);
           }}
         />
       )}
-      {obraId && formulario && (
-        <NuevaTareaDialog
-          obraId={obraId}
-          open
-          onOpenChange={(open) => {
-            if (!open) setFormulario(null);
-          }}
-          tarea={formulario === "nueva" ? undefined : formulario}
-          defaultAsignado={userId ?? undefined}
-        />
-      )}
+      {obraId &&
+        formulario &&
+        (formulario === "nueva" || tareas.some((t) => t.id === formulario.id)) && (
+          <NuevaTareaDialog
+            obraId={obraId}
+            open
+            onOpenChange={(open) => {
+              if (!open) setFormulario(null);
+            }}
+            tarea={formulario === "nueva" ? undefined : formulario}
+            defaultAsignado={userId ?? undefined}
+          />
+        )}
     </div>
   );
 }
