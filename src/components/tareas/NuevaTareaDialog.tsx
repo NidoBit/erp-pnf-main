@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { useServerFn } from "@/lib/server-fn/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/lib/toast";
+import { prioridadesTarea } from "@/lib/tareas";
 import {
   crearTarea,
   editarTarea,
@@ -58,6 +59,7 @@ export function NuevaTareaDialog({ obraId, open, onOpenChange, defaultAsignado, 
   const [descripcion, setDescripcion] = useState(tarea?.descripcion ?? "");
   const [asignado, setAsignado] = useState(tarea?.asignado_a ?? defaultAsignado ?? "");
   const [fechaLimite, setFechaLimite] = useState(tarea?.fecha_limite ?? "");
+  const [prioridad, setPrioridad] = useState<Tarea["prioridad"]>(tarea?.prioridad ?? null);
   const elegible = users?.some((u) => u.id === asignado);
 
   const m = useMutation({
@@ -68,6 +70,7 @@ export function NuevaTareaDialog({ obraId, open, onOpenChange, defaultAsignado, 
         descripcion: descripcion.trim() || null,
         asignado_a: asignado,
         fecha_limite: fechaLimite || null,
+        prioridad,
       };
       return tarea
         ? editarTarea({ data: { ...data, id: tarea.id, version: tarea.updated_at } })
@@ -79,6 +82,7 @@ export function NuevaTareaDialog({ obraId, open, onOpenChange, defaultAsignado, 
       setTitulo("");
       setDescripcion("");
       setFechaLimite("");
+      setPrioridad(null);
       setAsignado(defaultAsignado ?? "");
       onOpenChange(false);
     },
@@ -135,6 +139,27 @@ export function NuevaTareaDialog({ obraId, open, onOpenChange, defaultAsignado, 
             {tarea && users && !elegible && (
               <p>Selecciona a una persona con acceso vigente a la obra.</p>
             )}
+          </div>
+          <div>
+            <Label htmlFor={`${fieldId}-prioridad`}>Prioridad</Label>
+            <Select
+              value={prioridad ?? "ninguna"}
+              onValueChange={(valor) =>
+                setPrioridad(prioridadesTarea.find((p) => p === valor) ?? null)
+              }
+            >
+              <SelectTrigger id={`${fieldId}-prioridad`}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ninguna">Sin prioridad</SelectItem>
+                {prioridadesTarea.map((p) => (
+                  <SelectItem key={p} value={p}>
+                    {p}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div>
             <Label htmlFor={`${fieldId}-fecha`}>Fecha límite</Label>

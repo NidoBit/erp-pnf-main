@@ -157,6 +157,7 @@ export function DetalleTarea({
             Creada por {tarea.creado_por_nombre ?? "usuario registrado"} el{" "}
             {formatDateTime(tarea.created_at)}
           </p>
+          <p>{tarea.prioridad ? `Prioridad: ${tarea.prioridad}` : "Sin prioridad"}</p>
           {tarea.completada_at && <p>Completada el {formatDateTime(tarea.completada_at)}</p>}
         </div>
         {!soloConsulta && (

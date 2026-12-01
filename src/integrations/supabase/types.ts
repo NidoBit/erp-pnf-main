@@ -3840,6 +3840,7 @@ export type Database = {
       }
       obra_tareas: {
         Row: {
+          prioridad: Database["public"]["Enums"]["tarea_prioridad"] | null
           asignado_a: string
           company_id: string
           completada_at: string | null
@@ -3855,6 +3856,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          prioridad?: Database["public"]["Enums"]["tarea_prioridad"] | null
           asignado_a: string
           company_id: string
           completada_at?: string | null
@@ -3869,6 +3871,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          prioridad?: Database["public"]["Enums"]["tarea_prioridad"] | null
           asignado_a?: string
           company_id?: string
           completada_at?: string | null
@@ -4869,6 +4872,7 @@ export type Database = {
     Functions: {
       tarea_guardar: {
         Args: {
+          _prioridad?: string | null
           _obra: string
           _titulo: string
           _asignado: string
@@ -5075,6 +5079,7 @@ export type Database = {
         | "completada"
         | "rechazada"
       sc_estatus: "borrador" | "enviada" | "recibida" | "descartada"
+      tarea_prioridad: "Baja" | "Media" | "Alta"
       tercero_categoria: "proveedor" | "contratista" | "ambos"
       tercero_documento_tipo:
         "constancia_fiscal" | "opinion_sat" | "domicilio_fiscal" | "repse"
@@ -5339,6 +5344,7 @@ export const Constants = {
         "rechazada",
       ],
       sc_estatus: ["borrador", "enviada", "recibida", "descartada"],
+      tarea_prioridad: ["Baja", "Media", "Alta"],
       tercero_categoria: ["proveedor", "contratista", "ambos"],
       tercero_documento_tipo: [
         "constancia_fiscal",

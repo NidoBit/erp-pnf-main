@@ -1,5 +1,8 @@
 import { addDays, format } from "date-fns";
 import type { TareaEstatus } from "@/lib/api-client/tareas.functions";
+import { Constants } from "@/integrations/supabase/types";
+
+export const prioridadesTarea = Constants.public.Enums.tarea_prioridad;
 
 export const estatusTarea = {
   pendiente: "Pendiente",

@@ -2,6 +2,7 @@ import { createServerFn, type ServerFnContext } from "@/lib/server-fn";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Tables } from "@/integrations/supabase/types";
+import { prioridadesTarea } from "@/lib/tareas";
 
 const estados = ["pendiente", "en_progreso", "completada", "cancelada"] as const;
 export type TareaEstatus = (typeof estados)[number];
@@ -19,6 +20,7 @@ const campos = obra.extend({
   descripcion: z.string().trim().max(2000).nullish(),
   asignado_a: z.string().uuid(),
   fecha_limite: z.string().date().nullish(),
+  prioridad: z.enum(prioridadesTarea).nullish(),
 });
 
 async function listar(
@@ -119,6 +121,7 @@ async function guardarTarea(
     _asignado: data.asignado_a,
     _descripcion: data.descripcion ?? undefined,
     _fecha: data.fecha_limite ?? undefined,
+    _prioridad: data.prioridad,
     _id: data.id,
     _version: data.version,
   });

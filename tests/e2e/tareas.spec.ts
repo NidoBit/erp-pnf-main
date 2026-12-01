@@ -21,6 +21,43 @@ test.afterEach(async () => {
   expect(tarea.error ?? aviso.error).toBeNull();
 });
 
+test("la prioridad es opcional y se puede cambiar o quitar", async ({ page }) => {
+  test.setTimeout(150000);
+  await login(page, DEMO_USERS.director);
+  await page.goto(`/app/obras/${DEMO_OBRAS.ampliacion}/tareas`);
+  await page.getByRole("button", { name: "Nueva tarea", exact: true }).click();
+  const prioridad = page.getByRole("combobox", { name: "Prioridad", exact: true });
+  await expect(prioridad).toHaveText("Sin prioridad");
+  await page.getByLabel("Título *", { exact: true }).fill(nombre);
+  await prioridad.click();
+  await page.getByRole("option", { name: "Alta", exact: true }).click();
+  await page.getByRole("button", { name: "Crear tarea", exact: true }).click();
+
+  const abrir = page.getByRole("button", { name: nombre, exact: true });
+  const fila = page.getByRole("row").filter({ has: abrir });
+  let anterior = "Alta";
+  for (const nueva of ["Media", "Baja", "Sin prioridad"]) {
+    await expect(fila).toContainText(`Prioridad: ${anterior}`);
+    await abrir.click();
+    await page.getByRole("button", { name: "Editar tarea", exact: true }).click();
+    await expect(prioridad).toHaveText(anterior);
+    await prioridad.click();
+    await page.getByRole("option", { name: nueva, exact: true }).click();
+    await page.getByRole("button", { name: "Guardar cambios", exact: true }).click();
+    anterior = nueva;
+  }
+  await expect(fila).not.toContainText("Prioridad:");
+  await abrir.click();
+  await expect(page.getByRole("dialog").getByText("Sin prioridad", { exact: true })).toBeVisible();
+  const registro = await adminClient()
+    .from("obra_tareas")
+    .select("prioridad")
+    .eq("obra_id", DEMO_OBRAS.ampliacion)
+    .eq("titulo", nombre)
+    .single();
+  expect(registro.data).toEqual({ prioridad: null });
+});
+
 test("una tarea conserva la evidencia al reabrir y requiere confirmación para borrarse", async ({
   page,
 }) => {

@@ -245,6 +245,9 @@ export function TareasModule({ obraId }: { obraId?: string }) {
                       >
                         {t.titulo}
                       </button>
+                      {t.prioridad && (
+                        <p className="text-xs font-medium">Prioridad: {t.prioridad}</p>
+                      )}
                       {t.descripcion && (
                         <p className="line-clamp-2 text-xs text-muted-foreground">
                           {t.descripcion}

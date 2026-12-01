@@ -87,7 +87,7 @@ it("la visibilidad sigue al responsable al crear y reasignar una tarea de la mis
   try {
     const creada = await rpc<{ id: string }>(
       "api/tareas.functions.crearTarea",
-      guardar,
+      { ...guardar, prioridad: "Media" },
       residente.token,
     );
     expect(creada.ok, creada.error ?? undefined).toBe(true);
@@ -135,7 +135,7 @@ it("la visibilidad sigue al responsable al crear y reasignar una tarea de la mis
     expect((await lista(supervisor.token)).some((t) => t.id === id)).toBe(false);
     expect((await historial(supervisor.token)).data).toEqual([]);
     expect((await foto(supervisor.token)).ok).toBe(false);
-    expect((await lista(residente.token)).some((t) => t.id === id)).toBe(true);
+    expect((await lista(residente.token)).find((t) => t.id === id)?.prioridad).toBe("Media");
     expect((await foto(residente.token)).data).toBe(cierre.foto);
   } finally {
     const db = adminClient();
