@@ -32,6 +32,8 @@ import {
 import { formatMXN, formatDate } from "@/lib/format";
 import { buildMapsHref, isUrl, ubicacionDisplayText } from "@/lib/ubicacion";
 import { roleColorText } from "@/lib/roles/colors";
+import { fechaTarea, vencimientoTarea } from "@/lib/tareas";
+import { refrescarTareas } from "@/components/tareas/refrescarTareas";
 import { NuevaTareaDialog } from "@/components/tareas/NuevaTareaDialog";
 import { gsap, MOTION, MOTION_OK, useGSAP } from "@/lib/anim/gsap";
 import { useStagger } from "@/components/anim/useStagger";
@@ -434,6 +436,7 @@ function PanelTareas({
     titulo: string;
     fecha_limite: string | null;
     estatus: string;
+    updated_at: string;
   }>;
 }) {
   const [openNueva, setOpenNueva] = useState(false);
@@ -441,12 +444,9 @@ function PanelTareas({
   const actualizar = useServerFn(actualizarTareaEstatus);
 
   const mEstatus = useMutation({
-    mutationFn: (vars: { id: string; estatus: "completada" | "pendiente" }) =>
+    mutationFn: (vars: { id: string; version: string; estatus: "completada" | "pendiente" }) =>
       actualizar({ data: vars }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["mis-tareas-obra", obraId] });
-      qc.invalidateQueries({ queryKey: ["tareas-obra", obraId] });
-    },
+    onSettled: () => refrescarTareas(qc, obraId),
     onError: (e) => toast.error(e instanceof Error ? e.message : "Error"),
   });
 
@@ -482,8 +482,13 @@ function PanelTareas({
               <TareaRow
                 key={t.id}
                 tarea={t}
+                disabled={mEstatus.isPending}
                 onToggle={(checked) =>
-                  mEstatus.mutate({ id: t.id, estatus: checked ? "completada" : "pendiente" })
+                  mEstatus.mutate({
+                    id: t.id,
+                    version: t.updated_at,
+                    estatus: checked ? "completada" : "pendiente",
+                  })
                 }
               />
             ))}
@@ -505,25 +510,29 @@ function PanelTareas({
 function TareaRow({
   tarea,
   onToggle,
+  disabled,
 }: {
+  disabled: boolean;
   tarea: { id: string; titulo: string; fecha_limite: string | null };
   onToggle: (checked: boolean) => void;
 }) {
-  let urgencyClass = "text-muted-foreground";
-  if (tarea.fecha_limite) {
-    const ms = new Date(tarea.fecha_limite).getTime() - Date.now();
-    const dias = Math.floor(ms / (1000 * 60 * 60 * 24));
-    if (dias < 0) urgencyClass = "text-destructive font-medium";
-    else if (dias <= 3) urgencyClass = "text-amber-600 dark:text-amber-400";
-  }
-
+  const vence = vencimientoTarea(tarea.fecha_limite);
+  const urgente = ["Vencida", "Vence hoy", "Próxima"].includes(vence);
+  const urgencyClass =
+    vence === "Vencida" ? "text-destructive" : urgente ? "text-amber-800" : "text-muted-foreground";
   return (
     <li data-fila-tarea className="py-2 flex items-center gap-3">
-      <Checkbox onCheckedChange={(v) => onToggle(Boolean(v))} />
+      <Checkbox
+        disabled={disabled}
+        aria-label={`Completar ${tarea.titulo}`}
+        onCheckedChange={(v) => onToggle(Boolean(v))}
+      />
       <div className="flex-1 min-w-0">
         <p className="text-sm truncate">{tarea.titulo}</p>
         {tarea.fecha_limite && (
-          <p className={`text-xs ${urgencyClass}`}>{formatDate(tarea.fecha_limite)}</p>
+          <p className={`text-xs ${urgencyClass}`}>
+            {fechaTarea(tarea.fecha_limite)} {urgente && vence}
+          </p>
         )}
       </div>
     </li>

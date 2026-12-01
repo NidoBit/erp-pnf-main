@@ -4,8 +4,13 @@ import { useId, useState } from "react";
 import { useServerFn } from "@/lib/server-fn/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/lib/toast";
-import { crearTarea } from "@/lib/api-client/tareas.functions";
-import { listCompanyUsers } from "@/lib/api-client/obras.functions";
+import {
+  crearTarea,
+  editarTarea,
+  listResponsablesTarea,
+  type Tarea,
+} from "@/lib/api-client/tareas.functions";
+import { refrescarTareas } from "./refrescarTareas";
 import {
   Dialog,
   DialogContent,
@@ -30,59 +35,74 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   defaultAsignado?: string;
+  tarea?: Tarea;
 }
 
-export function NuevaTareaDialog({ obraId, open, onOpenChange, defaultAsignado }: Props) {
+export function NuevaTareaDialog({ obraId, open, onOpenChange, defaultAsignado, tarea }: Props) {
   const fieldId = useId();
   const qc = useQueryClient();
-  const fetchUsers = useServerFn(listCompanyUsers);
+  const fetchUsers = useServerFn(listResponsablesTarea);
   const crear = useServerFn(crearTarea);
 
-  const { data: users } = useQuery({
-    queryKey: ["company-users"],
-    queryFn: () => fetchUsers(),
+  const {
+    data: users,
+    isLoading,
+    isError,
+  } = useQuery({
+    queryKey: ["responsables-tarea", obraId],
+    queryFn: () => fetchUsers({ data: { obraId } }),
     enabled: open,
   });
 
-  const [titulo, setTitulo] = useState("");
-  const [descripcion, setDescripcion] = useState("");
-  const [asignado, setAsignado] = useState(defaultAsignado ?? "");
-  const [fechaLimite, setFechaLimite] = useState("");
+  const [titulo, setTitulo] = useState(tarea?.titulo ?? "");
+  const [descripcion, setDescripcion] = useState(tarea?.descripcion ?? "");
+  const [asignado, setAsignado] = useState(tarea?.asignado_a ?? defaultAsignado ?? "");
+  const [fechaLimite, setFechaLimite] = useState(tarea?.fecha_limite ?? "");
+  const elegible = users?.some((u) => u.id === asignado);
 
   const m = useMutation({
-    mutationFn: () =>
-      crear({
-        data: {
-          obraId,
-          titulo: titulo.trim(),
-          descripcion: descripcion.trim() || null,
-          asignado_a: asignado,
-          fecha_limite: fechaLimite || null,
-        },
-      }),
+    mutationFn: () => {
+      const data = {
+        obraId,
+        titulo: titulo.trim(),
+        descripcion: descripcion.trim() || null,
+        asignado_a: asignado,
+        fecha_limite: fechaLimite || null,
+      };
+      return tarea
+        ? editarTarea({ data: { ...data, id: tarea.id, version: tarea.updated_at } })
+        : crear({ data });
+    },
     onSuccess: () => {
-      toast.success("Tarea creada");
-      qc.invalidateQueries({ queryKey: ["tareas-obra", obraId] });
-      qc.invalidateQueries({ queryKey: ["mis-tareas-obra", obraId] });
+      toast.success(tarea ? "Cambios guardados" : "Tarea creada");
+      refrescarTareas(qc, obraId);
       setTitulo("");
       setDescripcion("");
       setFechaLimite("");
       setAsignado(defaultAsignado ?? "");
       onOpenChange(false);
     },
-    onError: (e) => toast.error(e instanceof Error ? e.message : "Error al crear"),
+    onError: (e) => {
+      refrescarTareas(qc, obraId);
+      toast.error(e.message);
+    },
   });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="!h-auto !max-w-lg">
         <DialogHeader>
-          <DialogTitle>Nueva tarea</DialogTitle>
+          <DialogTitle>{tarea ? "Editar tarea" : "Nueva tarea"}</DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
           <div>
             <Label htmlFor={`${fieldId}-titulo`}>Título *</Label>
-            <Input id={`${fieldId}-titulo`} value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={255} />
+            <Input
+              id={`${fieldId}-titulo`}
+              value={titulo}
+              onChange={(e) => setTitulo(e.target.value)}
+              maxLength={255}
+            />
           </div>
           <div>
             <Label htmlFor={`${fieldId}-descripcion`}>Descripción</Label>
@@ -96,18 +116,25 @@ export function NuevaTareaDialog({ obraId, open, onOpenChange, defaultAsignado }
           </div>
           <div>
             <Label htmlFor={`${fieldId}-asignado`}>Asignar a *</Label>
-            <Select value={asignado} onValueChange={setAsignado}>
+            <Select value={elegible ? asignado : ""} onValueChange={setAsignado}>
               <SelectTrigger id={`${fieldId}-asignado`}>
-                <SelectValue placeholder="Selecciona un usuario" />
+                <SelectValue
+                  placeholder={isLoading ? "Cargando responsables…" : "Selecciona un responsable"}
+                />
               </SelectTrigger>
               <SelectContent>
                 {(users ?? []).map((u) => (
                   <SelectItem key={u.id} value={u.id}>
-                    {u.nombre_completo}
+                    {u.nombre} · {u.roles}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
+            {isError && <p role="alert">No se pudieron cargar los responsables.</p>}
+            {users && !users.length && <p>No hay responsables con acceso a Tareas en esta obra.</p>}
+            {tarea && users && !elegible && (
+              <p>Selecciona a una persona con acceso vigente a la obra.</p>
+            )}
           </div>
           <div>
             <Label htmlFor={`${fieldId}-fecha`}>Fecha límite</Label>
@@ -123,8 +150,8 @@ export function NuevaTareaDialog({ obraId, open, onOpenChange, defaultAsignado }
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancelar
           </Button>
-          <Button onClick={() => m.mutate()} disabled={!titulo.trim() || !asignado || m.isPending}>
-            {m.isPending ? "Creando…" : "Crear tarea"}
+          <Button onClick={() => m.mutate()} disabled={!titulo.trim() || !elegible || m.isPending}>
+            {m.isPending ? "Guardando…" : tarea ? "Guardar cambios" : "Crear tarea"}
           </Button>
         </DialogFooter>
       </DialogContent>

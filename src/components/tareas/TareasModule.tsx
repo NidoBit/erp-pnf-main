@@ -1,15 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { useServerFn } from "@/lib/server-fn/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "@/lib/toast";
+import { Plus } from "lucide-react";
 import {
   listTareasObra,
+  listTareasAdministracion,
   actualizarTareaEstatus,
-  eliminarTarea,
-  type TareaEstatus,
+  type Tarea,
 } from "@/lib/api-client/tareas.functions";
+import { abierta, estatusTarea, fechaTarea, vencimientoTarea } from "@/lib/tareas";
+import { toast } from "@/lib/toast";
+import { useAuthStore, useEffectiveIsDirector } from "@/stores/auth";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -29,165 +31,229 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Plus, Trash2 } from "lucide-react";
-import { formatDate } from "@/lib/format";
+import { DetalleTarea } from "./DetalleTarea";
 import { NuevaTareaDialog } from "./NuevaTareaDialog";
-import { useAuthStore } from "@/stores/auth";
+import { refrescarTareas } from "./refrescarTareas";
 
-const ESTATUS_LABEL: Record<TareaEstatus, string> = {
-  pendiente: "Pendiente",
-  en_progreso: "En progreso",
-  completada: "Completada",
-  cancelada: "Cancelada",
-};
-const ESTATUS_VARIANT: Record<TareaEstatus, "default" | "secondary" | "outline" | "destructive"> = {
-  pendiente: "outline",
-  en_progreso: "default",
-  completada: "secondary",
-  cancelada: "destructive",
+const sello = {
+  pendiente: "bg-slate-100 text-slate-800",
+  en_progreso: "bg-blue-100 text-blue-800",
+  completada: "bg-green-100 text-green-800",
+  cancelada: "bg-rose-100 text-rose-800",
 };
 
-export function TareasModule({ obraId }: { obraId: string }) {
-  const qc = useQueryClient();
+function Filtro({
+  nombre,
+  valor,
+  cambiar,
+  opciones,
+}: {
+  nombre: string;
+  valor: string;
+  cambiar: (value: string) => void;
+  opciones: [string, string][];
+}) {
+  return (
+    <Select value={valor} onValueChange={cambiar}>
+      <SelectTrigger aria-label={nombre} className="w-full sm:w-48">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {opciones.map(([id, label]) => (
+          <SelectItem key={id} value={id}>
+            {label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+export function TareasModule({ obraId }: { obraId?: string }) {
   const userId = useAuthStore((s) => s.userId);
-  const fetchTareas = useServerFn(listTareasObra);
-  const actualizar = useServerFn(actualizarTareaEstatus);
-  const eliminar = useServerFn(eliminarTarea);
-
-  const [openNueva, setOpenNueva] = useState(false);
-  const [filtroEstatus, setFiltroEstatus] = useState<"todas" | TareaEstatus>("todas");
-  const [filtroAsignado, setFiltroAsignado] = useState<"todos" | "mias">("todos");
-
-  const { data: tareas, isLoading } = useQuery({
-    queryKey: ["tareas-obra", obraId],
-    queryFn: () => fetchTareas({ data: { obraId } }),
+  const director = useEffectiveIsDirector();
+  const soloAbiertas = !obraId && !director;
+  const qc = useQueryClient();
+  const [estatus, setEstatus] = useState("todos");
+  const [asignado, setAsignado] = useState("todos");
+  const [obra, setObra] = useState("todas");
+  const [fechaElegida, setFecha] = useState<string>();
+  const fecha = fechaElegida ?? (soloAbiertas ? "urgentes" : "todas");
+  const [detalle, setDetalle] = useState<Tarea | null>(null);
+  const [formulario, setFormulario] = useState<Tarea | "nueva" | null>(null);
+  const lista = useQuery({
+    queryKey: obraId
+      ? ["tareas-obra", obraId, userId]
+      : ["tareas-administracion", userId, director],
+    queryFn: () => (obraId ? listTareasObra({ data: { obraId } }) : listTareasAdministracion()),
   });
-
-  const mEstatus = useMutation({
-    mutationFn: (vars: { id: string; estatus: TareaEstatus }) => actualizar({ data: vars }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["tareas-obra", obraId] });
-      qc.invalidateQueries({ queryKey: ["mis-tareas-obra", obraId] });
-    },
-    onError: (e) => toast.error(e instanceof Error ? e.message : "Error"),
+  const completar = useMutation({
+    mutationFn: (t: Tarea) =>
+      actualizarTareaEstatus({
+        data: {
+          id: t.id,
+          version: t.updated_at,
+          estatus: t.estatus === "completada" ? "pendiente" : "completada",
+        },
+      }),
+    onError: (e) => toast.error(e.message),
+    onSettled: (_data, _err, t) => refrescarTareas(qc, t.obra_id),
   });
-
-  const mDelete = useMutation({
-    mutationFn: (id: string) => eliminar({ data: { id } }),
-    onSuccess: () => {
-      toast.success("Tarea eliminada");
-      qc.invalidateQueries({ queryKey: ["tareas-obra", obraId] });
-      qc.invalidateQueries({ queryKey: ["mis-tareas-obra", obraId] });
-    },
-    onError: (e) => toast.error(e instanceof Error ? e.message : "Error"),
+  const tareas = lista.data ?? [];
+  const obras = new Map(tareas.map((t) => [t.obra_id, t.obra_nombre ?? "Obra"]));
+  const personas = new Map(tareas.map((t) => [t.asignado_a, t.asignado_nombre ?? "Sin nombre"]));
+  const visibles = tareas.filter((t) => {
+    if (obra !== "todas" && obra !== t.obra_id) return false;
+    if (estatus !== "todos" && t.estatus !== estatus) return false;
+    if (asignado !== "todos" && t.asignado_a !== (asignado === "mias" ? userId : asignado))
+      return false;
+    if (fecha === "todas") return true;
+    const vence = vencimientoTarea(t.fecha_limite);
+    if (fecha === "Sin fecha") return vence === fecha;
+    return (
+      abierta(t.estatus) &&
+      (fecha === "urgentes" ? ["Vencida", "Vence hoy", "Próxima"].includes(vence) : vence === fecha)
+    );
   });
-
-  const filtradas = (tareas ?? []).filter((t) => {
-    if (filtroEstatus !== "todas" && t.estatus !== filtroEstatus) return false;
-    if (filtroAsignado === "mias" && t.asignado_a !== userId) return false;
-    return true;
-  });
-
   return (
     <div className="space-y-4">
-      <header className="flex items-center justify-between flex-wrap gap-2">
+      <header className="flex items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Tareas</h1>
 
         </div>
-        <Button onClick={() => setOpenNueva(true)}>
-          <Plus className="size-4" /> Nueva tarea
-        </Button>
+        {obraId && (
+          <Button onClick={() => setFormulario("nueva")}>
+            <Plus />
+            Nueva tarea
+          </Button>
+        )}
       </header>
-
-      <Card className="p-4">
-        <div className="flex items-center gap-3 mb-4 flex-wrap">
-          <Select
-            value={filtroEstatus}
-            onValueChange={(v) => setFiltroEstatus(v as typeof filtroEstatus)}
-          >
-            <SelectTrigger className="w-44">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="todas">Todos los estatus</SelectItem>
-              <SelectItem value="pendiente">Pendiente</SelectItem>
-              <SelectItem value="en_progreso">En progreso</SelectItem>
-              <SelectItem value="completada">Completada</SelectItem>
-              <SelectItem value="cancelada">Cancelada</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select
-            value={filtroAsignado}
-            onValueChange={(v) => setFiltroAsignado(v as typeof filtroAsignado)}
-          >
-            <SelectTrigger className="w-44">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="todos">Todos los asignados</SelectItem>
-              <SelectItem value="mias">Solo mías</SelectItem>
-            </SelectContent>
-          </Select>
+      <Card className="p-3 sm:p-4">
+        <div className="mb-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+          {!obraId && (
+            <Filtro
+              nombre="Obra"
+              valor={obra}
+              cambiar={setObra}
+              opciones={[["todas", "Todas las obras"], ...obras]}
+            />
+          )}
+          <Filtro
+            nombre="Estatus"
+            valor={estatus}
+            cambiar={setEstatus}
+            opciones={[
+              ["todos", "Todos los estatus"],
+              ...Object.entries(estatusTarea).filter(
+                ([id]) => !soloAbiertas || id === "pendiente" || id === "en_progreso",
+              ),
+            ]}
+          />
+          <Filtro
+            nombre="Responsable"
+            valor={asignado}
+            cambiar={setAsignado}
+            opciones={[["todos", "Todos los asignados"], ["mias", "Solo mías"], ...personas]}
+          />
+          <Filtro
+            nombre="Vencimiento"
+            valor={fecha}
+            cambiar={setFecha}
+            opciones={[
+              ["todas", "Cualquier fecha"],
+              ["urgentes", "Vencidas y próximas"],
+              ["Vencida", "Vencidas"],
+              ["Vence hoy", "Vencen hoy"],
+              ["Próxima", "Próximos 3 días"],
+              ["Sin fecha", "Sin fecha"],
+            ]}
+          />
         </div>
-
-        {isLoading ? (
-          <p className="text-sm text-muted-foreground">Cargando…</p>
-        ) : filtradas.length === 0 ? (
-          <p className="text-sm text-muted-foreground py-8 text-center">Sin tareas que mostrar.</p>
+        {lista.isPending ? (
+          <p>Cargando tareas…</p>
+        ) : lista.isError ? (
+          <p role="alert">
+            {lista.error.message}{" "}
+            <Button variant="link" onClick={() => lista.refetch()}>
+              Reintentar
+            </Button>
+          </p>
+        ) : !visibles.length ? (
+          <p className="py-8 text-center text-sm text-muted-foreground">
+            Sin tareas que mostrar con estos filtros.
+          </p>
         ) : (
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="w-10"></TableHead>
-                <TableHead>Título</TableHead>
-                <TableHead>Asignado</TableHead>
-                <TableHead>Fecha límite</TableHead>
+                {obraId && (
+                  <TableHead className="w-10">
+                    <span className="sr-only">Completar</span>
+                  </TableHead>
+                )}
+                <TableHead>Tarea</TableHead>
+                {!obraId && <TableHead>Obra</TableHead>}
+                <TableHead className="hidden md:table-cell">Responsable</TableHead>
+                <TableHead className="hidden sm:table-cell">Fecha límite</TableHead>
                 <TableHead>Estatus</TableHead>
-                <TableHead className="w-10"></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filtradas.map((t) => {
-                const done = t.estatus === "completada";
-                const canDelete = t.creado_por === userId;
+              {visibles.map((t) => {
+                const vence = abierta(t.estatus) ? vencimientoTarea(t.fecha_limite) : null;
+                const etiqueta =
+                  vence && ["Vencida", "Vence hoy", "Próxima"].includes(vence) ? vence : null;
+                const plazo = (
+                  <span className="tabular-nums">
+                    {fechaTarea(t.fecha_limite)}{" "}
+                    {etiqueta && (
+                      <strong
+                        className={vence === "Vencida" ? "text-destructive" : "text-amber-800"}
+                      >
+                        {etiqueta}
+                      </strong>
+                    )}
+                  </span>
+                );
                 return (
                   <TableRow key={t.id}>
-                    <TableCell>
-                      <Checkbox
-                        checked={done}
-                        onCheckedChange={(v) =>
-                          mEstatus.mutate({ id: t.id, estatus: v ? "completada" : "pendiente" })
-                        }
-                      />
-                    </TableCell>
-                    <TableCell>
-                      <div className={done ? "line-through text-muted-foreground" : ""}>
-                        <p className="font-medium">{t.titulo}</p>
-                        {t.descripcion && (
-                          <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">
-                            {t.descripcion}
-                          </p>
-                        )}
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-sm">{t.asignado_nombre ?? "—"}</TableCell>
-                    <TableCell className="text-sm">{formatDate(t.fecha_limite)}</TableCell>
-                    <TableCell>
-                      <Badge variant={ESTATUS_VARIANT[t.estatus]}>{ESTATUS_LABEL[t.estatus]}</Badge>
-                    </TableCell>
-                    <TableCell>
-                      {canDelete && (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          aria-label={`Eliminar la tarea ${t.titulo ?? ""}`.trim()}
-                          onClick={() => mDelete.mutate(t.id)}
-                          disabled={mDelete.isPending}
-                        >
-                          <Trash2 className="size-4 text-destructive" />
-                        </Button>
+                    {obraId && (
+                      <TableCell>
+                        <Checkbox
+                          aria-label={`${t.estatus === "completada" ? "Reabrir" : "Completar"} ${t.titulo}`}
+                          checked={t.estatus === "completada"}
+                          disabled={completar.isPending || t.estatus === "cancelada"}
+                          onCheckedChange={() => completar.mutate(t)}
+                        />
+                      </TableCell>
+                    )}
+                    <TableCell className="whitespace-normal">
+                      <button
+                        className={`text-left font-medium underline-offset-2 hover:underline focus-visible:underline ${t.estatus === "completada" ? "line-through text-muted-foreground" : ""}`}
+                        onClick={() => setDetalle(t)}
+                      >
+                        {t.titulo}
+                      </button>
+                      {t.descripcion && (
+                        <p className="line-clamp-2 text-xs text-muted-foreground">
+                          {t.descripcion}
+                        </p>
                       )}
+                      <p className="text-xs md:hidden">{t.asignado_nombre}</p>
+                      <p className="text-xs sm:hidden">{plazo}</p>
+                    </TableCell>
+                    {!obraId && (
+                      <TableCell className="whitespace-normal">{t.obra_nombre}</TableCell>
+                    )}
+                    <TableCell className="hidden md:table-cell">
+                      {t.asignado_nombre ?? "—"}
+                    </TableCell>
+                    <TableCell className="hidden sm:table-cell">{plazo}</TableCell>
+                    <TableCell>
+                      <Badge variant="outline" className={`border-transparent ${sello[t.estatus]}`}>
+                        {estatusTarea[t.estatus]}
+                      </Badge>
                     </TableCell>
                   </TableRow>
                 );
@@ -196,13 +262,28 @@ export function TareasModule({ obraId }: { obraId: string }) {
           </Table>
         )}
       </Card>
-
-      <NuevaTareaDialog
-        obraId={obraId}
-        open={openNueva}
-        onOpenChange={setOpenNueva}
-        defaultAsignado={userId ?? undefined}
-      />
+      {detalle && (
+        <DetalleTarea
+          tarea={detalle}
+          cerrar={() => setDetalle(null)}
+          soloConsulta={!obraId}
+          editar={() => {
+            setFormulario(detalle);
+            setDetalle(null);
+          }}
+        />
+      )}
+      {obraId && formulario && (
+        <NuevaTareaDialog
+          obraId={obraId}
+          open
+          onOpenChange={(open) => {
+            if (!open) setFormulario(null);
+          }}
+          tarea={formulario === "nueva" ? undefined : formulario}
+          defaultAsignado={userId ?? undefined}
+        />
+      )}
     </div>
   );
 }

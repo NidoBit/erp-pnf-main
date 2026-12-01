@@ -2,6 +2,7 @@
 
 import { Link, useParams } from "@/lib/navigation";
 import { Lock } from "lucide-react";
+import { TareasModule } from "@/components/tareas/TareasModule";
 import { ModulePlaceholder } from "@/components/ModulePlaceholder";
 import { Button } from "@/components/ui/button";
 import { NominaAdminPanel } from "@/components/nomina/NominaAdminPanel";
@@ -36,6 +37,13 @@ export function AdminModuleView() {
   const slug = (params._splat ?? "").split("/")[0];
   const roles = useEffectiveRoles();
 
+  if (slug === "tareas") {
+    return roles.some((r) => ["director", "supervisor", "administrativo"].includes(r)) ? (
+      <TareasModule />
+    ) : (
+      <SinAcceso modulo="Tareas" />
+    );
+  }
   if (slug === "nomina") return <NominaAdminPanel />;
   if (slug === "gasolinas") return <GasolinasModule scope="admin" />;
   if (slug === "caja-chica") return <CajaChicaModule scope="admin" />;

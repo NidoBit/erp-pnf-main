@@ -1,177 +1,222 @@
-import { createServerFn } from "@/lib/server-fn";
+import { createServerFn, type ServerFnContext } from "@/lib/server-fn";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { Tables } from "@/integrations/supabase/types";
 
-const TAREA_ESTATUS = ["pendiente", "en_progreso", "completada", "cancelada"] as const;
-export type TareaEstatus = (typeof TAREA_ESTATUS)[number];
-
-export type Tarea = {
-  id: string;
-  obra_id: string;
-  titulo: string;
-  descripcion: string | null;
-  asignado_a: string;
-  asignado_nombre: string | null;
-  creado_por: string;
-  creado_por_nombre: string | null;
-  fecha_limite: string | null;
+const estados = ["pendiente", "en_progreso", "completada", "cancelada"] as const;
+export type TareaEstatus = (typeof estados)[number];
+export type Tarea = Omit<Tables<"obra_tareas">, "estatus"> & {
   estatus: TareaEstatus;
-  completada_at: string | null;
-  created_at: string;
+  asignado_nombre: string | null;
+  creado_por_nombre: string | null;
+  obra_nombre: string | null;
 };
+const obra = z.object({ obraId: z.string().uuid() });
+const registro = z.object({ id: z.string().uuid() });
+const version = registro.extend({ version: z.string().datetime({ offset: true }) });
+const campos = obra.extend({
+  titulo: z.string().trim().min(1).max(255),
+  descripcion: z.string().trim().max(2000).nullish(),
+  asignado_a: z.string().uuid(),
+  fecha_limite: z.string().date().nullish(),
+});
 
-async function hydrateProfiles(supabase: any, rows: Array<any>): Promise<Tarea[]> {
-  const ids = Array.from(new Set(rows.flatMap((r) => [r.asignado_a, r.creado_por])));
-  let nameMap = new Map<string, string>();
-  if (ids.length > 0) {
-    const { data: profiles, error } = await supabase
-      .from("profiles")
-      .select("id, nombre_completo")
-      .in("id", ids);
+async function listar(
+  { supabase }: ServerFnContext,
+  filtros: { obraId?: string; asignadoA?: string; soloAbiertas?: boolean; empresaId?: string },
+) {
+  const { obraId, asignadoA, soloAbiertas, empresaId } = filtros;
+  const tareas: Tarea[] = [];
+  // Páginas pequeñas también limitan el tamaño de los filtros de nombres de PostgREST.
+  const tamano = 80;
+  for (let inicio = 0; ; inicio += tamano) {
+    let query = supabase.from("obra_tareas").select("*");
+    if (obraId) query = query.eq("obra_id", obraId);
+    if (empresaId) query = query.eq("company_id", empresaId);
+    if (asignadoA) query = query.eq("asignado_a", asignadoA);
+    if (soloAbiertas) query = query.in("estatus", ["pendiente", "en_progreso"]);
+    const { data, error } = await query
+      .order("fecha_limite", { nullsFirst: false })
+      .order("created_at")
+      .order("id")
+      .range(inicio, inicio + tamano - 1);
     if (error) throw new Error(error.message);
-    nameMap = new Map((profiles ?? []).map((p: any) => [p.id, p.nombre_completo]));
+    if (!data.length) break;
+    const ids = [...new Set(data.flatMap((t) => [t.asignado_a, t.creado_por]))];
+    const [personas, obras] = await Promise.all([
+      supabase.from("profiles").select("id,nombre_completo").in("id", ids),
+      obraId
+        ? Promise.resolve({ data: [], error: null })
+        : supabase
+            .from("obras")
+            .select("id,nombre")
+            .in("id", [...new Set(data.map((t) => t.obra_id))]),
+    ]);
+    if (personas.error || obras.error) throw new Error((personas.error ?? obras.error)?.message);
+    const nombres = new Map(personas.data?.map((p) => [p.id, p.nombre_completo]));
+    const obrasPorId = new Map(obras.data?.map((o) => [o.id, o.nombre]));
+    tareas.push(
+      ...data.map((t) => ({
+        ...t,
+        estatus: t.estatus as TareaEstatus,
+        asignado_nombre: nombres.get(t.asignado_a) ?? null,
+        creado_por_nombre: nombres.get(t.creado_por) ?? null,
+        obra_nombre: obrasPorId.get(t.obra_id) ?? null,
+      })),
+    );
+    if (data.length < tamano) break;
   }
-  return rows.map((r) => ({
-    id: r.id,
-    obra_id: r.obra_id,
-    titulo: r.titulo,
-    descripcion: r.descripcion,
-    asignado_a: r.asignado_a,
-    creado_por: r.creado_por,
-    fecha_limite: r.fecha_limite,
-    estatus: r.estatus as TareaEstatus,
-    completada_at: r.completada_at,
-    created_at: r.created_at,
-    asignado_nombre: nameMap.get(r.asignado_a) ?? null,
-    creado_por_nombre: nameMap.get(r.creado_por) ?? null,
-  }));
+  return tareas;
 }
 
 export const listMisTareasObra = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ obraId: z.string().uuid() }).parse(d))
-  .handler(async ({ data, context }) => {
-    const { supabase, userId } = context;
-    const { data: rows, error } = await supabase
-      .from("obra_tareas")
-      .select(
-        "id, obra_id, titulo, descripcion, asignado_a, creado_por, fecha_limite, estatus, completada_at, created_at",
-      )
-      .eq("obra_id", data.obraId)
-      .eq("asignado_a", userId)
-      .in("estatus", ["pendiente", "en_progreso"])
-      .order("fecha_limite", { ascending: true, nullsFirst: false })
-      .order("created_at", { ascending: true });
-    if (error) throw new Error(error.message);
-    return hydrateProfiles(supabase, rows ?? []);
-  });
+  .inputValidator(obra)
+  .handler(({ context, data }) =>
+    listar(context, { obraId: data.obraId, asignadoA: context.userId, soloAbiertas: true }),
+  );
 
 export const listTareasObra = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ obraId: z.string().uuid() }).parse(d))
-  .handler(async ({ data, context }) => {
-    const { supabase } = context;
-    const { data: rows, error } = await supabase
-      .from("obra_tareas")
-      .select(
-        "id, obra_id, titulo, descripcion, asignado_a, creado_por, fecha_limite, estatus, completada_at, created_at",
-      )
-      .eq("obra_id", data.obraId)
-      .order("estatus", { ascending: true })
-      .order("fecha_limite", { ascending: true, nullsFirst: false })
-      .order("created_at", { ascending: false });
+  .inputValidator(obra)
+  .handler(({ context, data }) => listar(context, { obraId: data.obraId }));
+
+export const listTareasAdministracion = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const empresa = await context.supabase.rpc("current_company_id");
+    if (empresa.error || !empresa.data) throw new Error("Sin empresa asociada");
+    const { data, error } = await context.supabase
+      .from("user_roles")
+      .select("role")
+      .eq("company_id", empresa.data)
+      .eq("user_id", context.userId)
+      .in("role", ["director", "administrativo", "supervisor"]);
     if (error) throw new Error(error.message);
-    return hydrateProfiles(supabase, rows ?? []);
+    if (!data?.length) throw new Error("Sin acceso a la vista de Administración");
+    return listar(context, {
+      empresaId: empresa.data,
+      soloAbiertas: !data.some(({ role }) => role === "director"),
+    });
   });
 
-const crearTareaSchema = z.object({
-  obraId: z.string().uuid(),
-  titulo: z.string().trim().min(1).max(255),
-  descripcion: z.string().trim().max(2000).optional().nullable(),
-  asignado_a: z.string().uuid(),
-  fecha_limite: z.string().optional().nullable(),
-});
+export const listResponsablesTarea = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(obra)
+  .handler(async ({ context, data }) => {
+    const respuesta = await context.supabase.rpc("tarea_responsables", { _obra: data.obraId });
+    if (respuesta.error) throw new Error(respuesta.error.message);
+    return respuesta.data;
+  });
 
 export const crearTarea = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => crearTareaSchema.parse(d))
-  .handler(async ({ data, context }) => {
-    const { supabase, userId } = context;
-    const { data: profile } = await supabase
+  .inputValidator(campos)
+  .handler(async ({ context, data }) => {
+    const { data: perfil, error } = await context.supabase
       .from("profiles")
       .select("company_id")
-      .eq("id", userId)
-      .maybeSingle();
-    if (!profile?.company_id) throw new Error("Sin empresa asociada");
-
-    const { data: assignee } = await supabase
-      .from("profiles")
-      .select("id")
-      .eq("id", data.asignado_a)
-      .eq("company_id", profile.company_id)
-      .maybeSingle();
-    if (!assignee) throw new Error("La persona asignada no pertenece a esta empresa");
-
-    const { data: tarea, error } = await supabase
+      .eq("id", context.userId)
+      .single();
+    if (error || !perfil.company_id) throw new Error("Sin empresa asociada");
+    const { obraId, ...detalle } = data;
+    const respuesta = await context.supabase
       .from("obra_tareas")
       .insert({
-        company_id: profile.company_id,
-        obra_id: data.obraId,
-        titulo: data.titulo,
-        descripcion: data.descripcion || null,
-        asignado_a: data.asignado_a,
-        creado_por: userId,
-        fecha_limite: data.fecha_limite || null,
+        ...detalle,
+        obra_id: obraId,
+        company_id: perfil.company_id,
+        creado_por: context.userId,
       })
       .select("id")
       .single();
-    if (error) throw new Error(error.message);
+    if (respuesta.error) throw new Error(respuesta.error.message);
+    return respuesta.data;
+  });
 
-    if (data.asignado_a !== userId) {
-      try {
-        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-        const { error: notificationError } = await supabaseAdmin.from("notificaciones").insert({
-          user_id: data.asignado_a,
-          company_id: profile.company_id,
-          obra_id: data.obraId,
-          tipo: "tarea_asignada",
-          titulo: "Nueva tarea asignada",
-          mensaje: `Se te asignó la tarea «${data.titulo}».`,
-          link: `/app/obras/${data.obraId}/tareas`,
-        });
-        if (notificationError) {
-          console.error("[notificaciones] tarea_asignada", notificationError.message);
-        }
-      } catch (notificationError: any) {
-        console.error("[notificaciones] tarea_asignada", notificationError?.message);
-      }
-    }
-
-    return { id: tarea.id };
+export const editarTarea = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(campos.merge(version))
+  .handler(async ({ context, data }) => {
+    const { id, version, obraId, ...detalle } = data;
+    const respuesta = await context.supabase
+      .from("obra_tareas")
+      .update(detalle)
+      .eq("id", id)
+      .eq("obra_id", obraId)
+      .eq("updated_at", version)
+      .select("id")
+      .maybeSingle();
+    if (respuesta.error) throw new Error(respuesta.error.message);
+    if (!respuesta.data)
+      throw new Error("La tarea cambió o ya no está disponible. Vuelve a abrirla.");
+    return respuesta.data;
   });
 
 export const actualizarTareaEstatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
-    z.object({ id: z.string().uuid(), estatus: z.enum(TAREA_ESTATUS) }).parse(d),
+  .inputValidator(
+    version.extend({
+      estatus: z.enum(estados),
+      nota: z.string().trim().max(2000).optional(),
+      foto: z
+        .string()
+        .max(700000)
+        .regex(/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/)
+        .optional(),
+    }),
   )
-  .handler(async ({ data, context }) => {
-    const { supabase } = context;
-    const patch = {
-      estatus: data.estatus,
-      completada_at: data.estatus === "completada" ? new Date().toISOString() : null,
-    };
-    const { error } = await supabase.from("obra_tareas").update(patch).eq("id", data.id);
+  .handler(async ({ context, data }) => {
+    const { error } = await context.supabase.rpc("tarea_cambiar_estatus", {
+      _id: data.id,
+      _estatus: data.estatus,
+      _version: data.version,
+      _nota: data.nota,
+      _foto: data.foto,
+    });
     if (error) throw new Error(error.message);
     return { ok: true };
   });
 
+export const historialTarea = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(registro)
+  .handler(async ({ context, data }) => {
+    const respuesta = await context.supabase
+      .from("tarea_historial")
+      .select("id,accion,actor_nombre,fecha,nota,tiene_foto")
+      .eq("tarea_id", data.id)
+      .order("fecha", { ascending: false })
+      .order("id");
+    if (respuesta.error) throw new Error(respuesta.error.message);
+    return respuesta.data;
+  });
+
+export const fotoHistorialTarea = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(registro)
+  .handler(async ({ context, data }) => {
+    const respuesta = await context.supabase
+      .from("tarea_historial")
+      .select("foto")
+      .eq("id", data.id)
+      .single();
+    if (respuesta.error) throw new Error(respuesta.error.message);
+    return respuesta.data.foto;
+  });
+
 export const eliminarTarea = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
-  .handler(async ({ data, context }) => {
-    const { supabase } = context;
-    const { error } = await supabase.from("obra_tareas").delete().eq("id", data.id);
-    if (error) throw new Error(error.message);
+  .inputValidator(version)
+  .handler(async ({ context, data }) => {
+    const respuesta = await context.supabase
+      .from("obra_tareas")
+      .delete()
+      .eq("id", data.id)
+      .eq("updated_at", data.version)
+      .select("id")
+      .maybeSingle();
+    if (respuesta.error) throw new Error(respuesta.error.message);
+    if (!respuesta.data) throw new Error("La tarea cambió o no tienes permiso para eliminarla.");
     return { ok: true };
   });

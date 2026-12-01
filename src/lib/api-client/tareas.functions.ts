@@ -10,6 +10,11 @@ export type * from "@/lib/api/tareas.functions";
 
 export const listMisTareasObra = clientFn<typeof Impl.listMisTareasObra>("api/tareas.functions.listMisTareasObra");
 export const listTareasObra = clientFn<typeof Impl.listTareasObra>("api/tareas.functions.listTareasObra");
+export const listTareasAdministracion = clientFn<typeof Impl.listTareasAdministracion>("api/tareas.functions.listTareasAdministracion");
+export const listResponsablesTarea = clientFn<typeof Impl.listResponsablesTarea>("api/tareas.functions.listResponsablesTarea");
 export const crearTarea = clientFn<typeof Impl.crearTarea>("api/tareas.functions.crearTarea");
+export const editarTarea = clientFn<typeof Impl.editarTarea>("api/tareas.functions.editarTarea");
 export const actualizarTareaEstatus = clientFn<typeof Impl.actualizarTareaEstatus>("api/tareas.functions.actualizarTareaEstatus");
+export const historialTarea = clientFn<typeof Impl.historialTarea>("api/tareas.functions.historialTarea");
+export const fotoHistorialTarea = clientFn<typeof Impl.fotoHistorialTarea>("api/tareas.functions.fotoHistorialTarea");
 export const eliminarTarea = clientFn<typeof Impl.eliminarTarea>("api/tareas.functions.eliminarTarea");

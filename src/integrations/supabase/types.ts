@@ -3793,6 +3793,51 @@ export type Database = {
           },
         ]
       }
+      tarea_historial: {
+        Row: {
+          accion: string
+          actor_id: string
+          actor_nombre: string
+          fecha: string
+          foto: string | null
+          id: string
+          nota: string | null
+          tarea_id: string
+          tiene_foto: boolean | null
+        }
+        ComputedFields: never
+        Insert: {
+          accion: string
+          actor_id: string
+          actor_nombre: string
+          fecha?: string
+          foto?: string | null
+          id?: string
+          nota?: string | null
+          tarea_id: string
+          tiene_foto?: never
+        }
+        Update: {
+          accion?: string
+          actor_id?: string
+          actor_nombre?: string
+          fecha?: string
+          foto?: string | null
+          id?: string
+          nota?: string | null
+          tarea_id?: string
+          tiene_foto?: never
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tarea_historial_tarea_id_fkey"
+            columns: ["tarea_id"]
+            isOneToOne: false
+            referencedRelation: "obra_tareas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       obra_tareas: {
         Row: {
           asignado_a: string
@@ -4822,6 +4867,24 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      tarea_responsables: {
+        Args: { _obra: string }
+        Returns: {
+          id: string
+          nombre: string
+          roles: string
+        }[]
+      }
+      tarea_cambiar_estatus: {
+        Args: {
+          _estatus: string
+          _foto?: string
+          _id: string
+          _nota?: string
+          _version: string
+        }
+        Returns: undefined
+      }
       can_access_obra: { Args: { _obra_id: string }; Returns: boolean }
       create_company_role: {
         Args: {

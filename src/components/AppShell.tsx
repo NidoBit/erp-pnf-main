@@ -412,6 +412,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     ];
     secciones.push({ label: "Corporativo", items: corporativo });
 
+    if (
+      !showAdmin &&
+      effRoles.includes("supervisor") &&
+      (permisosLoading || canPerm("tareas.ver"))
+    ) {
+      secciones.push({
+        label: "Administración",
+        items: [{ to: "/app/admin/tareas", label: "Tareas", icon: ListTodo, exact: true }],
+      });
+    }
     if (showAdmin) {
       for (const grupo of ADMIN_GROUPS) {
         // Mientras los permisos cargan no se filtra: ocultar todo y volver a
@@ -441,6 +451,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     puedeCrearObra,
     director,
     showAdmin,
+    effRoles,
     permisosLoading,
     canPerm,
     adminPendientes,
