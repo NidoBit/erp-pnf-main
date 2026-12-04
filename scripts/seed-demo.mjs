@@ -138,7 +138,9 @@ async function insert(table, rows, { chunkSize = 250 } = {}) {
   for (const part of chunk(list, chunkSize)) {
     const { data, error } = await supabase.from(table).insert(part).select();
     if (error) {
-      throw new Error(`Insert en "${table}" falló: ${error.message}\n${JSON.stringify(part[0], null, 2)}`);
+      throw new Error(
+        `Insert en "${table}" falló: ${error.message}\n${JSON.stringify(part[0], null, 2)}`,
+      );
     }
     if (data) inserted.push(...data);
   }
@@ -172,7 +174,9 @@ function dockerDbContainer() {
       .filter(Boolean);
     const local = names.find((n) => n.startsWith("supabase_db_"));
     if (!local) {
-      throw new Error("No se encontró el contenedor supabase_db_*. ¿Está corriendo `npx supabase start`?");
+      throw new Error(
+        "No se encontró el contenedor supabase_db_*. ¿Está corriendo `npx supabase start`?",
+      );
     }
     return local;
   } catch (e) {
@@ -200,9 +204,26 @@ function resetLocalDatabase() {
     END $$;
     DELETE FROM auth.users;
   `;
-  execFileSync("docker", ["exec", "-i", container, "psql", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-c", sql], {
-    stdio: "inherit",
-  });
+  execFileSync(
+    "docker",
+    [
+      "exec",
+      "-i",
+      container,
+      "psql",
+      "-U",
+      "postgres",
+      "-d",
+      "postgres",
+      "-v",
+      "ON_ERROR_STOP=1",
+      "-c",
+      sql,
+    ],
+    {
+      stdio: "inherit",
+    },
+  );
   log("  Base local vacía.");
 }
 
@@ -344,9 +365,14 @@ async function seedCompanyAndUsers() {
       continue;
     }
 
-    const { data: existing, error: listErr } = await supabase.auth.admin.listUsers({ page: 1, perPage: 1000 });
+    const { data: existing, error: listErr } = await supabase.auth.admin.listUsers({
+      page: 1,
+      perPage: 1000,
+    });
     if (listErr) throw new Error(`No se pudieron listar usuarios: ${listErr.message}`);
-    const found = (existing?.users ?? []).find((x) => x.email?.toLowerCase() === u.email.toLowerCase());
+    const found = (existing?.users ?? []).find(
+      (x) => x.email?.toLowerCase() === u.email.toLowerCase(),
+    );
 
     let authId = found?.id;
     if (!authId) {
@@ -764,60 +790,332 @@ const CATEGORIAS = [
 ];
 
 const INSUMOS = [
-  { key: "cem1", cat: "cem", codigo: "CEM-0001", nombre: "Cemento Portland CPC 50 kg", unidad: "SACO", precio: 245 },
-  { key: "cem2", cat: "cem", codigo: "CEM-0002", nombre: "Concreto premezclado f'c=250 kg/cm²", unidad: "M3", precio: 2450 },
-  { key: "cem3", cat: "cem", codigo: "CEM-0003", nombre: "Mortero premezclado", unidad: "SACO", precio: 185 },
-  { key: "acr1", cat: "acr", codigo: "ACR-0001", nombre: "Acero de refuerzo No. 3", unidad: "KG", precio: 27.5 },
-  { key: "acr2", cat: "acr", codigo: "ACR-0002", nombre: "Acero de refuerzo No. 4", unidad: "KG", precio: 26.8 },
-  { key: "acr3", cat: "acr", codigo: "ACR-0003", nombre: "Malla electrosoldada 6x6-10/10", unidad: "M2", precio: 48 },
-  { key: "agr1", cat: "agr", codigo: "AGR-0001", nombre: "Arena cribada", unidad: "M3", precio: 380 },
-  { key: "agr2", cat: "agr", codigo: "AGR-0002", nombre: "Grava triturada 3/4\"", unidad: "M3", precio: 420 },
-  { key: "blk1", cat: "blk", codigo: "BLK-0001", nombre: "Block de concreto 12x20x40", unidad: "PZA", precio: 18.5 },
-  { key: "blk2", cat: "blk", codigo: "BLK-0002", nombre: "Tabique rojo recocido", unidad: "PZA", precio: 9.8 },
-  { key: "ele1", cat: "ele", codigo: "ELE-0001", nombre: "Cable THW calibre 12", unidad: "ML", precio: 38 },
-  { key: "ele2", cat: "ele", codigo: "ELE-0002", nombre: "Tubería conduit PVC 3/4\"", unidad: "ML", precio: 22 },
-  { key: "ele3", cat: "ele", codigo: "ELE-0003", nombre: "Tablero de distribución 12 circuitos", unidad: "PZA", precio: 1850 },
-  { key: "hid1", cat: "hid", codigo: "HID-0001", nombre: "Tubo PVC hidráulico 1/2\"", unidad: "ML", precio: 28 },
-  { key: "hid2", cat: "hid", codigo: "HID-0002", nombre: "Tubo CPVC 3/4\"", unidad: "ML", precio: 46 },
-  { key: "hid3", cat: "hid", codigo: "HID-0003", nombre: "Válvula de bola 1/2\"", unidad: "PZA", precio: 125 },
-  { key: "pin1", cat: "pin", codigo: "PIN-0001", nombre: "Pintura vinílica blanca", unidad: "CUBETA", precio: 1250 },
-  { key: "pin2", cat: "pin", codigo: "PIN-0002", nombre: "Sellador acrílico", unidad: "CUBETA", precio: 890 },
-  { key: "pin3", cat: "pin", codigo: "PIN-0003", nombre: "Impermeabilizante prefabricado", unidad: "M2", precio: 68 },
-  { key: "her1", cat: "her", codigo: "HER-0001", nombre: "Disco de corte 14\"", unidad: "PZA", precio: 85 },
-  { key: "her2", cat: "her", codigo: "HER-0002", nombre: "Electrodo 6013 3/32\"", unidad: "KG", precio: 48 },
-  { key: "mad1", cat: "mad", codigo: "MAD-0001", nombre: "Triplay de pino 16 mm", unidad: "PZA", precio: 620 },
-  { key: "mad2", cat: "mad", codigo: "MAD-0002", nombre: "Barrote 2x4x8'", unidad: "PZA", precio: 145 },
-  { key: "equ1", cat: "equ", codigo: "EQU-0001", nombre: "Andamio multidireccional (renta mensual)", unidad: "PZA", precio: 4800, disponible_renta: true },
-  { key: "equ2", cat: "equ", codigo: "EQU-0002", nombre: "Revolvedora 1 saco (renta semanal)", unidad: "PZA", precio: 8500, disponible_renta: true },
+  {
+    key: "cem1",
+    cat: "cem",
+    codigo: "CEM-0001",
+    nombre: "Cemento Portland CPC 50 kg",
+    unidad: "SACO",
+    precio: 245,
+  },
+  {
+    key: "cem2",
+    cat: "cem",
+    codigo: "CEM-0002",
+    nombre: "Concreto premezclado f'c=250 kg/cm²",
+    unidad: "M3",
+    precio: 2450,
+  },
+  {
+    key: "cem3",
+    cat: "cem",
+    codigo: "CEM-0003",
+    nombre: "Mortero premezclado",
+    unidad: "SACO",
+    precio: 185,
+  },
+  {
+    key: "acr1",
+    cat: "acr",
+    codigo: "ACR-0001",
+    nombre: "Acero de refuerzo No. 3",
+    unidad: "KG",
+    precio: 27.5,
+  },
+  {
+    key: "acr2",
+    cat: "acr",
+    codigo: "ACR-0002",
+    nombre: "Acero de refuerzo No. 4",
+    unidad: "KG",
+    precio: 26.8,
+  },
+  {
+    key: "acr3",
+    cat: "acr",
+    codigo: "ACR-0003",
+    nombre: "Malla electrosoldada 6x6-10/10",
+    unidad: "M2",
+    precio: 48,
+  },
+  {
+    key: "agr1",
+    cat: "agr",
+    codigo: "AGR-0001",
+    nombre: "Arena cribada",
+    unidad: "M3",
+    precio: 380,
+  },
+  {
+    key: "agr2",
+    cat: "agr",
+    codigo: "AGR-0002",
+    nombre: 'Grava triturada 3/4"',
+    unidad: "M3",
+    precio: 420,
+  },
+  {
+    key: "blk1",
+    cat: "blk",
+    codigo: "BLK-0001",
+    nombre: "Block de concreto 12x20x40",
+    unidad: "PZA",
+    precio: 18.5,
+  },
+  {
+    key: "blk2",
+    cat: "blk",
+    codigo: "BLK-0002",
+    nombre: "Tabique rojo recocido",
+    unidad: "PZA",
+    precio: 9.8,
+  },
+  {
+    key: "ele1",
+    cat: "ele",
+    codigo: "ELE-0001",
+    nombre: "Cable THW calibre 12",
+    unidad: "ML",
+    precio: 38,
+  },
+  {
+    key: "ele2",
+    cat: "ele",
+    codigo: "ELE-0002",
+    nombre: 'Tubería conduit PVC 3/4"',
+    unidad: "ML",
+    precio: 22,
+  },
+  {
+    key: "ele3",
+    cat: "ele",
+    codigo: "ELE-0003",
+    nombre: "Tablero de distribución 12 circuitos",
+    unidad: "PZA",
+    precio: 1850,
+  },
+  {
+    key: "hid1",
+    cat: "hid",
+    codigo: "HID-0001",
+    nombre: 'Tubo PVC hidráulico 1/2"',
+    unidad: "ML",
+    precio: 28,
+  },
+  {
+    key: "hid2",
+    cat: "hid",
+    codigo: "HID-0002",
+    nombre: 'Tubo CPVC 3/4"',
+    unidad: "ML",
+    precio: 46,
+  },
+  {
+    key: "hid3",
+    cat: "hid",
+    codigo: "HID-0003",
+    nombre: 'Válvula de bola 1/2"',
+    unidad: "PZA",
+    precio: 125,
+  },
+  {
+    key: "pin1",
+    cat: "pin",
+    codigo: "PIN-0001",
+    nombre: "Pintura vinílica blanca",
+    unidad: "CUBETA",
+    precio: 1250,
+  },
+  {
+    key: "pin2",
+    cat: "pin",
+    codigo: "PIN-0002",
+    nombre: "Sellador acrílico",
+    unidad: "CUBETA",
+    precio: 890,
+  },
+  {
+    key: "pin3",
+    cat: "pin",
+    codigo: "PIN-0003",
+    nombre: "Impermeabilizante prefabricado",
+    unidad: "M2",
+    precio: 68,
+  },
+  {
+    key: "her1",
+    cat: "her",
+    codigo: "HER-0001",
+    nombre: 'Disco de corte 14"',
+    unidad: "PZA",
+    precio: 85,
+  },
+  {
+    key: "her2",
+    cat: "her",
+    codigo: "HER-0002",
+    nombre: 'Electrodo 6013 3/32"',
+    unidad: "KG",
+    precio: 48,
+  },
+  {
+    key: "mad1",
+    cat: "mad",
+    codigo: "MAD-0001",
+    nombre: "Triplay de pino 16 mm",
+    unidad: "PZA",
+    precio: 620,
+  },
+  {
+    key: "mad2",
+    cat: "mad",
+    codigo: "MAD-0002",
+    nombre: "Barrote 2x4x8'",
+    unidad: "PZA",
+    precio: 145,
+  },
+  {
+    key: "equ1",
+    cat: "equ",
+    codigo: "EQU-0001",
+    nombre: "Andamio multidireccional (renta mensual)",
+    unidad: "PZA",
+    precio: 4800,
+    disponible_renta: true,
+  },
+  {
+    key: "equ2",
+    cat: "equ",
+    codigo: "EQU-0002",
+    nombre: "Revolvedora 1 saco (renta semanal)",
+    unidad: "PZA",
+    precio: 8500,
+    disponible_renta: true,
+  },
 ];
 
 const INSUMO_ID = Object.fromEntries(INSUMOS.map((i) => [i.key, uid(`insumo:${i.key}`)]));
 const CATEGORIA_ID = Object.fromEntries(CATEGORIAS.map((c) => [c.key, uid(`categoria:${c.key}`)]));
 
 const NOMBRES_M = [
-  "José Luis", "Juan Carlos", "Miguel Ángel", "Pedro", "Francisco", "Alejandro", "Ricardo", "Fernando",
-  "Raúl", "Arturo", "Sergio", "Javier", "Roberto", "Daniel", "Manuel", "Antonio", "Luis Enrique",
-  "Marco Antonio", "Óscar", "Héctor", "Gerardo", "Rubén", "Alfredo", "Salvador", "Andrés", "Jorge",
-  "Emilio", "Gabriel", "Iván", "Mauricio",
+  "José Luis",
+  "Juan Carlos",
+  "Miguel Ángel",
+  "Pedro",
+  "Francisco",
+  "Alejandro",
+  "Ricardo",
+  "Fernando",
+  "Raúl",
+  "Arturo",
+  "Sergio",
+  "Javier",
+  "Roberto",
+  "Daniel",
+  "Manuel",
+  "Antonio",
+  "Luis Enrique",
+  "Marco Antonio",
+  "Óscar",
+  "Héctor",
+  "Gerardo",
+  "Rubén",
+  "Alfredo",
+  "Salvador",
+  "Andrés",
+  "Jorge",
+  "Emilio",
+  "Gabriel",
+  "Iván",
+  "Mauricio",
 ];
 const NOMBRES_F = [
-  "María Guadalupe", "Laura", "Patricia", "Ana Karen", "Verónica", "Gabriela", "Claudia", "Adriana",
-  "Rosa María", "Sandra", "Mónica", "Silvia", "Leticia", "Alejandra", "Daniela", "Fernanda", "Diana",
-  "Paola", "Mariana", "Cecilia",
+  "María Guadalupe",
+  "Laura",
+  "Patricia",
+  "Ana Karen",
+  "Verónica",
+  "Gabriela",
+  "Claudia",
+  "Adriana",
+  "Rosa María",
+  "Sandra",
+  "Mónica",
+  "Silvia",
+  "Leticia",
+  "Alejandra",
+  "Daniela",
+  "Fernanda",
+  "Diana",
+  "Paola",
+  "Mariana",
+  "Cecilia",
 ];
 const APELLIDOS = [
-  "García", "Hernández", "Martínez", "López", "González", "Pérez", "Rodríguez", "Sánchez", "Ramírez",
-  "Cruz", "Flores", "Gómez", "Morales", "Vázquez", "Jiménez", "Reyes", "Torres", "Díaz", "Gutiérrez",
-  "Mendoza", "Aguilar", "Ortiz", "Castillo", "Romero", "Álvarez", "Chávez", "Rivera", "Juárez",
-  "Domínguez", "Herrera", "Medina", "Castro", "Vargas", "Guzmán", "Rojas", "Núñez", "Luna", "Contreras",
+  "García",
+  "Hernández",
+  "Martínez",
+  "López",
+  "González",
+  "Pérez",
+  "Rodríguez",
+  "Sánchez",
+  "Ramírez",
+  "Cruz",
+  "Flores",
+  "Gómez",
+  "Morales",
+  "Vázquez",
+  "Jiménez",
+  "Reyes",
+  "Torres",
+  "Díaz",
+  "Gutiérrez",
+  "Mendoza",
+  "Aguilar",
+  "Ortiz",
+  "Castillo",
+  "Romero",
+  "Álvarez",
+  "Chávez",
+  "Rivera",
+  "Juárez",
+  "Domínguez",
+  "Herrera",
+  "Medina",
+  "Castro",
+  "Vargas",
+  "Guzmán",
+  "Rojas",
+  "Núñez",
+  "Luna",
+  "Contreras",
 ];
 
 function buildTrabajadores() {
   const rows = [];
   const office = [
-    { key: "office1", nombre: "Luis Fernando Aguirre Campos", puesto: "administrativo", sueldo: 950, sexo: "masculino" },
-    { key: "office2", nombre: "Paola Guadalupe Serrano León", puesto: "auxiliar", sueldo: 620, sexo: "femenino" },
-    { key: "office3", nombre: "Claudia Estrada Navarro", puesto: "residente", sueldo: 1450, sexo: "femenino" },
+    {
+      key: "office1",
+      nombre: "Luis Fernando Aguirre Campos",
+      puesto: "administrativo",
+      sueldo: 950,
+      sexo: "masculino",
+    },
+    {
+      key: "office2",
+      nombre: "Paola Guadalupe Serrano León",
+      puesto: "auxiliar",
+      sueldo: 620,
+      sexo: "femenino",
+    },
+    {
+      key: "office3",
+      nombre: "Claudia Estrada Navarro",
+      puesto: "residente",
+      sueldo: 1450,
+      sexo: "femenino",
+    },
   ];
 
   office.forEach((o, i) => {
@@ -1046,27 +1344,33 @@ async function seedCatalogos() {
     })),
   );
 
-  await insert("insumo_categorias", CATEGORIAS.map((c) => ({
-    id: CATEGORIA_ID[c.key],
-    company_id: ID.company,
-    nombre: c.nombre,
-    prefijo: c.prefijo,
-  })));
+  await insert(
+    "insumo_categorias",
+    CATEGORIAS.map((c) => ({
+      id: CATEGORIA_ID[c.key],
+      company_id: ID.company,
+      nombre: c.nombre,
+      prefijo: c.prefijo,
+    })),
+  );
 
-  await insert("insumo_unidades", ["PZA", "M3", "M2", "KG", "ML", "SACO", "CUBETA"].map((u, i) => ({
-    id: uid(`unidad:insumo:${u}`),
-    company_id: ID.company,
-    codigo: u,
-    nombre: {
-      PZA: "Pieza",
-      M3: "Metro cúbico",
-      M2: "Metro cuadrado",
-      KG: "Kilogramo",
-      ML: "Metro lineal",
-      SACO: "Saco",
-      CUBETA: "Cubeta",
-    }[u],
-  })));
+  await insert(
+    "insumo_unidades",
+    ["PZA", "M3", "M2", "KG", "ML", "SACO", "CUBETA"].map((u, i) => ({
+      id: uid(`unidad:insumo:${u}`),
+      company_id: ID.company,
+      codigo: u,
+      nombre: {
+        PZA: "Pieza",
+        M3: "Metro cúbico",
+        M2: "Metro cuadrado",
+        KG: "Kilogramo",
+        ML: "Metro lineal",
+        SACO: "Saco",
+        CUBETA: "Cubeta",
+      }[u],
+    })),
+  );
 
   await insert(
     "insumos",
@@ -1109,7 +1413,10 @@ async function seedCatalogos() {
     ]),
   );
 
-  await insert("trabajadores", TRABAJADORES.map((t) => ({ ...t, company_id: ID.company, creado_por: auth.administrativo })));
+  await insert(
+    "trabajadores",
+    TRABAJADORES.map((t) => ({ ...t, company_id: ID.company, creado_por: auth.administrativo })),
+  );
 
   await insert(
     "obras",
@@ -1131,9 +1438,24 @@ async function seedCatalogos() {
   const teamRows = [];
   for (const o of OBRAS) {
     teamRows.push(
-      { id: uid(`team:${o.id}:residente`), obra_id: o.id, user_id: auth[o.residenteKey], role: "residente" },
-      { id: uid(`team:${o.id}:administrativo`), obra_id: o.id, user_id: auth.administrativo, role: "administrativo" },
-      { id: uid(`team:${o.id}:supervisor`), obra_id: o.id, user_id: auth.supervisor, role: "supervisor" },
+      {
+        id: uid(`team:${o.id}:residente`),
+        obra_id: o.id,
+        user_id: auth[o.residenteKey],
+        role: "residente",
+      },
+      {
+        id: uid(`team:${o.id}:administrativo`),
+        obra_id: o.id,
+        user_id: auth.administrativo,
+        role: "administrativo",
+      },
+      {
+        id: uid(`team:${o.id}:supervisor`),
+        obra_id: o.id,
+        user_id: auth.supervisor,
+        role: "supervisor",
+      },
       { id: uid(`team:${o.id}:director`), obra_id: o.id, user_id: auth.director, role: "director" },
       { id: uid(`team:${o.id}:auxiliar`), obra_id: o.id, user_id: auth.auxiliar, role: "auxiliar" },
     );
@@ -1141,9 +1463,27 @@ async function seedCatalogos() {
   await insert("obra_team", teamRows);
 
   await insert("obra_comisiones", [
-    { id: uid("comision:A"), obra_id: ID.obraA, user_id: auth.residente, porcentaje: 1.2, base_calculo: "utilidad" },
-    { id: uid("comision:B"), obra_id: ID.obraB, user_id: auth.residente2, porcentaje: 1.0, base_calculo: "utilidad" },
-    { id: uid("comision:dir"), obra_id: ID.obraA, user_id: auth.director, porcentaje: 0.5, base_calculo: "monto_contratado" },
+    {
+      id: uid("comision:A"),
+      obra_id: ID.obraA,
+      user_id: auth.residente,
+      porcentaje: 1.2,
+      base_calculo: "utilidad",
+    },
+    {
+      id: uid("comision:B"),
+      obra_id: ID.obraB,
+      user_id: auth.residente2,
+      porcentaje: 1.0,
+      base_calculo: "utilidad",
+    },
+    {
+      id: uid("comision:dir"),
+      obra_id: ID.obraA,
+      user_id: auth.director,
+      porcentaje: 0.5,
+      base_calculo: "monto_contratado",
+    },
   ]);
 }
 
@@ -1435,12 +1775,14 @@ async function seedPresupuestos() {
       .from("obras")
       .update({ monto_contratado: totalA })
       .eq("id", ID.obraA);
-    if (e1) throw new Error(`No se pudo actualizar el monto contratado de la obra A: ${e1.message}`);
+    if (e1)
+      throw new Error(`No se pudo actualizar el monto contratado de la obra A: ${e1.message}`);
     const { error: e2 } = await supabase
       .from("obras")
       .update({ monto_contratado: totalB })
       .eq("id", ID.obraB);
-    if (e2) throw new Error(`No se pudo actualizar el monto contratado de la obra B: ${e2.message}`);
+    if (e2)
+      throw new Error(`No se pudo actualizar el monto contratado de la obra B: ${e2.message}`);
   }
   log(`  Obra A: presupuesto vigente ${money(totalA)} · Obra B: ${money(totalB)}`);
 
@@ -1452,9 +1794,33 @@ async function seedPresupuestos() {
 // ---------------------------------------------------------------------------
 
 const CUENTAS = [
-  { id: ID.cuentaBBVA, nombre: "BBVA — Cuenta maestra", tipo: "bancaria", banco: "BBVA México", numero_cuenta: "0123456789", clabe: "012180001234567890", saldo_inicial: 9500000 },
-  { id: ID.cuentaSantander, nombre: "Santander — Operación obras", tipo: "bancaria", banco: "Santander", numero_cuenta: "9876543210", clabe: "014180009876543210", saldo_inicial: 5200000 },
-  { id: ID.cuentaCaja, nombre: "Caja fuerte corporativa", tipo: "caja_fuerte", banco: null, numero_cuenta: null, clabe: null, saldo_inicial: 350000 },
+  {
+    id: ID.cuentaBBVA,
+    nombre: "BBVA — Cuenta maestra",
+    tipo: "bancaria",
+    banco: "BBVA México",
+    numero_cuenta: "0123456789",
+    clabe: "012180001234567890",
+    saldo_inicial: 9500000,
+  },
+  {
+    id: ID.cuentaSantander,
+    nombre: "Santander — Operación obras",
+    tipo: "bancaria",
+    banco: "Santander",
+    numero_cuenta: "9876543210",
+    clabe: "014180009876543210",
+    saldo_inicial: 5200000,
+  },
+  {
+    id: ID.cuentaCaja,
+    nombre: "Caja fuerte corporativa",
+    tipo: "caja_fuerte",
+    banco: null,
+    numero_cuenta: null,
+    clabe: null,
+    saldo_inicial: 350000,
+  },
 ];
 
 async function seedCuentas() {
@@ -1595,7 +1961,10 @@ async function crearCxP({
 }
 crearCxP.seq = 1;
 
-async function pagarCxP(cxp, { key, fecha, cuentaId, metodo = "transferencia", referencia = null, notas = null }) {
+async function pagarCxP(
+  cxp,
+  { key, fecha, cuentaId, metodo = "transferencia", referencia = null, notas = null },
+) {
   const saldo = round2(Number(cxp.monto_total) - Number(cxp.monto_pagado));
   if (!(saldo > 0)) return;
   await registrarPago({
@@ -1621,7 +1990,15 @@ async function pagarCxP(cxp, { key, fecha, cuentaId, metodo = "transferencia", r
   cxp.monto_pagado = cxp.monto_total;
 }
 
-async function registrarAsiento({ key, fecha, concepto, referencia = null, origenTipo, origenId = null, movimientos }) {
+async function registrarAsiento({
+  key,
+  fecha,
+  concepto,
+  referencia = null,
+  origenTipo,
+  origenId = null,
+  movimientos,
+}) {
   const asientoId = uid(`asiento:${key}`);
   await insert(
     "asientos_contables",
@@ -1661,49 +2038,92 @@ const INSUMO_POR_KEY = Object.fromEntries(INSUMOS.map((i) => [i.key, i]));
 
 const REQ_ITEMS = {
   "A-001": [
-    ["cem1", 600], ["cem2", 220], ["acr1", 6000], ["acr2", 3500], ["blk1", 2500],
+    ["cem1", 600],
+    ["cem2", 220],
+    ["acr1", 6000],
+    ["acr2", 3500],
+    ["blk1", 2500],
   ],
   "A-002": [
-    ["ele1", 1200], ["ele2", 800], ["ele3", 12], ["hid1", 600], ["hid2", 400], ["hid3", 80],
+    ["ele1", 1200],
+    ["ele2", 800],
+    ["ele3", 12],
+    ["hid1", 600],
+    ["hid2", 400],
+    ["hid3", 80],
   ],
   "A-003": [
-    ["pin1", 80], ["pin2", 60], ["pin3", 1200], ["blk2", 8000],
+    ["pin1", 80],
+    ["pin2", 60],
+    ["pin3", 1200],
+    ["blk2", 8000],
   ],
   "A-004": [
-    ["her1", 120], ["her2", 300], ["mad1", 60], ["mad2", 200],
+    ["her1", 120],
+    ["her2", 300],
+    ["mad1", 60],
+    ["mad2", 200],
   ],
   "A-005": [
-    ["equ1", 10], ["equ2", 4],
+    ["equ1", 10],
+    ["equ2", 4],
   ],
   "B-001": [
-    ["cem2", 160], ["acr1", 9000], ["blk1", 5000], ["agr1", 300], ["agr2", 250],
+    ["cem2", 160],
+    ["acr1", 9000],
+    ["blk1", 5000],
+    ["agr1", 300],
+    ["agr2", 250],
   ],
   "B-002": [
-    ["ele1", 1000], ["ele3", 10], ["hid1", 500], ["hid3", 60],
+    ["ele1", 1000],
+    ["ele3", 10],
+    ["hid1", 500],
+    ["hid3", 60],
   ],
   "B-003": [
-    ["her2", 400], ["her1", 80], ["mad2", 150],
+    ["her2", 400],
+    ["her1", 80],
+    ["mad2", 150],
   ],
   "B-004": [
-    ["cem1", 800], ["agr1", 400], ["agr2", 300],
+    ["cem1", 800],
+    ["agr1", 400],
+    ["agr2", 300],
   ],
 };
 
 const REQUISICIONES = [
   {
-    key: "A-001", obraId: ID.obraA, folio: "REQ-A-2026-001", estatus: "completada",
-    creadoPor: "residente", semana: 0,
-    notas: "Material para cimentación y desplante de Torre A. Entrega en obra con descarga programada.",
+    key: "A-001",
+    obraId: ID.obraA,
+    folio: "REQ-A-2026-001",
+    estatus: "completada",
+    creadoPor: "residente",
+    semana: 0,
+    notas:
+      "Material para cimentación y desplante de Torre A. Entrega en obra con descarga programada.",
     paquetes: [
       { proveedor: "cementos", numero: 1, factor: 0.985 },
       { proveedor: "aceros", numero: 2, factor: 1.002 },
       { proveedor: "block", numero: 3, factor: 0.996 },
     ],
-    oc: { key: "A-001-1", paqueteNumero: 1, folio: "OC-A-2026-001", estatus: "recibida", pagada: true, recepcionCompleta: true },
+    oc: {
+      key: "A-001-1",
+      paqueteNumero: 1,
+      folio: "OC-A-2026-001",
+      estatus: "recibida",
+      pagada: true,
+      recepcionCompleta: true,
+    },
   },
   {
-    key: "A-002", obraId: ID.obraA, folio: "REQ-A-2026-002", estatus: "en_cotizacion",
-    creadoPor: "auxiliar", semana: 2,
+    key: "A-002",
+    obraId: ID.obraA,
+    folio: "REQ-A-2026-002",
+    estatus: "en_cotizacion",
+    creadoPor: "auxiliar",
+    semana: 2,
     notas: "Instalación eléctrica e hidráulica de las primeras crujías.",
     paquetes: [
       { proveedor: "electricos", numero: 1, factor: 0.98 },
@@ -1712,43 +2132,77 @@ const REQUISICIONES = [
     ],
   },
   {
-    key: "A-003", obraId: ID.obraA, folio: "REQ-A-2026-003", estatus: "pendiente_autorizacion",
-    creadoPor: "residente", semana: 3,
+    key: "A-003",
+    obraId: ID.obraA,
+    folio: "REQ-A-2026-003",
+    estatus: "pendiente_autorizacion",
+    creadoPor: "residente",
+    semana: 3,
     notas: "Acabados de muestra para departamento piloto. Requiere validación de dirección.",
     paquetes: [
       { proveedor: "pinturas", numero: 1, factor: 0.99 },
       { proveedor: "block", numero: 2, factor: 1.01 },
       { proveedor: "ferreteria", numero: 3, factor: 1.02 },
     ],
-    oc: { key: "A-003-1", paqueteNumero: 1, folio: "OC-A-2026-002", estatus: "pendiente_autorizacion", pagada: false },
+    oc: {
+      key: "A-003-1",
+      paqueteNumero: 1,
+      folio: "OC-A-2026-002",
+      estatus: "pendiente_autorizacion",
+      pagada: false,
+    },
   },
   {
-    key: "A-004", obraId: ID.obraA, folio: "REQ-A-2026-004", estatus: "enviada",
-    creadoPor: "auxiliar", semana: 4,
+    key: "A-004",
+    obraId: ID.obraA,
+    folio: "REQ-A-2026-004",
+    estatus: "enviada",
+    creadoPor: "auxiliar",
+    semana: 4,
     notas: "Consumibles de corte y cimbra para frente de estructura.",
     paquetes: [],
   },
   {
-    key: "A-005", obraId: ID.obraA, folio: "REQ-A-2026-005", estatus: "rechazada",
-    creadoPor: "auxiliar", semana: 4,
+    key: "A-005",
+    obraId: ID.obraA,
+    folio: "REQ-A-2026-005",
+    estatus: "rechazada",
+    creadoPor: "auxiliar",
+    semana: 4,
     notas: "Renta de equipo adicional para montaje.",
-    rechazoMotivo: "No se justifica la renta: almacén central tiene andamios y revolvedoras disponibles.",
+    rechazoMotivo:
+      "No se justifica la renta: almacén central tiene andamios y revolvedoras disponibles.",
     paquetes: [],
   },
   {
-    key: "B-001", obraId: ID.obraB, folio: "REQ-B-2026-001", estatus: "completada",
-    creadoPor: "residente2", semana: 0,
+    key: "B-001",
+    obraId: ID.obraB,
+    folio: "REQ-B-2026-001",
+    estatus: "completada",
+    creadoPor: "residente2",
+    semana: 0,
     notas: "Concreto y acero para zapatas y dados de la ampliación.",
     paquetes: [
       { proveedor: "cementos", numero: 1, factor: 0.988 },
       { proveedor: "aceros", numero: 2, factor: 1.006 },
       { proveedor: "block", numero: 3, factor: 0.999 },
     ],
-    oc: { key: "B-001-1", paqueteNumero: 1, folio: "OC-B-2026-001", estatus: "recibida", pagada: true, recepcionCompleta: true },
+    oc: {
+      key: "B-001-1",
+      paqueteNumero: 1,
+      folio: "OC-B-2026-001",
+      estatus: "recibida",
+      pagada: true,
+      recepcionCompleta: true,
+    },
   },
   {
-    key: "B-002", obraId: ID.obraB, folio: "REQ-B-2026-002", estatus: "en_cotizacion",
-    creadoPor: "residente2", semana: 2,
+    key: "B-002",
+    obraId: ID.obraB,
+    folio: "REQ-B-2026-002",
+    estatus: "en_cotizacion",
+    creadoPor: "residente2",
+    semana: 2,
     notas: "Material eléctrico e hidráulico para caseta y oficinas modulares.",
     paquetes: [
       { proveedor: "electricos", numero: 1, factor: 0.982 },
@@ -1757,21 +2211,35 @@ const REQUISICIONES = [
     ],
   },
   {
-    key: "B-003", obraId: ID.obraB, folio: "REQ-B-2026-003", estatus: "enviada",
-    creadoPor: "auxiliar", semana: 4,
+    key: "B-003",
+    obraId: ID.obraB,
+    folio: "REQ-B-2026-003",
+    estatus: "enviada",
+    creadoPor: "auxiliar",
+    semana: 4,
     notas: "Herramienta de corte y madera para remates.",
     paquetes: [],
   },
   {
-    key: "B-004", obraId: ID.obraB, folio: "REQ-B-2026-004", estatus: "oc_generada",
-    creadoPor: "residente2", semana: 3,
+    key: "B-004",
+    obraId: ID.obraB,
+    folio: "REQ-B-2026-004",
+    estatus: "oc_generada",
+    creadoPor: "residente2",
+    semana: 3,
     notas: "Cemento y agregados para colado de entrepiso.",
     paquetes: [
       { proveedor: "cementos", numero: 1, factor: 0.991 },
       { proveedor: "block", numero: 2, factor: 1.012 },
       { proveedor: "ferreteria", numero: 3, factor: 1.025 },
     ],
-    oc: { key: "B-004-1", paqueteNumero: 1, folio: "OC-B-2026-002", estatus: "autorizada", pagada: false },
+    oc: {
+      key: "B-004-1",
+      paqueteNumero: 1,
+      folio: "OC-B-2026-002",
+      estatus: "autorizada",
+      pagada: false,
+    },
   },
 ];
 
@@ -1798,11 +2266,18 @@ async function seedRequisicionesCompras() {
   for (const r of REQUISICIONES) {
     const base = WEEKS[r.semana];
     const enviadaAt = at(base.inicio, 8, 15);
-    const cotizacionAt = r.estatus === "enviada" || r.estatus === "rechazada" ? null : at(weekDate(r.semana, 1), 12, 0);
-    const autorizacionAt = ["pendiente_autorizacion", "oc_generada", "completada"].includes(r.estatus)
+    const cotizacionAt =
+      r.estatus === "enviada" || r.estatus === "rechazada"
+        ? null
+        : at(weekDate(r.semana, 1), 12, 0);
+    const autorizacionAt = ["pendiente_autorizacion", "oc_generada", "completada"].includes(
+      r.estatus,
+    )
       ? at(weekDate(r.semana, 2), 10, 0)
       : null;
-    const ocAt = ["oc_generada", "completada"].includes(r.estatus) ? at(weekDate(r.semana, 2), 16, 0) : null;
+    const ocAt = ["oc_generada", "completada"].includes(r.estatus)
+      ? at(weekDate(r.semana, 2), 16, 0)
+      : null;
 
     const row = {
       id: uid(`req:${r.key}`),
@@ -1915,16 +2390,28 @@ async function seedRequisicionesCompras() {
         total,
         creado_por: auth.administrativo,
         enviada_supervisor_at: at(weekDate(r.semana, 2), 11, 0),
-        autorizada_at: ["autorizada", "enviada", "recibida", "recibida_parcial", "pagada"].includes(r.oc.estatus)
+        autorizada_at: ["autorizada", "enviada", "recibida", "recibida_parcial", "pagada"].includes(
+          r.oc.estatus,
+        )
           ? at(weekDate(r.semana, 2), 15, 0)
           : null,
-        autorizada_por: ["autorizada", "enviada", "recibida", "recibida_parcial", "pagada"].includes(r.oc.estatus)
+        autorizada_por: [
+          "autorizada",
+          "enviada",
+          "recibida",
+          "recibida_parcial",
+          "pagada",
+        ].includes(r.oc.estatus)
           ? auth.director
           : null,
-        enviada_proveedor_at: ["enviada", "recibida", "recibida_parcial", "pagada"].includes(r.oc.estatus)
+        enviada_proveedor_at: ["enviada", "recibida", "recibida_parcial", "pagada"].includes(
+          r.oc.estatus,
+        )
           ? at(weekDate(r.semana, 3), 9, 0)
           : null,
-        enviada_proveedor_por: ["enviada", "recibida", "recibida_parcial", "pagada"].includes(r.oc.estatus)
+        enviada_proveedor_por: ["enviada", "recibida", "recibida_parcial", "pagada"].includes(
+          r.oc.estatus,
+        )
           ? auth.administrativo
           : null,
         monto_pagado: pagado,
@@ -1943,7 +2430,9 @@ async function seedRequisicionesCompras() {
           folio_remision: `REM-${r.oc.folio.replace("OC-", "")}`,
           fecha: weekDate(r.semana, 4),
           recibido_por: auth.residente,
-          notas: r.oc.recepcionCompleta ? "Recepción completa, material verificado en obra." : "Recepción parcial: faltó una parte del pedido.",
+          notas: r.oc.recepcionCompleta
+            ? "Recepción completa, material verificado en obra."
+            : "Recepción parcial: faltó una parte del pedido.",
           sin_remision: false,
         });
         const itemsPaquete = paqueteItemRows.filter((pi) => pi.paquete_id === paquete.id);
@@ -2113,7 +2602,9 @@ async function seedEstimaciones(budgets) {
       });
     }
     totales[obra.obraId] = round2(totalObra);
-    log(`  Obra ${obra.prefijo}: avance acumulado ${money(totalObra)} (${(factor * 100).toFixed(1)}% de conceptos ejecutables)`);
+    log(
+      `  Obra ${obra.prefijo}: avance acumulado ${money(totalObra)} (${(factor * 100).toFixed(1)}% de conceptos ejecutables)`,
+    );
   }
 
   await insert("obra_estimaciones", estimaciones);
@@ -2128,16 +2619,41 @@ async function seedEstimaciones(budgets) {
 
 const CONSUMO_ALMACEN = {
   A: [
-    ["cem1", 1600], ["cem2", 400], ["acr1", 26000], ["acr2", 12000],
-    ["blk1", 22000], ["agr1", 600], ["agr2", 500], ["ele1", 4000],
-    ["ele2", 1500], ["hid1", 1500], ["hid2", 800], ["pin1", 100],
-    ["pin3", 5000], ["her1", 300], ["her2", 600], ["mad1", 100], ["mad2", 500],
+    ["cem1", 1600],
+    ["cem2", 400],
+    ["acr1", 26000],
+    ["acr2", 12000],
+    ["blk1", 22000],
+    ["agr1", 600],
+    ["agr2", 500],
+    ["ele1", 4000],
+    ["ele2", 1500],
+    ["hid1", 1500],
+    ["hid2", 800],
+    ["pin1", 100],
+    ["pin3", 5000],
+    ["her1", 300],
+    ["her2", 600],
+    ["mad1", 100],
+    ["mad2", 500],
   ],
   B: [
-    ["cem1", 1300], ["cem2", 300], ["acr1", 22000], ["acr2", 8000],
-    ["blk1", 20000], ["agr1", 800], ["agr2", 550], ["ele1", 3000],
-    ["ele2", 1500], ["hid1", 2000], ["pin1", 120], ["pin3", 3500],
-    ["her1", 500], ["her2", 800], ["mad1", 80], ["mad2", 600],
+    ["cem1", 1300],
+    ["cem2", 300],
+    ["acr1", 22000],
+    ["acr2", 8000],
+    ["blk1", 20000],
+    ["agr1", 800],
+    ["agr2", 550],
+    ["ele1", 3000],
+    ["ele2", 1500],
+    ["hid1", 2000],
+    ["pin1", 120],
+    ["pin3", 3500],
+    ["her1", 500],
+    ["her2", 800],
+    ["mad1", 80],
+    ["mad2", 600],
   ],
 };
 
@@ -2172,7 +2688,8 @@ async function seedAlmacen(recepcionesData) {
 
     const stockInicial = new Map();
     for (const insumoId of insumosObra) {
-      const consumido = [...consumo.entries()].find(([key]) => INSUMO_ID[key] === insumoId)?.[1] ?? 0;
+      const consumido =
+        [...consumo.entries()].find(([key]) => INSUMO_ID[key] === insumoId)?.[1] ?? 0;
       const recibido = recibidoTotal.get(insumoId) ?? 0;
       const finalDeseado = consumido > 0 ? Math.max(2, round4(consumido * 0.04)) : recibido;
       stockInicial.set(insumoId, Math.max(0, round4(consumido + finalDeseado - recibido)));
@@ -2506,7 +3023,12 @@ async function seedDestajos() {
     const presupuestoId = uid(`destajo-presupuesto:${def.key}:base`);
     const destajistaId = uid(`trabajador:${def.destajistaKey}`);
     const residente = def.prefijo === "A" ? auth.residente : auth.residente2;
-    const { rows, total } = renglonesContrato(presupuestoId, def.leaves, "destajo", "presupuesto_destajo_id");
+    const { rows, total } = renglonesContrato(
+      presupuestoId,
+      def.leaves,
+      "destajo",
+      "presupuesto_destajo_id",
+    );
     const anticipoMonto = round2(total * (def.anticipoPct / 100));
 
     destajos.push({
@@ -2514,7 +3036,9 @@ async function seedDestajos() {
       obra_id: def.obraId,
       company_id: ID.company,
       destajista_id: destajistaId,
-      numero: DESTAJOS_DEMO.filter((d) => d.prefijo === def.prefijo).findIndex((d) => d.key === def.key) + 1,
+      numero:
+        DESTAJOS_DEMO.filter((d) => d.prefijo === def.prefijo).findIndex((d) => d.key === def.key) +
+        1,
       nombre: def.nombre,
       descripcion: def.descripcion,
       estatus: "autorizado",
@@ -2691,7 +3215,8 @@ async function seedDestajos() {
   await insert("obra_destajo_estimacion_renglones", estimacionRenglones, { chunkSize: 400 });
 
   for (const p of pagosAnticipo) await registrarPago(p);
-  for (const a of asientos.filter((x) => x.origenTipo === "destajo_anticipo")) await registrarAsiento(a);
+  for (const a of asientos.filter((x) => x.origenTipo === "destajo_anticipo"))
+    await registrarAsiento(a);
 
   for (const p of pagosEstimacion) {
     await pagarCxP(p.cxp, {
@@ -2702,7 +3227,8 @@ async function seedDestajos() {
       notas: p.notas,
     });
   }
-  for (const a of asientos.filter((x) => x.origenTipo === "destajo_estimacion")) await registrarAsiento(a);
+  for (const a of asientos.filter((x) => x.origenTipo === "destajo_estimacion"))
+    await registrarAsiento(a);
 }
 
 // ---------------------------------------------------------------------------
@@ -2716,7 +3242,8 @@ const SUBCONTRATOS_DEMO = [
     obraId: ID.obraA,
     contratistaKey: "electro",
     nombre: "Instalación eléctrica y voz/datos — Torre A",
-    descripcion: "Instalaciones eléctricas, tableros, voz y datos de áreas comunes y departamentos.",
+    descripcion:
+      "Instalaciones eléctricas, tableros, voz y datos de áreas comunes y departamentos.",
     anticipoPct: 10,
     fondoPct: 5,
     avance: 0.23,
@@ -2767,7 +3294,12 @@ async function seedSubcontratos() {
     const contratistaId = TERCERO_ID[def.contratistaKey];
     const contratista = TERCEROS.find((t) => t.key === def.contratistaKey);
     const residente = def.prefijo === "A" ? auth.residente : auth.residente2;
-    const { rows, total } = renglonesContrato(presupuestoId, def.leaves, "subcontrato", "presupuesto_subcontrato_id");
+    const { rows, total } = renglonesContrato(
+      presupuestoId,
+      def.leaves,
+      "subcontrato",
+      "presupuesto_subcontrato_id",
+    );
     const anticipoMonto = round2(total * (def.anticipoPct / 100));
 
     subcontratos.push({
@@ -2945,7 +3477,8 @@ async function seedSubcontratos() {
   await insert("obra_subcontrato_estimacion_renglones", estimacionRenglones, { chunkSize: 400 });
 
   for (const p of pagosAnticipo) await registrarPago(p);
-  for (const a of asientos.filter((x) => x.origenTipo === "subcontrato_anticipo")) await registrarAsiento(a);
+  for (const a of asientos.filter((x) => x.origenTipo === "subcontrato_anticipo"))
+    await registrarAsiento(a);
 
   for (const p of pagosEstimacion) {
     await pagarCxP(p.cxp, {
@@ -2956,7 +3489,8 @@ async function seedSubcontratos() {
       notas: p.notas,
     });
   }
-  for (const a of asientos.filter((x) => x.origenTipo === "subcontrato_estimacion")) await registrarAsiento(a);
+  for (const a of asientos.filter((x) => x.origenTipo === "subcontrato_estimacion"))
+    await registrarAsiento(a);
 }
 
 // ---------------------------------------------------------------------------
@@ -3188,10 +3722,11 @@ function periodosRenta(def) {
   while (cursor <= limite) {
     let fin = isoDate(addDays(new Date(`${cursor}T12:00:00Z`), diasPeriodo - 1));
     if (fin > limite) fin = limite;
-    const diasReales = Math.round(
-      (new Date(`${fin}T12:00:00Z`).getTime() - new Date(`${cursor}T12:00:00Z`).getTime()) /
-        86_400_000,
-    ) + 1;
+    const diasReales =
+      Math.round(
+        (new Date(`${fin}T12:00:00Z`).getTime() - new Date(`${cursor}T12:00:00Z`).getTime()) /
+          86_400_000,
+      ) + 1;
     out.push({
       inicio: cursor,
       fin,
@@ -3244,7 +3779,14 @@ async function seedRentas() {
       cotizado_at: def.cotizadoPor ? at(fechaCotizacion, 11, 30) : null,
       autorizado_por: def.autorizadoPor ? auth[def.autorizadoPor] : null,
       autorizado_at: def.autorizadoPor ? at(fechaAutorizacion, 16, 0) : null,
-      periodos_estimados: def.periodicidad ? Math.max(1, Math.ceil(45 / ({ diaria: 1, semanal: 7, quincenal: 15, mensual: 30 }[def.periodicidad] ?? 30))) : null,
+      periodos_estimados: def.periodicidad
+        ? Math.max(
+            1,
+            Math.ceil(
+              45 / ({ diaria: 1, semanal: 7, quincenal: 15, mensual: 30 }[def.periodicidad] ?? 30),
+            ),
+          )
+        : null,
     });
 
     for (const ev of def.eventos) {
@@ -3288,7 +3830,8 @@ async function seedRentas() {
         referencia: `RENTA-${def.prefijo}-${String(def.numero).padStart(2, "0")}-${String(idx + 1).padStart(2, "0")}`,
         creado_por: auth[def.creadoPor],
         estatus: idx < def.periodosPagados ? "pagado" : "pendiente",
-        pagado_at: idx < def.periodosPagados ? isoDate(addDays(new Date(`${p.fin}T12:00:00Z`), 3)) : null,
+        pagado_at:
+          idx < def.periodosPagados ? isoDate(addDays(new Date(`${p.fin}T12:00:00Z`), 3)) : null,
         dias_vencimiento: 15,
         fecha_vencimiento: isoDate(addDays(new Date(`${p.fin}T12:00:00Z`), 15)),
         _proveedor: proveedor,
@@ -3313,7 +3856,10 @@ async function seedRentas() {
   await insert("obra_rentas", rentas);
   await insert("obra_renta_eventos", eventos);
   await insert("obra_renta_renovaciones", renovaciones);
-  await insert("obra_renta_pagos", periodos.map(({ _proveedor, _cxp, _def, ...row }) => row));
+  await insert(
+    "obra_renta_pagos",
+    periodos.map(({ _proveedor, _cxp, _def, ...row }) => row),
+  );
 
   for (const p of periodos) {
     const def = p._def;
@@ -3337,7 +3883,8 @@ async function seedRentas() {
         .from("obra_renta_pagos")
         .update({ cxp_id: cxp.id })
         .eq("id", p.id);
-      if (error) throw new Error(`No se pudo ligar la CxP del periodo de renta ${p.id}: ${error.message}`);
+      if (error)
+        throw new Error(`No se pudo ligar la CxP del periodo de renta ${p.id}: ${error.message}`);
     }
 
     if (p.estatus === "pagado") {
@@ -3348,7 +3895,8 @@ async function seedRentas() {
         cxp,
         monto: p.monto,
         fecha: fechaPago,
-        cuentaId: (def.numero + (def.prefijo === "A" ? 0 : 1)) % 2 ? ID.cuentaBBVA : ID.cuentaSantander,
+        cuentaId:
+          (def.numero + (def.prefijo === "A" ? 0 : 1)) % 2 ? ID.cuentaBBVA : ID.cuentaSantander,
         referencia: p.referencia,
         concepto: `Pago renta ${def.equipo} · ${p.periodo_inicio}–${p.periodo_fin}`,
       });
@@ -3379,7 +3927,10 @@ async function seedRentas() {
         .from("obra_renta_pagos")
         .update({ estatus: "pagado", pagado_at: p.fecha })
         .eq("id", p.periodoId);
-      if (e2) throw new Error(`No se pudo marcar pagado el periodo de renta ${p.periodoId}: ${e2.message}`);
+      if (e2)
+        throw new Error(
+          `No se pudo marcar pagado el periodo de renta ${p.periodoId}: ${e2.message}`,
+        );
     }
 
     await registrarAsiento({
@@ -3400,7 +3951,9 @@ async function seedRentas() {
 
   const total = periodos.reduce((s, p) => s + p.monto, 0);
   const pagado = periodos.filter((p) => p.estatus === "pagado").reduce((s, p) => s + p.monto, 0);
-  log(`  Renta devengada ${money(total)} · pagada ${money(pagado)} · CxP abierta ${money(total - pagado)}.`);
+  log(
+    `  Renta devengada ${money(total)} · pagada ${money(pagado)} · CxP abierta ${money(total - pagado)}.`,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -3409,80 +3962,186 @@ async function seedRentas() {
 
 const VALES_DEMO = [
   {
-    key: "A-G1", obraId: ID.obraA, semana: 0, dia: 1, tipo: "magna", solicitado: 9500,
-    autorizado: 9500, descripcion: "Combustible para camioneta de supervisión y motobomba.",
-    estatus: "confirmado", pagado: true,
+    key: "A-G1",
+    obraId: ID.obraA,
+    semana: 0,
+    dia: 1,
+    tipo: "magna",
+    solicitado: 9500,
+    autorizado: 9500,
+    descripcion: "Combustible para camioneta de supervisión y motobomba.",
+    estatus: "confirmado",
+    pagado: true,
   },
   {
-    key: "A-G2", obraId: ID.obraA, semana: 1, dia: 2, tipo: "diesel", solicitado: 14500,
-    autorizado: 14000, descripcion: "Diésel para retroexcavadora y camión de volteo.",
-    estatus: "confirmado", pagado: true,
+    key: "A-G2",
+    obraId: ID.obraA,
+    semana: 1,
+    dia: 2,
+    tipo: "diesel",
+    solicitado: 14500,
+    autorizado: 14000,
+    descripcion: "Diésel para retroexcavadora y camión de volteo.",
+    estatus: "confirmado",
+    pagado: true,
   },
   {
-    key: "A-G3", obraId: ID.obraA, semana: 2, dia: 1, tipo: "magna", solicitado: 8000,
-    autorizado: 8000, descripcion: "Gasolina para vehículos de residentes y auxiliares.",
-    estatus: "confirmado", pagado: true,
+    key: "A-G3",
+    obraId: ID.obraA,
+    semana: 2,
+    dia: 1,
+    tipo: "magna",
+    solicitado: 8000,
+    autorizado: 8000,
+    descripcion: "Gasolina para vehículos de residentes y auxiliares.",
+    estatus: "confirmado",
+    pagado: true,
   },
   {
-    key: "A-G4", obraId: ID.obraA, semana: 3, dia: 3, tipo: "diesel", solicitado: 12500,
-    autorizado: 12200, descripcion: "Diésel para planta de soldar y camión grúa.",
-    estatus: "confirmado", pagado: false,
+    key: "A-G4",
+    obraId: ID.obraA,
+    semana: 3,
+    dia: 3,
+    tipo: "diesel",
+    solicitado: 12500,
+    autorizado: 12200,
+    descripcion: "Diésel para planta de soldar y camión grúa.",
+    estatus: "confirmado",
+    pagado: false,
   },
   {
-    key: "A-G5", obraId: ID.obraA, semana: 4, dia: 2, tipo: "magna", solicitado: 7500,
-    autorizado: 7500, descripcion: "Gasolina para traslado de cuadrilla a proveedor.",
-    estatus: "entregado", pagado: false,
+    key: "A-G5",
+    obraId: ID.obraA,
+    semana: 4,
+    dia: 2,
+    tipo: "magna",
+    solicitado: 7500,
+    autorizado: 7500,
+    descripcion: "Gasolina para traslado de cuadrilla a proveedor.",
+    estatus: "entregado",
+    pagado: false,
   },
   {
-    key: "A-G6", obraId: ID.obraA, semana: 5, dia: 0, tipo: "magna", solicitado: 6800,
-    autorizado: 6800, descripcion: "Gasolina para cierre de semana y traslado de muestra.",
-    estatus: "autorizado", pagado: false,
+    key: "A-G6",
+    obraId: ID.obraA,
+    semana: 5,
+    dia: 0,
+    tipo: "magna",
+    solicitado: 6800,
+    autorizado: 6800,
+    descripcion: "Gasolina para cierre de semana y traslado de muestra.",
+    estatus: "autorizado",
+    pagado: false,
   },
   {
-    key: "A-G7", obraId: ID.obraA, semana: 5, dia: 1, tipo: "diesel", solicitado: 5000,
-    autorizado: null, descripcion: "Diésel adicional para montacargas.",
-    estatus: "pendiente_autorizacion", pagado: false,
+    key: "A-G7",
+    obraId: ID.obraA,
+    semana: 5,
+    dia: 1,
+    tipo: "diesel",
+    solicitado: 5000,
+    autorizado: null,
+    descripcion: "Diésel adicional para montacargas.",
+    estatus: "pendiente_autorizacion",
+    pagado: false,
   },
   {
-    key: "B-G1", obraId: ID.obraB, semana: 0, dia: 2, tipo: "diesel", solicitado: 11000,
-    autorizado: 11000, descripcion: "Diésel para excavadora y camión de materiales.",
-    estatus: "confirmado", pagado: true,
+    key: "B-G1",
+    obraId: ID.obraB,
+    semana: 0,
+    dia: 2,
+    tipo: "diesel",
+    solicitado: 11000,
+    autorizado: 11000,
+    descripcion: "Diésel para excavadora y camión de materiales.",
+    estatus: "confirmado",
+    pagado: true,
   },
   {
-    key: "B-G2", obraId: ID.obraB, semana: 1, dia: 1, tipo: "magna", solicitado: 7800,
-    autorizado: 7800, descripcion: "Gasolina para supervisión y camioneta de obra.",
-    estatus: "confirmado", pagado: true,
+    key: "B-G2",
+    obraId: ID.obraB,
+    semana: 1,
+    dia: 1,
+    tipo: "magna",
+    solicitado: 7800,
+    autorizado: 7800,
+    descripcion: "Gasolina para supervisión y camioneta de obra.",
+    estatus: "confirmado",
+    pagado: true,
   },
   {
-    key: "B-G3", obraId: ID.obraB, semana: 2, dia: 3, tipo: "diesel", solicitado: 13200,
-    autorizado: 13000, descripcion: "Diésel para montacargas y generador.",
-    estatus: "confirmado", pagado: true,
+    key: "B-G3",
+    obraId: ID.obraB,
+    semana: 2,
+    dia: 3,
+    tipo: "diesel",
+    solicitado: 13200,
+    autorizado: 13000,
+    descripcion: "Diésel para montacargas y generador.",
+    estatus: "confirmado",
+    pagado: true,
   },
   {
-    key: "B-G4", obraId: ID.obraB, semana: 3, dia: 2, tipo: "magna", solicitado: 9000,
-    autorizado: 9000, descripcion: "Gasolina para traslado de estructura y cuadrilla.",
-    estatus: "confirmado", pagado: false,
+    key: "B-G4",
+    obraId: ID.obraB,
+    semana: 3,
+    dia: 2,
+    tipo: "magna",
+    solicitado: 9000,
+    autorizado: 9000,
+    descripcion: "Gasolina para traslado de estructura y cuadrilla.",
+    estatus: "confirmado",
+    pagado: false,
   },
   {
-    key: "B-G5", obraId: ID.obraB, semana: 4, dia: 1, tipo: "diesel", solicitado: 10500,
-    autorizado: 10200, descripcion: "Diésel para pruebas de equipo y planta de luz.",
-    estatus: "entregado", pagado: false,
+    key: "B-G5",
+    obraId: ID.obraB,
+    semana: 4,
+    dia: 1,
+    tipo: "diesel",
+    solicitado: 10500,
+    autorizado: 10200,
+    descripcion: "Diésel para pruebas de equipo y planta de luz.",
+    estatus: "entregado",
+    pagado: false,
   },
   {
-    key: "B-G6", obraId: ID.obraB, semana: 5, dia: 0, tipo: "magna", solicitado: 6200,
-    autorizado: null, descripcion: "Gasolina para cierre de mes.",
-    estatus: "pendiente_autorizacion", pagado: false,
+    key: "B-G6",
+    obraId: ID.obraB,
+    semana: 5,
+    dia: 0,
+    tipo: "magna",
+    solicitado: 6200,
+    autorizado: null,
+    descripcion: "Gasolina para cierre de mes.",
+    estatus: "pendiente_autorizacion",
+    pagado: false,
   },
   {
-    key: "B-G7", obraId: ID.obraB, semana: 5, dia: 2, tipo: "diesel", solicitado: 4500,
-    autorizado: null, descripcion: "Diésel para equipo menor.",
-    estatus: "rechazado", pagado: false,
-    motivoRechazo: "El vale anterior de diésel aún no se comprueba; se rechaza hasta entregar tickets.",
+    key: "B-G7",
+    obraId: ID.obraB,
+    semana: 5,
+    dia: 2,
+    tipo: "diesel",
+    solicitado: 4500,
+    autorizado: null,
+    descripcion: "Diésel para equipo menor.",
+    estatus: "rechazado",
+    pagado: false,
+    motivoRechazo:
+      "El vale anterior de diésel aún no se comprueba; se rechaza hasta entregar tickets.",
   },
   {
-    key: "G-G1", obraId: null, semana: 4, dia: 2, tipo: "magna", solicitado: 5500,
-    autorizado: 5500, descripcion: "Gasolina para vehículo administrativo de dirección.",
-    estatus: "confirmado", pagado: true,
+    key: "G-G1",
+    obraId: null,
+    semana: 4,
+    dia: 2,
+    tipo: "magna",
+    solicitado: 5500,
+    autorizado: 5500,
+    descripcion: "Gasolina para vehículo administrativo de dirección.",
+    estatus: "confirmado",
+    pagado: true,
   },
 ];
 
@@ -3501,12 +4160,10 @@ async function seedGasolinas() {
     const ligadoAt = ["entregado", "confirmado"].includes(def.estatus)
       ? at(weekDate(def.semana, def.dia + 1), 9, 0)
       : null;
-    const confirmadoAt = def.estatus === "confirmado"
-      ? at(weekDate(def.semana, def.dia + 2), 17, 30)
-      : null;
-    const rechazadoAt = def.estatus === "rechazado"
-      ? at(weekDate(def.semana, def.dia), 11, 0)
-      : null;
+    const confirmadoAt =
+      def.estatus === "confirmado" ? at(weekDate(def.semana, def.dia + 2), 17, 30) : null;
+    const rechazadoAt =
+      def.estatus === "rechazado" ? at(weekDate(def.semana, def.dia), 11, 0) : null;
     const folio = `VG-2026-${String(idx + 1).padStart(4, "0")}`;
 
     vales.push({
@@ -3518,7 +4175,12 @@ async function seedGasolinas() {
       monto_solicitado: def.solicitado,
       descripcion: def.descripcion,
       estatus: def.estatus,
-      solicitado_por: def.obraId === ID.obraB ? auth.residente2 : def.obraId === ID.obraA ? auth.residente : auth.administrativo,
+      solicitado_por:
+        def.obraId === ID.obraB
+          ? auth.residente2
+          : def.obraId === ID.obraA
+            ? auth.residente
+            : auth.administrativo,
       solicitado_at: solicitadoAt,
       autorizado_por: autorizadoAt ? auth.supervisor : null,
       autorizado_at: autorizadoAt,
@@ -3529,7 +4191,13 @@ async function seedGasolinas() {
       codigo_vale: ligadoAt ? `TKT-${folio.replace("VG-", "")}-${String(100 + idx)}` : null,
       ligado_por: ligadoAt ? auth.administrativo : null,
       ligado_at: ligadoAt,
-      confirmado_por: confirmadoAt ? (def.obraId === ID.obraB ? auth.residente2 : def.obraId === ID.obraA ? auth.residente : auth.administrativo) : null,
+      confirmado_por: confirmadoAt
+        ? def.obraId === ID.obraB
+          ? auth.residente2
+          : def.obraId === ID.obraA
+            ? auth.residente
+            : auth.administrativo
+        : null,
       confirmado_at: confirmadoAt,
       created_at: solicitadoAt,
     });
@@ -3543,8 +4211,16 @@ async function seedGasolinas() {
         origenTipo: "vale_gasolina_entregado",
         origenId: valeId,
         movimientos: [
-          { tipo: "cargo", cuenta: "Costo de obra - Gasolinas", monto: def.autorizado ?? def.solicitado },
-          { tipo: "abono", cuenta: "Cuentas por pagar - Gasolinas", monto: def.autorizado ?? def.solicitado },
+          {
+            tipo: "cargo",
+            cuenta: "Costo de obra - Gasolinas",
+            monto: def.autorizado ?? def.solicitado,
+          },
+          {
+            tipo: "abono",
+            cuenta: "Cuentas por pagar - Gasolinas",
+            monto: def.autorizado ?? def.solicitado,
+          },
         ],
       });
     }
@@ -3567,7 +4243,11 @@ async function seedGasolinas() {
         origenTipo: "pago_gasolina",
         origenId: valeId,
         movimientos: [
-          { tipo: "cargo", cuenta: "Cuentas por pagar - Gasolinas", monto: def.autorizado ?? def.solicitado },
+          {
+            tipo: "cargo",
+            cuenta: "Cuentas por pagar - Gasolinas",
+            monto: def.autorizado ?? def.solicitado,
+          },
           { tipo: "abono", cuenta: "Bancos", monto: def.autorizado ?? def.solicitado },
         ],
       });
@@ -3595,7 +4275,9 @@ async function seedGasolinas() {
 
   const total = vales.reduce((s, v) => s + Number(v.monto_autorizado ?? 0), 0);
   const pagado = pagos.reduce((s, p) => s + p.monto, 0);
-  log(`  Gasolina autorizada ${money(total)} · pagada ${money(pagado)} · pendiente ${money(total - pagado)}.`);
+  log(
+    `  Gasolina autorizada ${money(total)} · pagada ${money(pagado)} · pendiente ${money(total - pagado)}.`,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -3604,26 +4286,50 @@ async function seedGasolinas() {
 
 const CAJA_CHICA_FONDOS = [
   {
-    key: "A-1", obraId: ID.obraA, residenteKey: "residente", monto: 60000, semana: 0, dia: 1,
+    key: "A-1",
+    obraId: ID.obraA,
+    residenteKey: "residente",
+    monto: 60000,
+    semana: 0,
+    dia: 1,
     notas: "Fondo inicial para gastos menores de la Torre A.",
   },
   {
-    key: "A-2", obraId: ID.obraA, residenteKey: "residente", monto: 40000, semana: 3, dia: 2,
+    key: "A-2",
+    obraId: ID.obraA,
+    residenteKey: "residente",
+    monto: 40000,
+    semana: 3,
+    dia: 2,
     notas: "Reposición de fondo para acabados y trabajos de detalle.",
   },
   {
-    key: "B-1", obraId: ID.obraB, residenteKey: "residente2", monto: 50000, semana: 0, dia: 2,
+    key: "B-1",
+    obraId: ID.obraB,
+    residenteKey: "residente2",
+    monto: 50000,
+    semana: 0,
+    dia: 2,
     notas: "Fondo inicial para la ampliación de la nave industrial.",
   },
   {
-    key: "B-2", obraId: ID.obraB, residenteKey: "residente2", monto: 30000, semana: 3, dia: 3,
+    key: "B-2",
+    obraId: ID.obraB,
+    residenteKey: "residente2",
+    monto: 30000,
+    semana: 3,
+    dia: 3,
     notas: "Reposición para consumibles y traslados del frente de estructura.",
   },
 ];
 
 const CAJA_CHICA_REEMBOLSOS = [
   {
-    key: "A-CC1", obraId: ID.obraA, residenteKey: "residente", semana: 0, estatus: "repuesto",
+    key: "A-CC1",
+    obraId: ID.obraA,
+    residenteKey: "residente",
+    semana: 0,
+    estatus: "repuesto",
     gastos: [
       { concepto: "Cemento gris para detalles de castillos", tipo: "factura", monto: 3450, dia: 1 },
       { concepto: "Fletes locales de material", tipo: "nota", monto: 2890, dia: 2 },
@@ -3631,7 +4337,11 @@ const CAJA_CHICA_REEMBOLSOS = [
     ],
   },
   {
-    key: "A-CC2", obraId: ID.obraA, residenteKey: "residente", semana: 2, estatus: "enviado_admin",
+    key: "A-CC2",
+    obraId: ID.obraA,
+    residenteKey: "residente",
+    semana: 2,
+    estatus: "enviado_admin",
     gastos: [
       { concepto: "Block y mortero para muestras", tipo: "factura", monto: 4780, dia: 1 },
       { concepto: "Pasajes y viáticos de supervisión", tipo: "ninguno", monto: 3950, dia: 2 },
@@ -3639,21 +4349,38 @@ const CAJA_CHICA_REEMBOLSOS = [
     ],
   },
   {
-    key: "A-CC3", obraId: ID.obraA, residenteKey: "residente", semana: 4, estatus: "en_revision",
+    key: "A-CC3",
+    obraId: ID.obraA,
+    residenteKey: "residente",
+    semana: 4,
+    estatus: "en_revision",
     gastos: [
-      { concepto: "Pintura y sellador para departamento muestra", tipo: "factura", monto: 5340, dia: 1 },
+      {
+        concepto: "Pintura y sellador para departamento muestra",
+        tipo: "factura",
+        monto: 5340,
+        dia: 1,
+      },
       { concepto: "Consumibles de limpieza de obra", tipo: "nota", monto: 4610, dia: 3 },
     ],
   },
   {
-    key: "A-CC4", obraId: ID.obraA, residenteKey: "residente", semana: 5, estatus: "solicitado",
+    key: "A-CC4",
+    obraId: ID.obraA,
+    residenteKey: "residente",
+    semana: 5,
+    estatus: "solicitado",
     gastos: [
       { concepto: "Gasolina para traslado de cuadrilla", tipo: "nota", monto: 3280, dia: 0 },
       { concepto: "Papelería y copias de planos", tipo: "factura", monto: 2940, dia: 1 },
     ],
   },
   {
-    key: "B-CC1", obraId: ID.obraB, residenteKey: "residente2", semana: 0, estatus: "repuesto",
+    key: "B-CC1",
+    obraId: ID.obraB,
+    residenteKey: "residente2",
+    semana: 0,
+    estatus: "repuesto",
     gastos: [
       { concepto: "Cemento y arena para ajustes de trazo", tipo: "factura", monto: 2980, dia: 1 },
       { concepto: "Fletes de acero de refuerzo", tipo: "nota", monto: 3450, dia: 2 },
@@ -3661,22 +4388,39 @@ const CAJA_CHICA_REEMBOLSOS = [
     ],
   },
   {
-    key: "B-CC2", obraId: ID.obraB, residenteKey: "residente2", semana: 2, estatus: "enviado_admin",
+    key: "B-CC2",
+    obraId: ID.obraB,
+    residenteKey: "residente2",
+    semana: 2,
+    estatus: "enviado_admin",
     gastos: [
       { concepto: "Material eléctrico para caseta", tipo: "factura", monto: 3640, dia: 1 },
       { concepto: "Viáticos de supervisión", tipo: "ninguno", monto: 4120, dia: 2 },
-      { concepto: "Sellador y silicón para oficinas modulares", tipo: "factura", monto: 2890, dia: 4 },
+      {
+        concepto: "Sellador y silicón para oficinas modulares",
+        tipo: "factura",
+        monto: 2890,
+        dia: 4,
+      },
     ],
   },
   {
-    key: "B-CC3", obraId: ID.obraB, residenteKey: "residente2", semana: 4, estatus: "en_revision",
+    key: "B-CC3",
+    obraId: ID.obraB,
+    residenteKey: "residente2",
+    semana: 4,
+    estatus: "en_revision",
     gastos: [
       { concepto: "Pintura para oficinas modulares", tipo: "factura", monto: 4210, dia: 1 },
       { concepto: "Limpieza de obra y retiro de escombro", tipo: "nota", monto: 3380, dia: 3 },
     ],
   },
   {
-    key: "B-CC4", obraId: ID.obraB, residenteKey: "residente2", semana: 5, estatus: "solicitado",
+    key: "B-CC4",
+    obraId: ID.obraB,
+    residenteKey: "residente2",
+    semana: 5,
+    estatus: "solicitado",
     gastos: [
       { concepto: "Diésel para generador de respaldo", tipo: "nota", monto: 2640, dia: 0 },
       { concepto: "Copias y papelería de obra", tipo: "factura", monto: 3120, dia: 1 },
@@ -3686,29 +4430,72 @@ const CAJA_CHICA_REEMBOLSOS = [
 
 const CAJA_CHICA_SUELTOS = [
   {
-    key: "A-BOR1", obraId: ID.obraA, residenteKey: "residente", semana: 5, dia: 2,
-    concepto: "Reposición de brocas para rotomartillo", tipo: "factura", monto: 1850, estatus: "borrador",
+    key: "A-BOR1",
+    obraId: ID.obraA,
+    residenteKey: "residente",
+    semana: 5,
+    dia: 2,
+    concepto: "Reposición de brocas para rotomartillo",
+    tipo: "factura",
+    monto: 1850,
+    estatus: "borrador",
   },
   {
-    key: "A-BOR2", obraId: ID.obraA, residenteKey: "residente", semana: 5, dia: 3,
-    concepto: "Agua potable para cuadrilla", tipo: "nota", monto: 2430, estatus: "borrador",
+    key: "A-BOR2",
+    obraId: ID.obraA,
+    residenteKey: "residente",
+    semana: 5,
+    dia: 3,
+    concepto: "Agua potable para cuadrilla",
+    tipo: "nota",
+    monto: 2430,
+    estatus: "borrador",
   },
   {
-    key: "A-REC1", obraId: ID.obraA, residenteKey: "residente", semana: 3, dia: 2,
-    concepto: "Renta de planta de luz adicional", tipo: "factura", monto: 6800, estatus: "rechazado",
-    motivoRechazo: "La planta de luz de la obra está disponible; no se justifica la renta adicional.",
+    key: "A-REC1",
+    obraId: ID.obraA,
+    residenteKey: "residente",
+    semana: 3,
+    dia: 2,
+    concepto: "Renta de planta de luz adicional",
+    tipo: "factura",
+    monto: 6800,
+    estatus: "rechazado",
+    motivoRechazo:
+      "La planta de luz de la obra está disponible; no se justifica la renta adicional.",
   },
   {
-    key: "B-BOR1", obraId: ID.obraB, residenteKey: "residente2", semana: 5, dia: 2,
-    concepto: "Discos de corte para estructura", tipo: "factura", monto: 1980, estatus: "borrador",
+    key: "B-BOR1",
+    obraId: ID.obraB,
+    residenteKey: "residente2",
+    semana: 5,
+    dia: 2,
+    concepto: "Discos de corte para estructura",
+    tipo: "factura",
+    monto: 1980,
+    estatus: "borrador",
   },
   {
-    key: "B-BOR2", obraId: ID.obraB, residenteKey: "residente2", semana: 5, dia: 3,
-    concepto: "Agua y hielo para cuadrilla", tipo: "nota", monto: 2240, estatus: "borrador",
+    key: "B-BOR2",
+    obraId: ID.obraB,
+    residenteKey: "residente2",
+    semana: 5,
+    dia: 3,
+    concepto: "Agua y hielo para cuadrilla",
+    tipo: "nota",
+    monto: 2240,
+    estatus: "borrador",
   },
   {
-    key: "B-REC1", obraId: ID.obraB, residenteKey: "residente2", semana: 3, dia: 1,
-    concepto: "Decoración de oficina de obra", tipo: "factura", monto: 4500, estatus: "rechazado",
+    key: "B-REC1",
+    obraId: ID.obraB,
+    residenteKey: "residente2",
+    semana: 3,
+    dia: 1,
+    concepto: "Decoración de oficina de obra",
+    tipo: "factura",
+    monto: 4500,
+    estatus: "rechazado",
     motivoRechazo: "No es un gasto prioritario para la obra; se rechaza hasta concluir el montaje.",
   },
 ];
@@ -3828,15 +4615,14 @@ async function seedCajaChica() {
     const enviadoAt = ["enviado_admin", "repuesto"].includes(def.estatus)
       ? at(weekDate(def.semana, 6), 12, 0)
       : null;
-    const repuestoAt = def.estatus === "repuesto"
-      ? at(weekDate(def.semana, 6), 16, 0)
-      : null;
+    const repuestoAt = def.estatus === "repuesto" ? at(weekDate(def.semana, 6), 16, 0) : null;
 
-    const gastoEstatus = def.estatus === "repuesto"
-      ? "reembolsado"
-      : def.estatus === "enviado_admin"
-        ? "aprobado"
-        : "solicitado";
+    const gastoEstatus =
+      def.estatus === "repuesto"
+        ? "reembolsado"
+        : def.estatus === "enviado_admin"
+          ? "aprobado"
+          : "solicitado";
 
     reembolsosRows.push({
       id: reembolsoId,
@@ -3912,7 +4698,9 @@ async function seedCajaChica() {
       reembolso_id: null,
       fecha,
       concepto: def.concepto,
-      descripcion: rechazado ? "Gasto rechazado por supervisión." : "Gasto menor pendiente de comprobar.",
+      descripcion: rechazado
+        ? "Gasto rechazado por supervisión."
+        : "Gasto menor pendiente de comprobar.",
       monto: def.monto,
       tipo_comprobante: def.tipo,
       evidencia_url: null,
@@ -3962,75 +4750,155 @@ async function seedCajaChica() {
 
 const GASTOS_OBRA_DEMO = [
   {
-    key: "A-GD1", obraId: ID.obraA, residenteKey: "residente", semana: 0, dia: 2,
-    tipo: "servicio", proveedorKey: "maquinaria", comprobante: "factura",
+    key: "A-GD1",
+    obraId: ID.obraA,
+    residenteKey: "residente",
+    semana: 0,
+    dia: 2,
+    tipo: "servicio",
+    proveedorKey: "maquinaria",
+    comprobante: "factura",
     concepto: "Renta de bomba de concreto para colado de cimentación",
-    monto: 48000, estatus: "pagado", pagarCon: ID.cuentaBBVA,
+    monto: 48000,
+    estatus: "pagado",
+    pagarCon: ID.cuentaBBVA,
     notas: "Incluye operador y suministro de manguera.",
   },
   {
-    key: "A-GD2", obraId: ID.obraA, residenteKey: "residente", semana: 2, dia: 2,
-    tipo: "servicio", proveedorKey: "gruas", comprobante: "factura",
+    key: "A-GD2",
+    obraId: ID.obraA,
+    residenteKey: "residente",
+    semana: 2,
+    dia: 2,
+    tipo: "servicio",
+    proveedorKey: "gruas",
+    comprobante: "factura",
     concepto: "Servicio de grúa para montaje de columnas prefabricadas",
-    monto: 36500, estatus: "autorizado",
+    monto: 36500,
+    estatus: "autorizado",
     notas: "Servicio programado para el frente de columnas eje B.",
   },
   {
-    key: "A-GD3", obraId: ID.obraA, residenteKey: "residente", semana: 3, dia: 1,
-    tipo: "material", proveedorKey: "block", comprobante: "nota",
+    key: "A-GD3",
+    obraId: ID.obraA,
+    residenteKey: "residente",
+    semana: 3,
+    dia: 1,
+    tipo: "material",
+    proveedorKey: "block",
+    comprobante: "nota",
     concepto: "Block y mortero para muestras de fachada",
-    monto: 18400, estatus: "borrador",
-    partidas: [["blk1", 600], ["blk2", 300]],
+    monto: 18400,
+    estatus: "borrador",
+    partidas: [
+      ["blk1", 600],
+      ["blk2", 300],
+    ],
     notas: "Pendiente de enviar a autorización; material para departamento muestra.",
   },
   {
-    key: "A-GD4", obraId: ID.obraA, residenteKey: "residente", semana: 4, dia: 2,
-    tipo: "servicio", proveedorKey: "ferreteria", comprobante: "nota",
+    key: "A-GD4",
+    obraId: ID.obraA,
+    residenteKey: "residente",
+    semana: 4,
+    dia: 2,
+    tipo: "servicio",
+    proveedorKey: "ferreteria",
+    comprobante: "nota",
     concepto: "Reparación de herramienta menor y afilado de brocas",
-    monto: 12800, estatus: "solicitado",
+    monto: 12800,
+    estatus: "solicitado",
     notas: "Taller externo; se requiere autorización del supervisor.",
   },
   {
-    key: "A-GD5", obraId: ID.obraA, residenteKey: "residente", semana: 1, dia: 3,
-    tipo: "servicio", proveedorKey: "pinturas", comprobante: "factura",
+    key: "A-GD5",
+    obraId: ID.obraA,
+    residenteKey: "residente",
+    semana: 1,
+    dia: 3,
+    tipo: "servicio",
+    proveedorKey: "pinturas",
+    comprobante: "factura",
     concepto: "Suministro de pintura decorativa para área común",
-    monto: 54000, estatus: "rechazado",
-    motivoRechazo: "El alcance de pintura decorativa no está en el presupuesto vigente; se difiere a la adenda de acabados.",
+    monto: 54000,
+    estatus: "rechazado",
+    motivoRechazo:
+      "El alcance de pintura decorativa no está en el presupuesto vigente; se difiere a la adenda de acabados.",
   },
   {
-    key: "B-GD1", obraId: ID.obraB, residenteKey: "residente2", semana: 1, dia: 2,
-    tipo: "servicio", proveedorKey: "pavimentos", comprobante: "factura",
+    key: "B-GD1",
+    obraId: ID.obraB,
+    residenteKey: "residente2",
+    semana: 1,
+    dia: 2,
+    tipo: "servicio",
+    proveedorKey: "pavimentos",
+    comprobante: "factura",
     concepto: "Preparación de base y colado de patio de maniobras",
-    monto: 42000, estatus: "pagado", pagarCon: ID.cuentaSantander,
+    monto: 42000,
+    estatus: "pagado",
+    pagarCon: ID.cuentaSantander,
     notas: "Incluye vibrado y curado de concreto.",
   },
   {
-    key: "B-GD2", obraId: ID.obraB, residenteKey: "residente2", semana: 3, dia: 2,
-    tipo: "servicio", proveedorKey: "estructuras", comprobante: "factura",
+    key: "B-GD2",
+    obraId: ID.obraB,
+    residenteKey: "residente2",
+    semana: 3,
+    dia: 2,
+    tipo: "servicio",
+    proveedorKey: "estructuras",
+    comprobante: "factura",
     concepto: "Montaje de estructura metálica de la ampliación",
-    monto: 65000, estatus: "autorizado",
+    monto: 65000,
+    estatus: "autorizado",
     notas: "Se autoriza con estimación de avance del 50%.",
   },
   {
-    key: "B-GD3", obraId: ID.obraB, residenteKey: "residente2", semana: 4, dia: 1,
-    tipo: "material", proveedorKey: "aceros", comprobante: "factura",
+    key: "B-GD3",
+    obraId: ID.obraB,
+    residenteKey: "residente2",
+    semana: 4,
+    dia: 1,
+    tipo: "material",
+    proveedorKey: "aceros",
+    comprobante: "factura",
     concepto: "Acero de refuerzo para losa de entrepiso",
-    monto: 28500, estatus: "solicitado",
-    partidas: [["acr1", 900], ["acr2", 350]],
+    monto: 28500,
+    estatus: "solicitado",
+    partidas: [
+      ["acr1", 900],
+      ["acr2", 350],
+    ],
     notas: "Material pendiente de autorización y recepción en almacén.",
   },
   {
-    key: "B-GD4", obraId: ID.obraB, residenteKey: "residente2", semana: 2, dia: 3,
-    tipo: "servicio", proveedorKey: "ferreteria", comprobante: "nota",
+    key: "B-GD4",
+    obraId: ID.obraB,
+    residenteKey: "residente2",
+    semana: 2,
+    dia: 3,
+    tipo: "servicio",
+    proveedorKey: "ferreteria",
+    comprobante: "nota",
     concepto: "Renta de equipo de soldadura y consumibles",
-    monto: 9700, estatus: "rechazado",
+    monto: 9700,
+    estatus: "rechazado",
     motivoRechazo: "La cuadrilla cuenta con equipo propio; se rechaza la renta.",
   },
   {
-    key: "B-GD5", obraId: ID.obraB, residenteKey: "residente2", semana: 0, dia: 3,
-    tipo: "servicio", proveedorKey: "maquinaria", comprobante: "nota",
+    key: "B-GD5",
+    obraId: ID.obraB,
+    residenteKey: "residente2",
+    semana: 0,
+    dia: 3,
+    tipo: "servicio",
+    proveedorKey: "maquinaria",
+    comprobante: "nota",
     concepto: "Traslado de retroexcavadora y maniobras de descarga",
-    monto: 22400, estatus: "pagado", pagarCon: ID.cuentaCaja,
+    monto: 22400,
+    estatus: "pagado",
+    pagarCon: ID.cuentaCaja,
     notas: "Pago en efectivo desde caja fuerte por comprobante tipo nota.",
   },
 ];
@@ -4126,7 +4994,11 @@ async function seedGastosObra() {
         origenId: gastoId,
         movimientos: [
           { tipo: "cargo", cuenta: "Costo de obra - Servicios", monto: def.monto },
-          { tipo: "abono", cuenta: def.pagarCon === ID.cuentaCaja ? "Caja fuerte" : "Bancos", monto: def.monto },
+          {
+            tipo: "abono",
+            cuenta: def.pagarCon === ID.cuentaCaja ? "Caja fuerte" : "Bancos",
+            monto: def.monto,
+          },
         ],
       });
     }
@@ -4137,8 +5009,12 @@ async function seedGastosObra() {
   for (const a of asientos) await registrarAsiento(a);
 
   const total = gastos.reduce((s, g) => s + Number(g.monto_total), 0);
-  const pagado = gastos.filter((g) => g.estatus === "pagado").reduce((s, g) => s + Number(g.monto_total), 0);
-  log(`  Gastos directos ${money(total)} · pagados ${money(pagado)} · CxP abiertas ${money(total - pagado)}.`);
+  const pagado = gastos
+    .filter((g) => g.estatus === "pagado")
+    .reduce((s, g) => s + Number(g.monto_total), 0);
+  log(
+    `  Gastos directos ${money(total)} · pagados ${money(pagado)} · CxP abiertas ${money(total - pagado)}.`,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -4152,42 +5028,82 @@ const PERIODOS_NOMINA_OFICINA = [
 
 const GASTOS_OFICINA_DEMO = [
   {
-    key: "serv-cont", tipo: "servicio", proveedorKey: "oficina", comprobante: "factura",
+    key: "serv-cont",
+    tipo: "servicio",
+    proveedorKey: "oficina",
+    comprobante: "factura",
     concepto: "Servicios contables y administrativos · octubre",
-    monto: 28500, fecha: "2026-10-05", requerida: "2026-10-15", estatus: "pagada",
-    pagarCon: ID.cuentaBBVA, solicitadoPor: "administrativo",
+    monto: 28500,
+    fecha: "2026-10-05",
+    requerida: "2026-10-15",
+    estatus: "pagada",
+    pagarCon: ID.cuentaBBVA,
+    solicitadoPor: "administrativo",
     notas: "Incluye contabilidad, nómina y declaraciones mensuales.",
   },
   {
-    key: "serv-aire", tipo: "servicio", proveedorKey: "ferreteria", comprobante: "factura",
+    key: "serv-aire",
+    tipo: "servicio",
+    proveedorKey: "ferreteria",
+    comprobante: "factura",
     concepto: "Mantenimiento preventivo de aire acondicionado",
-    monto: 9800, fecha: "2026-10-20", requerida: "2026-10-30", estatus: "aprobada",
-    solicitadoPor: "administrativo", notas: "Servicio a dos minisplits de oficina.",
+    monto: 9800,
+    fecha: "2026-10-20",
+    requerida: "2026-10-30",
+    estatus: "aprobada",
+    solicitadoPor: "administrativo",
+    notas: "Servicio a dos minisplits de oficina.",
   },
   {
-    key: "papeleria", tipo: "papeleria", proveedorKey: "ferreteria", comprobante: "nota",
+    key: "papeleria",
+    tipo: "papeleria",
+    proveedorKey: "ferreteria",
+    comprobante: "nota",
     concepto: "Papelería y consumibles de oficina",
-    monto: 3850, fecha: "2026-10-22", requerida: "2026-10-29", estatus: "pendiente_aprobacion",
+    monto: 3850,
+    fecha: "2026-10-22",
+    requerida: "2026-10-29",
+    estatus: "pendiente_aprobacion",
     solicitadoPor: "auxiliar",
   },
   {
-    key: "cafeteria", tipo: "otro", proveedorKey: "oficina", comprobante: "ninguno",
+    key: "cafeteria",
+    tipo: "otro",
+    proveedorKey: "oficina",
+    comprobante: "ninguno",
     concepto: "Cafetería y agua purificada para oficina",
-    monto: 2450, fecha: "2026-10-24", requerida: "2026-10-31", estatus: "pendiente_aprobacion",
+    monto: 2450,
+    fecha: "2026-10-24",
+    requerida: "2026-10-31",
+    estatus: "pendiente_aprobacion",
     solicitadoPor: "auxiliar",
   },
   {
-    key: "decoracion", tipo: "otro", proveedorKey: "pinturas", comprobante: "factura",
+    key: "decoracion",
+    tipo: "otro",
+    proveedorKey: "pinturas",
+    comprobante: "factura",
     concepto: "Decoración de recepción corporativa",
-    monto: 18900, fecha: "2026-10-18", requerida: "2026-10-28", estatus: "rechazada",
-    solicitadoPor: "auxiliar", aprobadoPor: "director",
+    monto: 18900,
+    fecha: "2026-10-18",
+    requerida: "2026-10-28",
+    estatus: "rechazada",
+    solicitadoPor: "auxiliar",
+    aprobadoPor: "director",
     motivoRechazo: "No es un gasto prioritario; se pospone hasta el cierre del ejercicio.",
   },
   {
-    key: "mensajeria", tipo: "servicio", proveedorKey: "oficina", comprobante: "nota",
+    key: "mensajeria",
+    tipo: "servicio",
+    proveedorKey: "oficina",
+    comprobante: "nota",
     concepto: "Mensajería y paquetería de documentación",
-    monto: 1780, fecha: "2026-10-23", requerida: "2026-10-27", estatus: "pagada",
-    pagarCon: ID.cuentaCaja, solicitadoPor: "administrativo",
+    monto: 1780,
+    fecha: "2026-10-23",
+    requerida: "2026-10-27",
+    estatus: "pagada",
+    pagarCon: ID.cuentaCaja,
+    solicitadoPor: "administrativo",
     notas: "Envío de estimaciones y facturas a clientes.",
   },
 ];
@@ -4334,7 +5250,8 @@ async function seedGastosOficina() {
       cxp_id: cxp?.id ?? null,
       motivo_rechazo: def.motivoRechazo ?? null,
       solicitado_por: auth[def.solicitadoPor],
-      aprobado_por: def.estatus === "pendiente_aprobacion" ? null : auth[def.aprobadoPor ?? "administrativo"],
+      aprobado_por:
+        def.estatus === "pendiente_aprobacion" ? null : auth[def.aprobadoPor ?? "administrativo"],
       aprobado_at: def.estatus === "pendiente_aprobacion" ? null : at(def.fecha, 18, 0),
       created_at: at(def.fecha, 9, 0),
     });
@@ -4356,7 +5273,11 @@ async function seedGastosOficina() {
         origenId: gastoId,
         movimientos: [
           { tipo: "cargo", cuenta: "Gastos de administración", monto: def.monto },
-          { tipo: "abono", cuenta: def.pagarCon === ID.cuentaCaja ? "Caja fuerte" : "Bancos", monto: def.monto },
+          {
+            tipo: "abono",
+            cuenta: def.pagarCon === ID.cuentaCaja ? "Caja fuerte" : "Bancos",
+            monto: def.monto,
+          },
         ],
       });
     }
@@ -4366,8 +5287,12 @@ async function seedGastosOficina() {
   for (const a of asientos) await registrarAsiento(a);
 
   const total = gastos.reduce((s, g) => s + Number(g.monto), 0);
-  const pagado = gastos.filter((g) => g.estatus === "pagada").reduce((s, g) => s + Number(g.monto), 0);
-  log(`  Gastos de oficina ${money(total)} · pagados ${money(pagado)} · pendientes de aprobación ${gastos.filter((g) => g.estatus === "pendiente_aprobacion").length}.`);
+  const pagado = gastos
+    .filter((g) => g.estatus === "pagada")
+    .reduce((s, g) => s + Number(g.monto), 0);
+  log(
+    `  Gastos de oficina ${money(total)} · pagados ${money(pagado)} · pendientes de aprobación ${gastos.filter((g) => g.estatus === "pendiente_aprobacion").length}.`,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -4376,86 +5301,174 @@ async function seedGastosOficina() {
 
 const TAREAS_DEMO = [
   {
-    key: "A-T1", obraId: ID.obraA, asignado: "auxiliar", creado: "residente", semana: 1, dia: 0,
-    limiteDia: 4, titulo: "Revisar armado de acero de columnas eje B",
+    key: "A-T1",
+    obraId: ID.obraA,
+    asignado: "auxiliar",
+    creado: "residente",
+    semana: 1,
+    dia: 0,
+    limiteDia: 4,
+    titulo: "Revisar armado de acero de columnas eje B",
     descripcion: "Verificar separación, traslapes y recubrimiento antes del colado.",
-    estatus: "completada", completadaDia: 4,
+    estatus: "completada",
+    completadaDia: 4,
   },
   {
-    key: "A-T2", obraId: ID.obraA, asignado: "auxiliar", creado: "residente", semana: 2, dia: 0,
-    limiteDia: 5, titulo: "Solicitar cotización de impermeabilizante",
+    key: "A-T2",
+    obraId: ID.obraA,
+    asignado: "auxiliar",
+    creado: "residente",
+    semana: 2,
+    dia: 0,
+    limiteDia: 5,
+    titulo: "Solicitar cotización de impermeabilizante",
     descripcion: "Comparar al menos tres proveedores para la prueba de azotea.",
     estatus: "en_progreso",
   },
   {
-    key: "A-T3", obraId: ID.obraA, asignado: "residente", creado: "director", semana: 4, dia: 0,
-    limiteDia: 5, titulo: "Validar estimación semanal con dirección",
+    key: "A-T3",
+    obraId: ID.obraA,
+    asignado: "residente",
+    creado: "director",
+    semana: 4,
+    dia: 0,
+    limiteDia: 5,
+    titulo: "Validar estimación semanal con dirección",
     descripcion: "Revisar renglones ejecutados y soportes fotográficos antes del cierre.",
     estatus: "pendiente",
   },
   {
-    key: "A-T4", obraId: ID.obraA, asignado: "residente", creado: "supervisor", semana: 5, dia: 0,
-    limiteDia: 5, titulo: "Programar colado de losa nivel 2",
+    key: "A-T4",
+    obraId: ID.obraA,
+    asignado: "residente",
+    creado: "supervisor",
+    semana: 5,
+    dia: 0,
+    limiteDia: 5,
+    titulo: "Programar colado de losa nivel 2",
     descripcion: "Coordinar bomba, concreto y cuadrilla; confirmar clima y accesos.",
     estatus: "pendiente",
   },
   {
-    key: "A-T5", obraId: ID.obraA, asignado: "auxiliar", creado: "residente", semana: 3, dia: 1,
-    limiteDia: 5, titulo: "Actualizar planos as-built de instalación eléctrica",
+    key: "A-T5",
+    obraId: ID.obraA,
+    asignado: "auxiliar",
+    creado: "residente",
+    semana: 3,
+    dia: 1,
+    limiteDia: 5,
+    titulo: "Actualizar planos as-built de instalación eléctrica",
     descripcion: "Incorporar cambios de trayectorias aprobados en campo.",
     estatus: "en_progreso",
   },
   {
-    key: "A-T6", obraId: ID.obraA, asignado: "supervisor", creado: "director", semana: 0, dia: 1,
-    limiteDia: 4, titulo: "Cerrar permisos de acceso de contratistas",
+    key: "A-T6",
+    obraId: ID.obraA,
+    asignado: "supervisor",
+    creado: "director",
+    semana: 0,
+    dia: 1,
+    limiteDia: 4,
+    titulo: "Cerrar permisos de acceso de contratistas",
     descripcion: "Validar documentación de seguridad y vigencia de pólizas.",
-    estatus: "completada", completadaDia: 3,
+    estatus: "completada",
+    completadaDia: 3,
   },
   {
-    key: "B-T1", obraId: ID.obraB, asignado: "auxiliar", creado: "residente2", semana: 1, dia: 1,
-    limiteDia: 4, titulo: "Revisar trazo de ampliación de patio",
+    key: "B-T1",
+    obraId: ID.obraB,
+    asignado: "auxiliar",
+    creado: "residente2",
+    semana: 1,
+    dia: 1,
+    limiteDia: 4,
+    titulo: "Revisar trazo de ampliación de patio",
     descripcion: "Confirmar ejes y niveles contra plano topográfico.",
-    estatus: "completada", completadaDia: 3,
+    estatus: "completada",
+    completadaDia: 3,
   },
   {
-    key: "B-T2", obraId: ID.obraB, asignado: "residente2", creado: "supervisor", semana: 3, dia: 0,
-    limiteDia: 5, titulo: "Coordinar montaje de estructura metálica",
+    key: "B-T2",
+    obraId: ID.obraB,
+    asignado: "residente2",
+    creado: "supervisor",
+    semana: 3,
+    dia: 0,
+    limiteDia: 5,
+    titulo: "Coordinar montaje de estructura metálica",
     descripcion: "Alinear grúa, maniobristas y secuencia de montaje.",
     estatus: "en_progreso",
   },
   {
-    key: "B-T3", obraId: ID.obraB, asignado: "auxiliar", creado: "residente2", semana: 4, dia: 1,
-    limiteDia: 5, titulo: "Solicitar pruebas de laboratorio de concreto",
+    key: "B-T3",
+    obraId: ID.obraB,
+    asignado: "auxiliar",
+    creado: "residente2",
+    semana: 4,
+    dia: 1,
+    limiteDia: 5,
+    titulo: "Solicitar pruebas de laboratorio de concreto",
     descripcion: "Programar muestreo de cilindros para el colado de entrepiso.",
     estatus: "pendiente",
   },
   {
-    key: "B-T4", obraId: ID.obraB, asignado: "residente2", creado: "supervisor", semana: 5, dia: 0,
-    limiteDia: 5, titulo: "Validar recepción de acero de refuerzo",
+    key: "B-T4",
+    obraId: ID.obraB,
+    asignado: "residente2",
+    creado: "supervisor",
+    semana: 5,
+    dia: 0,
+    limiteDia: 5,
+    titulo: "Validar recepción de acero de refuerzo",
     descripcion: "Verificar diámetros, certificados y cantidad contra orden de compra.",
     estatus: "pendiente",
   },
   {
-    key: "B-T5", obraId: ID.obraB, asignado: "auxiliar", creado: "residente2", semana: 2, dia: 1,
-    limiteDia: 4, titulo: "Elaborar comparativo de renta de grúa",
+    key: "B-T5",
+    obraId: ID.obraB,
+    asignado: "auxiliar",
+    creado: "residente2",
+    semana: 2,
+    dia: 1,
+    limiteDia: 4,
+    titulo: "Elaborar comparativo de renta de grúa",
     descripcion: "Comparar tarifas, disponibilidad y alcance de tres proveedores.",
-    estatus: "completada", completadaDia: 4,
+    estatus: "completada",
+    completadaDia: 4,
   },
   {
-    key: "B-T6", obraId: ID.obraB, asignado: "supervisor", creado: "director", semana: 5, dia: 0,
-    limiteDia: 6, titulo: "Actualizar matriz de riesgos de obra",
+    key: "B-T6",
+    obraId: ID.obraB,
+    asignado: "supervisor",
+    creado: "director",
+    semana: 5,
+    dia: 0,
+    limiteDia: 6,
+    titulo: "Actualizar matriz de riesgos de obra",
     descripcion: "Incorporar riesgos de montaje y suministro de estructura.",
     estatus: "pendiente",
   },
   {
-    key: "B-T7", obraId: ID.obraB, asignado: "residente2", creado: "residente2", semana: 4, dia: 2,
-    limiteDia: 2, titulo: "Cancelar tarea duplicada de limpieza",
+    key: "B-T7",
+    obraId: ID.obraB,
+    asignado: "residente2",
+    creado: "residente2",
+    semana: 4,
+    dia: 2,
+    limiteDia: 2,
+    titulo: "Cancelar tarea duplicada de limpieza",
     descripcion: "La limpieza ya fue programada con el contratista de intendencia.",
     estatus: "cancelada",
   },
   {
-    key: "B-T8", obraId: ID.obraB, asignado: "residente2", creado: "director", semana: 5, dia: 1,
-    limiteDia: 5, titulo: "Revisar cierre de estimación de subcontrato",
+    key: "B-T8",
+    obraId: ID.obraB,
+    asignado: "residente2",
+    creado: "director",
+    semana: 5,
+    dia: 1,
+    limiteDia: 5,
+    titulo: "Revisar cierre de estimación de subcontrato",
     descripcion: "Validar cantidades y amortización de anticipo antes de autorizar.",
     estatus: "pendiente",
   },
@@ -4464,10 +5477,12 @@ const TAREAS_DEMO = [
 async function seedTareas() {
   log("→ Tareas de obra…");
 
-  const tareas = TAREAS_DEMO.map((t) => {
+  const prioridades = ["Media", "Alta", "Baja"];
+  const tareas = TAREAS_DEMO.map((t, indice) => {
     const created = weekDate(t.semana, t.dia);
     const limite = weekDate(t.semana, t.limiteDia);
-    const completada = t.estatus === "completada" ? at(weekDate(t.semana, t.completadaDia), 17, 0) : null;
+    const completada =
+      t.estatus === "completada" ? at(weekDate(t.semana, t.completadaDia), 17, 0) : null;
     return {
       id: uid(`tarea:${t.key}`),
       company_id: ID.company,
@@ -4476,7 +5491,8 @@ async function seedTareas() {
       descripcion: t.descripcion,
       asignado_a: auth[t.asignado],
       creado_por: auth[t.creado],
-      fecha_limite: limite,
+      fecha_limite: at(limite, 12, 0),
+      prioridad: prioridades[indice % prioridades.length],
       estatus: t.estatus,
       completada_at: completada,
       created_at: at(created, 9, 0),
@@ -4486,7 +5502,9 @@ async function seedTareas() {
 
   await insert("obra_tareas", tareas);
   const abiertas = tareas.filter((t) => ["pendiente", "en_progreso"].includes(t.estatus)).length;
-  log(`  Tareas ${tareas.length} · abiertas ${abiertas} · completadas ${tareas.filter((t) => t.estatus === "completada").length}.`);
+  log(
+    `  Tareas ${tareas.length} · abiertas ${abiertas} · completadas ${tareas.filter((t) => t.estatus === "completada").length}.`,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -4495,170 +5513,366 @@ async function seedTareas() {
 
 const NOTIFICACIONES_DEMO = [
   {
-    key: "n1", user: "director", obraId: ID.obraA, semana: 5, dia: 1, hora: 9, leida: false,
-    tipo: "gasto_obra_solicitado", titulo: "Gasto de obra por autorizar",
+    key: "n1",
+    user: "director",
+    obraId: ID.obraA,
+    semana: 5,
+    dia: 1,
+    hora: 9,
+    leida: false,
+    tipo: "gasto_obra_solicitado",
+    titulo: "Gasto de obra por autorizar",
     mensaje: "GD-2026-0004 · Reparación de herramienta menor y afilado de brocas · Torre A.",
     link: `/app/obras/${ID.obraA}/gastos-obra`,
   },
   {
-    key: "n2", user: "director", obraId: ID.obraB, semana: 5, dia: 1, hora: 8, leida: false,
-    tipo: "caja_chica_reembolso_solicitado", titulo: "Reembolso CC-2026-0008 solicitado",
+    key: "n2",
+    user: "director",
+    obraId: ID.obraB,
+    semana: 5,
+    dia: 1,
+    hora: 8,
+    leida: false,
+    tipo: "caja_chica_reembolso_solicitado",
+    titulo: "Reembolso CC-2026-0008 solicitado",
     mensaje: "El residente de la nave industrial solicita reembolso por gastos de la semana.",
     link: `/app/admin/caja-chica`,
   },
   {
-    key: "n3", user: "director", obraId: null, semana: 5, dia: 0, hora: 12, leida: false,
-    tipo: "gasto_oficina_solicitado", titulo: "Gastos de oficina pendientes",
+    key: "n3",
+    user: "director",
+    obraId: null,
+    semana: 5,
+    dia: 0,
+    hora: 12,
+    leida: false,
+    tipo: "gasto_oficina_solicitado",
+    titulo: "Gastos de oficina pendientes",
     mensaje: "Hay 2 solicitudes de oficina pendientes de aprobación por $6,300.00.",
     link: "/app/admin/gastos-oficina",
   },
   {
-    key: "n4", user: "director", obraId: ID.obraA, semana: 4, dia: 5, hora: 17, leida: true,
-    tipo: "destajo_estimacion_autorizada", titulo: "Estimación de destajo autorizada",
+    key: "n4",
+    user: "director",
+    obraId: ID.obraA,
+    semana: 4,
+    dia: 5,
+    hora: 17,
+    leida: true,
+    tipo: "destajo_estimacion_autorizada",
+    titulo: "Estimación de destajo autorizada",
     mensaje: "Se autorizó la estimación semanal del destajo de albañilería de la Torre A.",
     link: `/app/obras/${ID.obraA}/destajos`,
   },
   {
-    key: "n5", user: "director", obraId: ID.obraB, semana: 3, dia: 4, hora: 16, leida: true,
-    tipo: "renta_vencimiento", titulo: "Renta próxima a vencer",
+    key: "n5",
+    user: "director",
+    obraId: ID.obraB,
+    semana: 3,
+    dia: 4,
+    hora: 16,
+    leida: true,
+    tipo: "renta_vencimiento",
+    titulo: "Renta próxima a vencer",
     mensaje: "La renta de la grúa de la nave industrial requiere renovación esta semana.",
     link: `/app/obras/${ID.obraB}/rentas`,
   },
   {
-    key: "n6", user: "director", obraId: ID.obraA, semana: 2, dia: 2, hora: 10, leida: false,
-    tipo: "oc_autorizada", titulo: "OC autorizada",
+    key: "n6",
+    user: "director",
+    obraId: ID.obraA,
+    semana: 2,
+    dia: 2,
+    hora: 10,
+    leida: false,
+    tipo: "oc_autorizada",
+    titulo: "OC autorizada",
     mensaje: "La OC-A-2026-001 fue autorizada y enviada al proveedor de cemento.",
     link: `/app/obras/${ID.obraA}/requisiciones`,
   },
   {
-    key: "n7", user: "residente", obraId: ID.obraA, semana: 5, dia: 0, hora: 8, leida: false,
-    tipo: "tarea_asignada", titulo: "Nueva tarea: programar colado de losa",
+    key: "n7",
+    user: "residente",
+    obraId: ID.obraA,
+    semana: 5,
+    dia: 0,
+    hora: 8,
+    leida: false,
+    tipo: "tarea_asignada",
+    titulo: "Nueva tarea: programar colado de losa",
     mensaje: "El supervisor te asignó la coordinación del colado de la losa nivel 2.",
     link: `/app/obras/${ID.obraA}/tareas`,
   },
   {
-    key: "n8", user: "residente", obraId: ID.obraA, semana: 4, dia: 5, hora: 18, leida: false,
-    tipo: "caja_chica_reembolso_autorizado", titulo: "Reembolso en revisión",
+    key: "n8",
+    user: "residente",
+    obraId: ID.obraA,
+    semana: 4,
+    dia: 5,
+    hora: 18,
+    leida: false,
+    tipo: "caja_chica_reembolso_autorizado",
+    titulo: "Reembolso en revisión",
     mensaje: "Tu reembolso CC-2026-0003 fue recibido y está en revisión por supervisión.",
     link: `/app/obras/${ID.obraA}/caja-chica?tab=reembolsos`,
   },
   {
-    key: "n9", user: "residente", obraId: ID.obraA, semana: 4, dia: 4, hora: 11, leida: true,
-    tipo: "gasto_obra_pagado", titulo: "Gasto de obra pagado",
+    key: "n9",
+    user: "residente",
+    obraId: ID.obraA,
+    semana: 4,
+    dia: 4,
+    hora: 11,
+    leida: true,
+    tipo: "gasto_obra_pagado",
+    titulo: "Gasto de obra pagado",
     mensaje: "Se pagó GD-2026-0001 por la renta de la bomba de concreto.",
     link: `/app/obras/${ID.obraA}/gastos-obra`,
   },
   {
-    key: "n10", user: "residente", obraId: ID.obraA, semana: 3, dia: 1, hora: 9, leida: false,
-    tipo: "almacen_recepcion", titulo: "Recepción registrada en almacén",
+    key: "n10",
+    user: "residente",
+    obraId: ID.obraA,
+    semana: 3,
+    dia: 1,
+    hora: 9,
+    leida: false,
+    tipo: "almacen_recepcion",
+    titulo: "Recepción registrada en almacén",
     mensaje: "Se recibió material de la OC-A-2026-001 y se actualizó el inventario.",
     link: `/app/obras/${ID.obraA}/almacen`,
   },
   {
-    key: "n11", user: "residente", obraId: ID.obraA, semana: 2, dia: 3, hora: 15, leida: true,
-    tipo: "pago_registrado", titulo: "Pago de estimación de destajo",
+    key: "n11",
+    user: "residente",
+    obraId: ID.obraA,
+    semana: 2,
+    dia: 3,
+    hora: 15,
+    leida: true,
+    tipo: "pago_registrado",
+    titulo: "Pago de estimación de destajo",
     mensaje: "Se registró el pago de la estimación de destajo de la semana 2.",
     link: `/app/obras/${ID.obraA}/destajos`,
   },
   {
-    key: "n12", user: "residente2", obraId: ID.obraB, semana: 5, dia: 1, hora: 8, leida: false,
-    tipo: "tarea_asignada", titulo: "Nueva tarea: validar acero de refuerzo",
+    key: "n12",
+    user: "residente2",
+    obraId: ID.obraB,
+    semana: 5,
+    dia: 1,
+    hora: 8,
+    leida: false,
+    tipo: "tarea_asignada",
+    titulo: "Nueva tarea: validar acero de refuerzo",
     mensaje: "El supervisor te asignó la validación de la recepción de acero.",
     link: `/app/obras/${ID.obraB}/tareas`,
   },
   {
-    key: "n13", user: "residente2", obraId: ID.obraB, semana: 5, dia: 0, hora: 10, leida: false,
-    tipo: "gasto_obra_autorizado", titulo: "Gasto de obra autorizado",
+    key: "n13",
+    user: "residente2",
+    obraId: ID.obraB,
+    semana: 5,
+    dia: 0,
+    hora: 10,
+    leida: false,
+    tipo: "gasto_obra_autorizado",
+    titulo: "Gasto de obra autorizado",
     mensaje: "GD-2026-0007 · Montaje de estructura metálica fue autorizado.",
     link: `/app/obras/${ID.obraB}/gastos-obra`,
   },
   {
-    key: "n14", user: "residente2", obraId: ID.obraB, semana: 4, dia: 4, hora: 17, leida: true,
-    tipo: "caja_chica_reembolso_autorizado", titulo: "Reembolso enviado a administración",
+    key: "n14",
+    user: "residente2",
+    obraId: ID.obraB,
+    semana: 4,
+    dia: 4,
+    hora: 17,
+    leida: true,
+    tipo: "caja_chica_reembolso_autorizado",
+    titulo: "Reembolso enviado a administración",
     mensaje: "El reembolso CC-2026-0006 fue aprobado y enviado para reposición.",
     link: `/app/obras/${ID.obraB}/caja-chica?tab=reembolsos`,
   },
   {
-    key: "n15", user: "residente2", obraId: ID.obraB, semana: 3, dia: 2, hora: 12, leida: false,
-    tipo: "subcontrato_estimacion_cerrada", titulo: "Estimación de subcontrato cerrada",
+    key: "n15",
+    user: "residente2",
+    obraId: ID.obraB,
+    semana: 3,
+    dia: 2,
+    hora: 12,
+    leida: false,
+    tipo: "subcontrato_estimacion_cerrada",
+    titulo: "Estimación de subcontrato cerrada",
     mensaje: "La estimación del subcontrato de estructura está lista para autorización.",
     link: `/app/obras/${ID.obraB}/subcontratos`,
   },
   {
-    key: "n16", user: "residente2", obraId: ID.obraB, semana: 1, dia: 3, hora: 9, leida: true,
-    tipo: "almacen_recepcion", titulo: "Recepción de material",
+    key: "n16",
+    user: "residente2",
+    obraId: ID.obraB,
+    semana: 1,
+    dia: 3,
+    hora: 9,
+    leida: true,
+    tipo: "almacen_recepcion",
+    titulo: "Recepción de material",
     mensaje: "Se recibió cemento y agregados para el frente de cimentación.",
     link: `/app/obras/${ID.obraB}/almacen`,
   },
   {
-    key: "n17", user: "auxiliar", obraId: ID.obraA, semana: 5, dia: 2, hora: 9, leida: false,
-    tipo: "tarea_asignada", titulo: "Tarea en progreso",
+    key: "n17",
+    user: "auxiliar",
+    obraId: ID.obraA,
+    semana: 5,
+    dia: 2,
+    hora: 9,
+    leida: false,
+    tipo: "tarea_asignada",
+    titulo: "Tarea en progreso",
     mensaje: "Recuerda actualizar los planos as-built de instalación eléctrica.",
     link: `/app/obras/${ID.obraA}/tareas`,
   },
   {
-    key: "n18", user: "auxiliar", obraId: ID.obraA, semana: 4, dia: 1, hora: 10, leida: false,
-    tipo: "requisicion_aprobada", titulo: "Requisición aprobada",
+    key: "n18",
+    user: "auxiliar",
+    obraId: ID.obraA,
+    semana: 4,
+    dia: 1,
+    hora: 10,
+    leida: false,
+    tipo: "requisicion_aprobada",
+    titulo: "Requisición aprobada",
     mensaje: "La requisición REQ-A-2026-002 pasó a cotización.",
     link: `/app/obras/${ID.obraA}/requisiciones`,
   },
   {
-    key: "n19", user: "auxiliar", obraId: ID.obraB, semana: 5, dia: 1, hora: 11, leida: true,
-    tipo: "gasto_oficina_solicitado", titulo: "Gasto de oficina enviado",
+    key: "n19",
+    user: "auxiliar",
+    obraId: ID.obraB,
+    semana: 5,
+    dia: 1,
+    hora: 11,
+    leida: true,
+    tipo: "gasto_oficina_solicitado",
+    titulo: "Gasto de oficina enviado",
     mensaje: "Tu solicitud de papelería fue enviada para aprobación.",
     link: "/app/admin/gastos-oficina",
   },
   {
-    key: "n20", user: "auxiliar", obraId: ID.obraB, semana: 3, dia: 3, hora: 16, leida: true,
-    tipo: "vale_gasolina_solicitado", titulo: "Vale de gasolina entregado",
+    key: "n20",
+    user: "auxiliar",
+    obraId: ID.obraB,
+    semana: 3,
+    dia: 3,
+    hora: 16,
+    leida: true,
+    tipo: "vale_gasolina_solicitado",
+    titulo: "Vale de gasolina entregado",
     mensaje: "El vale VG-2026-0010 fue entregado y está pendiente de comprobación.",
     link: `/app/obras/${ID.obraB}/gasolinas`,
   },
   {
-    key: "n21", user: "administrativo", obraId: null, semana: 5, dia: 1, hora: 8, leida: false,
-    tipo: "caja_chica_reembolso_solicitado", titulo: "Reembolsos por reponer",
+    key: "n21",
+    user: "administrativo",
+    obraId: null,
+    semana: 5,
+    dia: 1,
+    hora: 8,
+    leida: false,
+    tipo: "caja_chica_reembolso_solicitado",
+    titulo: "Reembolsos por reponer",
     mensaje: "Hay 2 reembolsos aprobados por $24,640.00 listos para reposición.",
     link: "/app/admin/caja-chica",
   },
   {
-    key: "n22", user: "administrativo", obraId: null, semana: 5, dia: 0, hora: 9, leida: false,
-    tipo: "gasto_oficina_solicitado", titulo: "Gastos de oficina por aprobar",
+    key: "n22",
+    user: "administrativo",
+    obraId: null,
+    semana: 5,
+    dia: 0,
+    hora: 9,
+    leida: false,
+    tipo: "gasto_oficina_solicitado",
+    titulo: "Gastos de oficina por aprobar",
     mensaje: "Hay solicitudes de papelería y cafetería pendientes de revisión.",
     link: "/app/admin/gastos-oficina",
   },
   {
-    key: "n23", user: "administrativo", obraId: ID.obraA, semana: 4, dia: 5, hora: 17, leida: true,
-    tipo: "pago_registrado", titulo: "Pago de nómina registrado",
+    key: "n23",
+    user: "administrativo",
+    obraId: ID.obraA,
+    semana: 4,
+    dia: 5,
+    hora: 17,
+    leida: true,
+    tipo: "pago_registrado",
+    titulo: "Pago de nómina registrado",
     mensaje: "Se registró el pago de la nómina de la Torre A de la semana 4.",
     link: `/app/obras/${ID.obraA}/nominas`,
   },
   {
-    key: "n24", user: "administrativo", obraId: ID.obraB, semana: 3, dia: 2, hora: 12, leida: false,
-    tipo: "oc_pendiente", titulo: "OC pendiente de pago",
+    key: "n24",
+    user: "administrativo",
+    obraId: ID.obraB,
+    semana: 3,
+    dia: 2,
+    hora: 12,
+    leida: false,
+    tipo: "oc_pendiente",
+    titulo: "OC pendiente de pago",
     mensaje: "La OC-B-2026-001 está recibida y pendiente de conciliación.",
     link: `/app/obras/${ID.obraB}/requisiciones`,
   },
   {
-    key: "n25", user: "supervisor", obraId: ID.obraA, semana: 5, dia: 0, hora: 8, leida: false,
-    tipo: "gasto_obra_solicitado", titulo: "Gasto de obra por autorizar",
+    key: "n25",
+    user: "supervisor",
+    obraId: ID.obraA,
+    semana: 5,
+    dia: 0,
+    hora: 8,
+    leida: false,
+    tipo: "gasto_obra_solicitado",
+    titulo: "Gasto de obra por autorizar",
     mensaje: "GD-2026-0004 · Reparación de herramienta menor requiere tu autorización.",
     link: `/app/obras/${ID.obraA}/gastos-obra`,
   },
   {
-    key: "n26", user: "supervisor", obraId: ID.obraB, semana: 5, dia: 1, hora: 9, leida: false,
-    tipo: "caja_chica_fondo_solicitado", titulo: "Fondo de caja chica por autorizar",
+    key: "n26",
+    user: "supervisor",
+    obraId: ID.obraB,
+    semana: 5,
+    dia: 1,
+    hora: 9,
+    leida: false,
+    tipo: "caja_chica_fondo_solicitado",
+    titulo: "Fondo de caja chica por autorizar",
     mensaje: "El residente de la nave industrial solicita reposición de fondo.",
     link: `/app/obras/${ID.obraB}/caja-chica?tab=fondos`,
   },
   {
-    key: "n27", user: "supervisor", obraId: ID.obraA, semana: 4, dia: 5, hora: 16, leida: true,
-    tipo: "destajo_estimacion_cerrada", titulo: "Estimación de destajo cerrada",
+    key: "n27",
+    user: "supervisor",
+    obraId: ID.obraA,
+    semana: 4,
+    dia: 5,
+    hora: 16,
+    leida: true,
+    tipo: "destajo_estimacion_cerrada",
+    titulo: "Estimación de destajo cerrada",
     mensaje: "La estimación de albañilería de la semana 4 está lista para revisión.",
     link: `/app/obras/${ID.obraA}/destajos`,
   },
   {
-    key: "n28", user: "supervisor", obraId: ID.obraB, semana: 3, dia: 1, hora: 10, leida: false,
-    tipo: "subcontrato_estimacion_cerrada", titulo: "Estimación de subcontrato cerrada",
+    key: "n28",
+    user: "supervisor",
+    obraId: ID.obraB,
+    semana: 3,
+    dia: 1,
+    hora: 10,
+    leida: false,
+    tipo: "subcontrato_estimacion_cerrada",
+    titulo: "Estimación de subcontrato cerrada",
     mensaje: "La estimación de estructura metálica requiere validación de cantidades.",
     link: `/app/obras/${ID.obraB}/subcontratos`,
   },
@@ -4709,12 +5923,32 @@ async function imprimirResumen() {
   }
 
   const tablas = [
-    "companies", "profiles", "user_roles", "obras", "terceros", "trabajadores",
-    "insumos", "requisiciones", "cotizacion_solicitudes", "ordenes_compra", "almacen_semanas",
-    "obra_estimaciones", "obra_nominas", "obra_destajos", "obra_subcontratos",
-    "obra_rentas", "vales_gasolina", "caja_chica_reembolsos", "caja_chica_gastos",
-    "obra_gastos_directos", "gastos_oficina", "obra_tareas", "notificaciones",
-    "cuentas_por_pagar", "pagos", "asientos_contables",
+    "companies",
+    "profiles",
+    "user_roles",
+    "obras",
+    "terceros",
+    "trabajadores",
+    "insumos",
+    "requisiciones",
+    "cotizacion_solicitudes",
+    "ordenes_compra",
+    "almacen_semanas",
+    "obra_estimaciones",
+    "obra_nominas",
+    "obra_destajos",
+    "obra_subcontratos",
+    "obra_rentas",
+    "vales_gasolina",
+    "caja_chica_reembolsos",
+    "caja_chica_gastos",
+    "obra_gastos_directos",
+    "gastos_oficina",
+    "obra_tareas",
+    "notificaciones",
+    "cuentas_por_pagar",
+    "pagos",
+    "asientos_contables",
   ];
   const conteos = await Promise.all(tablas.map((t) => contar(t)));
   log(`  Registros: ${tablas.map((t, i) => `${t}=${conteos[i]}`).join(" · ")}`);
@@ -4816,4 +6050,3 @@ if (supabase) {
     process.exitCode = 1;
   });
 }
-
