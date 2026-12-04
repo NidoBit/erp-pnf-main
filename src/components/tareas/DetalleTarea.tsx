@@ -16,11 +16,12 @@ import {
   type TareaEstatus,
 } from "@/lib/api-client/tareas.functions";
 import { formatDateTime } from "@/lib/format";
-import { abierta, estatusTarea, fechaTarea } from "@/lib/tareas";
+import { abierta, estatusTarea, etiquetaRecurrencia, fechaTarea } from "@/lib/tareas";
 import { useConfirm } from "@/hooks/useConfirm";
 import { toast } from "@/lib/toast";
 import { useEffectiveIsDirector, useAuthStore } from "@/stores/auth";
 import { refrescarTareas } from "./refrescarTareas";
+import { AdjuntosTarea } from "./AdjuntosTarea";
 
 async function prepararFoto(archivo: File) {
   if (!["image/jpeg", "image/png", "image/webp"].includes(archivo.type))
@@ -158,6 +159,16 @@ export function DetalleTarea({
             {formatDateTime(tarea.created_at)}
           </p>
           <p>{tarea.prioridad ? `Prioridad: ${tarea.prioridad}` : "Sin prioridad"}</p>
+          {tarea.es_recurrente && (
+            <p className="text-muted-foreground">
+              Recurrencia: {etiquetaRecurrencia(tarea.recurrencia_dia, tarea.recurrencia_hora) ?? "Activa"}
+            </p>
+          )}
+          {tarea.requiere_evidencia && (
+            <p className="text-amber-700 dark:text-amber-400">
+              Requiere archivo de evidencia para completarse
+            </p>
+          )}
           {tarea.completada_at && <p>Completada el {formatDateTime(tarea.completada_at)}</p>}
         </div>
         {!soloConsulta && (
@@ -179,7 +190,11 @@ export function DetalleTarea({
                 </div>
                 {captura === "completada" && (
                   <div>
-                    <Label htmlFor="tarea-foto">Foto de cierre (opcional)</Label>
+                    <Label htmlFor="tarea-foto">
+                      {tarea.requiere_evidencia
+                        ? "Archivo de evidencia * (obligatorio)"
+                        : "Foto de cierre (opcional)"}
+                    </Label>
                     <Input
                       id="tarea-foto"
                       type="file"
@@ -199,7 +214,10 @@ export function DetalleTarea({
                   >
                     Volver
                   </Button>
-                  <Button onClick={() => cambio.mutate(captura)}>
+                  <Button
+                    onClick={() => cambio.mutate(captura)}
+                    disabled={captura === "completada" && Boolean(tarea.requiere_evidencia) && !archivo}
+                  >
                     {cambio.isPending
                       ? "Guardando…"
                       : captura === "cancelada"
@@ -237,6 +255,10 @@ export function DetalleTarea({
             )}
           </fieldset>
         )}
+        <section className="border-t pt-3">
+          <h2 className="font-semibold">Adjuntos</h2>
+          <AdjuntosTarea tareaId={tarea.id} companyId={tarea.company_id} editable={!soloConsulta} />
+        </section>
         <section className="border-t pt-3">
           <h2 className="font-semibold">Historial</h2>
           {historial.isLoading ? (

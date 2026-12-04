@@ -41,8 +41,8 @@ export function NotificacionesBell() {
     if (!("Notification" in window)) return;
     const permission = await Notification.requestPermission();
     setBrowserPermission(permission);
-    if (permission === "granted") toast.success("Avisos de Chrome activados");
-    else toast.info("No se concedió permiso para mostrar avisos");
+    if (permission === "granted") toast.success("Notificaciones activadas");
+    else toast.info("No se concedió permiso para mostrar notificaciones");
   };
 
   const q = useQuery({

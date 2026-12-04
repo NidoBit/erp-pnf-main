@@ -78,7 +78,14 @@ it("la visibilidad sigue al responsable al crear y reasignar una tarea de la mis
   const supervisor = await signInDemo(DEMO_USERS.supervisor);
   const obraId = DEMO_OBRAS.residencial;
   const titulo = "Prueba de asignación " + crypto.randomUUID();
-  const guardar = { obraId, titulo, asignado_a: supervisor.userId };
+  const fecha_limite = new Date(Date.now() + 86_400_000).toISOString();
+  const guardar = {
+    obraId,
+    titulo,
+    asignado_a: supervisor.userId,
+    fecha_limite,
+    prioridad: "Media",
+  };
   const lista = async (token: string) => {
     const result = await rpc<Tarea[]>("api/tareas.functions.listTareasObra", { obraId }, token);
     expect(result.ok, result.error ?? undefined).toBe(true);
@@ -87,7 +94,7 @@ it("la visibilidad sigue al responsable al crear y reasignar una tarea de la mis
   try {
     const creada = await rpc<{ id: string }>(
       "api/tareas.functions.crearTarea",
-      { ...guardar, prioridad: "Media" },
+      guardar,
       residente.token,
     );
     expect(creada.ok, creada.error ?? undefined).toBe(true);

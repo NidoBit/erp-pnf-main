@@ -21,42 +21,46 @@ test.afterEach(async () => {
   expect(tarea.error ?? aviso.error).toBeNull();
 });
 
-test("la prioridad es opcional y se puede cambiar o quitar", async ({ page }) => {
+test("la fecha con hora y la prioridad son obligatorias y se pueden cambiar", async ({ page }) => {
   test.setTimeout(150000);
   await login(page, DEMO_USERS.director);
   await page.goto(`/app/obras/${DEMO_OBRAS.ampliacion}/tareas`);
   await page.getByRole("button", { name: "Nueva tarea", exact: true }).click();
-  const prioridad = page.getByRole("combobox", { name: "Prioridad", exact: true });
-  await expect(prioridad).toHaveText("Sin prioridad");
+  const prioridad = page.getByRole("combobox", { name: "Prioridad *", exact: true });
+  const fecha = page.getByLabel("Fecha y hora límite *", { exact: true });
+  const crear = page.getByRole("button", { name: "Crear tarea", exact: true });
+  await expect(prioridad).toHaveText("Selecciona una prioridad");
+  await expect(crear).toBeDisabled();
   await page.getByLabel("Título *", { exact: true }).fill(nombre);
+  await expect(crear).toBeDisabled();
   await prioridad.click();
   await page.getByRole("option", { name: "Alta", exact: true }).click();
-  await page.getByRole("button", { name: "Crear tarea", exact: true }).click();
+  await expect(crear).toBeDisabled();
+  await fecha.fill("2026-12-31T10:30");
+  await crear.click();
 
   const abrir = page.getByRole("button", { name: nombre, exact: true });
   const fila = page.getByRole("row").filter({ has: abrir });
   await expect(page.getByRole("columnheader", { name: "Prioridad", exact: true })).toBeVisible();
-  let anterior = "Alta";
-  for (const nueva of ["Media", "Baja", "Sin prioridad"]) {
-    await expect(fila.getByRole("cell", { name: anterior, exact: true })).toBeVisible();
-    await abrir.click();
-    await page.getByRole("button", { name: "Editar tarea", exact: true }).click();
-    await expect(prioridad).toHaveText(anterior);
-    await prioridad.click();
-    await page.getByRole("option", { name: nueva, exact: true }).click();
-    await page.getByRole("button", { name: "Guardar cambios", exact: true }).click();
-    anterior = nueva;
-  }
-  await expect(fila.getByRole("cell", { name: "Sin prioridad", exact: true })).toBeVisible();
+  await expect(fila.getByRole("cell", { name: "Alta", exact: true })).toBeVisible();
   await abrir.click();
-  await expect(page.getByRole("dialog").getByText("Sin prioridad", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Editar tarea", exact: true }).click();
+  await expect(prioridad).toHaveText("Alta");
+  await expect(fecha).toHaveValue("2026-12-31T10:30");
+  await prioridad.click();
+  await page.getByRole("option", { name: "Media", exact: true }).click();
+  await page.getByRole("button", { name: "Guardar cambios", exact: true }).click();
+  await expect(fila.getByRole("cell", { name: "Media", exact: true })).toBeVisible();
   const registro = await adminClient()
     .from("obra_tareas")
-    .select("prioridad")
+    .select("prioridad,fecha_limite")
     .eq("obra_id", DEMO_OBRAS.ampliacion)
     .eq("titulo", nombre)
     .single();
-  expect(registro.data).toEqual({ prioridad: null });
+  expect(registro.data?.prioridad).toBe("Media");
+  expect(new Date(registro.data!.fecha_limite!).getTime()).toBe(
+    new Date("2026-12-31T10:30:00-06:00").getTime(),
+  );
 });
 
 test("una tarea conserva la evidencia al reabrir y requiere confirmación para borrarse", async ({
@@ -68,6 +72,9 @@ test("una tarea conserva la evidencia al reabrir y requiere confirmación para b
   await page.goto(url);
   await page.getByRole("button", { name: "Nueva tarea", exact: true }).click();
   await page.getByLabel("Título *", { exact: true }).fill(nombre);
+  await page.getByRole("combobox", { name: "Prioridad *", exact: true }).click();
+  await page.getByRole("option", { name: "Media", exact: true }).click();
+  await page.getByLabel("Fecha y hora límite *", { exact: true }).fill("2026-12-31T09:00");
   await page.getByRole("button", { name: "Crear tarea", exact: true }).click();
   const fila = page
     .getByRole("row")
@@ -76,7 +83,7 @@ test("una tarea conserva la evidencia al reabrir y requiere confirmación para b
   await abrir();
   await page.getByRole("button", { name: "Editar tarea", exact: true }).click();
   await page.getByLabel("Descripción", { exact: true }).fill("Confirmar con almacén.");
-  await page.getByLabel("Fecha límite", { exact: true }).fill("2024-01-01");
+  await page.getByLabel("Fecha y hora límite *", { exact: true }).fill("2024-01-01T09:00");
   await page.getByRole("combobox", { name: "Asignar a *" }).click();
   await page
     .getByRole("option", { name: /residente/i })

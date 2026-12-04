@@ -3838,6 +3838,48 @@ export type Database = {
           },
         ]
       }
+      obra_tarea_adjuntos: {
+        Row: {
+          company_id: string
+          creado_por: string
+          created_at: string
+          id: string
+          nombre: string
+          path: string
+          tamano: number
+          tarea_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          company_id: string
+          creado_por?: string
+          created_at?: string
+          id?: string
+          nombre: string
+          path: string
+          tamano: number
+          tarea_id: string
+        }
+        Update: {
+          company_id?: string
+          creado_por?: string
+          created_at?: string
+          id?: string
+          nombre?: string
+          path?: string
+          tamano?: number
+          tarea_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "obra_tarea_adjuntos_tarea_id_fkey"
+            columns: ["tarea_id"]
+            isOneToOne: false
+            referencedRelation: "obra_tareas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       obra_tareas: {
         Row: {
           prioridad: Database["public"]["Enums"]["tarea_prioridad"] | null
@@ -4890,6 +4932,10 @@ export type Database = {
           nombre: string
           roles: string
         }[]
+      }
+      tarea_adjunto_empresa: {
+        Args: { _tarea: string }
+        Returns: string | null
       }
       tarea_cambiar_estatus: {
         Args: {

@@ -2,15 +2,25 @@ import { createServerFn, type ServerFnContext } from "@/lib/server-fn";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Tables } from "@/integrations/supabase/types";
-import { prioridadesTarea } from "@/lib/tareas";
+import {
+  prioridadesTarea,
+  archivoTareaPermitido,
+  bucketAdjuntosTarea,
+  maxAdjuntoTarea,
+} from "@/lib/tareas";
 
 const estados = ["pendiente", "en_progreso", "completada", "cancelada"] as const;
 export type TareaEstatus = (typeof estados)[number];
+export type AdjuntoTarea = Tables<"obra_tarea_adjuntos">;
 export type Tarea = Omit<Tables<"obra_tareas">, "estatus"> & {
   estatus: TareaEstatus;
   asignado_nombre: string | null;
   creado_por_nombre: string | null;
   obra_nombre: string | null;
+  requiere_evidencia?: boolean;
+  es_recurrente?: boolean;
+  recurrencia_dia?: number | null;
+  recurrencia_hora?: string | null;
 };
 const obra = z.object({ obraId: z.string().uuid() });
 const registro = z.object({ id: z.string().uuid() });
@@ -19,8 +29,21 @@ const campos = obra.extend({
   titulo: z.string().trim().min(1).max(255),
   descripcion: z.string().trim().max(2000).nullish(),
   asignado_a: z.string().uuid(),
-  fecha_limite: z.string().date().nullish(),
-  prioridad: z.enum(prioridadesTarea).nullish(),
+  fecha_limite: z.string().datetime({ offset: true }),
+  prioridad: z.enum(prioridadesTarea),
+  requiere_evidencia: z.boolean().default(false),
+  es_recurrente: z.boolean().default(false),
+  recurrencia_dia: z.number().int().min(0).max(6).nullish(),
+  recurrencia_hora: z
+    .string()
+    .regex(/^\d{2}:\d{2}(:\d{2})?$/)
+    .nullish(),
+});
+const adjunto = z.object({
+  tareaId: z.string().uuid(),
+  nombre: z.string().trim().min(1).max(255),
+  path: z.string().trim().min(1).max(500),
+  tamano: z.number().int().positive().max(maxAdjuntoTarea),
 });
 
 async function listar(
@@ -111,6 +134,19 @@ export const listResponsablesTarea = createServerFn({ method: "POST" })
     return respuesta.data;
   });
 
+export const getFechaFinObra = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(obra)
+  .handler(async ({ context, data }) => {
+    const { data: row, error } = await context.supabase
+      .from("obras")
+      .select("fecha_terminacion")
+      .eq("id", data.obraId)
+      .single();
+    if (error) throw new Error(error.message);
+    return row?.fecha_terminacion ?? null;
+  });
+
 async function guardarTarea(
   { supabase }: ServerFnContext,
   data: z.infer<typeof campos> & Partial<z.infer<typeof version>>,
@@ -122,9 +158,13 @@ async function guardarTarea(
     _descripcion: data.descripcion ?? undefined,
     _fecha: data.fecha_limite ?? undefined,
     _prioridad: data.prioridad,
+    _requiere_evidencia: data.requiere_evidencia,
+    _es_recurrente: data.es_recurrente,
+    _recurrencia_dia: data.es_recurrente ? (data.recurrencia_dia ?? undefined) : undefined,
+    _recurrencia_hora: data.es_recurrente ? (data.recurrencia_hora ?? undefined) : undefined,
     _id: data.id,
     _version: data.version,
-  });
+  } as never);
   if (error) throw new Error(error.message);
   return { id };
 }
@@ -191,10 +231,95 @@ export const fotoHistorialTarea = createServerFn({ method: "POST" })
     return respuesta.data.foto;
   });
 
+export const listAdjuntosTarea = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(registro)
+  .handler(async ({ context, data }) => {
+    const respuesta = await context.supabase
+      .from("obra_tarea_adjuntos")
+      .select("id,nombre,path,tamano,creado_por,created_at")
+      .eq("tarea_id", data.id)
+      .order("created_at")
+      .order("id");
+    if (respuesta.error) throw new Error(respuesta.error.message);
+    return respuesta.data;
+  });
+
+export const registrarAdjuntoTarea = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(adjunto)
+  .handler(async ({ context, data }) => {
+    const destino = await context.supabase.rpc("tarea_adjunto_empresa", {
+      _tarea: data.tareaId,
+    });
+    if (destino.error) throw new Error(destino.error.message);
+    if (!destino.data) throw new Error("La tarea ya no está disponible");
+    if (!data.path.startsWith(`${destino.data}/${data.tareaId}/`)) {
+      throw new Error("La ruta del archivo no corresponde a la tarea");
+    }
+    if (!archivoTareaPermitido({ name: data.path, type: "" })) {
+      throw new Error("Solo se permiten archivos Excel, Word, PowerPoint, PDF, XML e imágenes");
+    }
+    const { data: fila, error } = await context.supabase
+      .from("obra_tarea_adjuntos")
+      .insert({
+        company_id: destino.data,
+        tarea_id: data.tareaId,
+        nombre: data.nombre,
+        path: data.path,
+        tamano: data.tamano,
+        creado_por: context.userId,
+      })
+      .select("id")
+      .single();
+    if (error) throw new Error(error.message);
+    return fila;
+  });
+
+export const eliminarAdjuntoTarea = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(registro)
+  .handler(async ({ context, data }) => {
+    const adjuntoActual = await context.supabase
+      .from("obra_tarea_adjuntos")
+      .select("id,path")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (adjuntoActual.error) throw new Error(adjuntoActual.error.message);
+    if (!adjuntoActual.data) throw new Error("El adjunto ya no está disponible");
+    const borrado = await context.supabase.storage
+      .from(bucketAdjuntosTarea)
+      .remove([adjuntoActual.data.path]);
+    if (borrado.error) throw new Error(borrado.error.message);
+    const { error } = await context.supabase.from("obra_tarea_adjuntos").delete().eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
 export const eliminarTarea = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(version)
   .handler(async ({ context, data }) => {
+    const adjuntos = await context.supabase
+      .from("obra_tarea_adjuntos")
+      .select("path")
+      .eq("tarea_id", data.id);
+    if (adjuntos.error) throw new Error(adjuntos.error.message);
+    const actual = await context.supabase
+      .from("obra_tareas")
+      .select("id")
+      .eq("id", data.id)
+      .eq("updated_at", data.version)
+      .maybeSingle();
+    if (actual.error) throw new Error(actual.error.message);
+    if (!actual.data) throw new Error("La tarea cambió o no tienes permiso para eliminarla.");
+    // Se borran antes que la tarea: la política de Storage exige que siga existiendo.
+    if (adjuntos.data.length) {
+      const borrado = await context.supabase.storage
+        .from(bucketAdjuntosTarea)
+        .remove(adjuntos.data.map(({ path }) => path));
+      if (borrado.error) throw new Error(borrado.error.message);
+    }
     const respuesta = await context.supabase
       .from("obra_tareas")
       .delete()

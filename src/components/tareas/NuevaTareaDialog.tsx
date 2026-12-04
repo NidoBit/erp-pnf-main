@@ -1,17 +1,21 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useServerFn } from "@/lib/server-fn/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/lib/toast";
-import { prioridadesTarea } from "@/lib/tareas";
+import { diasSemanaTarea, prioridadesTarea, valorFechaHora } from "@/lib/tareas";
+import { useAuthStore } from "@/stores/auth";
 import {
   crearTarea,
   editarTarea,
+  getFechaFinObra,
   listResponsablesTarea,
   type Tarea,
 } from "@/lib/api-client/tareas.functions";
 import { refrescarTareas } from "./refrescarTareas";
+import { SelectorArchivosTarea } from "./SelectorArchivosTarea";
+import { subirAdjuntoTarea } from "./adjuntos";
 import {
   Dialog,
   DialogContent,
@@ -23,6 +27,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select,
   SelectContent,
@@ -42,8 +47,16 @@ interface Props {
 export function NuevaTareaDialog({ obraId, open, onOpenChange, defaultAsignado, tarea }: Props) {
   const fieldId = useId();
   const qc = useQueryClient();
+  const companyId = useAuthStore((s) => s.profile?.company_id ?? null);
   const fetchUsers = useServerFn(listResponsablesTarea);
+  const fetchFechaFinObra = useServerFn(getFechaFinObra);
   const crear = useServerFn(crearTarea);
+
+  const { data: fechaFinObra } = useQuery({
+    queryKey: ["obra-fecha-fin", obraId],
+    queryFn: () => fetchFechaFinObra({ data: { obraId } }),
+    enabled: open,
+  });
 
   const {
     data: users,
@@ -58,32 +71,85 @@ export function NuevaTareaDialog({ obraId, open, onOpenChange, defaultAsignado, 
   const [titulo, setTitulo] = useState(tarea?.titulo ?? "");
   const [descripcion, setDescripcion] = useState(tarea?.descripcion ?? "");
   const [asignado, setAsignado] = useState(tarea?.asignado_a ?? defaultAsignado ?? "");
-  const [fechaLimite, setFechaLimite] = useState(tarea?.fecha_limite ?? "");
+  const [fechaLimite, setFechaLimite] = useState(valorFechaHora(tarea?.fecha_limite ?? null));
   const [prioridad, setPrioridad] = useState<Tarea["prioridad"]>(tarea?.prioridad ?? null);
+  const [requiereEvidencia, setRequiereEvidencia] = useState(tarea?.requiere_evidencia ?? false);
+  const [esRecurrente, setEsRecurrente] = useState(tarea?.es_recurrente ?? false);
+  const [recurrenciaDia, setRecurrenciaDia] = useState<number | null>(
+    tarea?.recurrencia_dia ?? null,
+  );
+  const [recurrenciaHora, setRecurrenciaHora] = useState(
+    tarea?.recurrencia_hora ? tarea.recurrencia_hora.slice(0, 5) : "",
+  );
+  const [archivos, setArchivos] = useState<File[]>([]);
   const elegible = users?.some((u) => u.id === asignado);
 
+  useEffect(() => {
+    if (esRecurrente && !fechaLimite && fechaFinObra) {
+      setFechaLimite(
+        fechaFinObra.includes("T")
+          ? valorFechaHora(fechaFinObra)
+          : `${fechaFinObra.slice(0, 10)}T23:59`,
+      );
+    }
+  }, [esRecurrente, fechaFinObra, fechaLimite]);
+
+  function limpiarArchivos() {
+    setArchivos([]);
+  }
+
   const m = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
+      if (!fechaLimite) throw new Error("Selecciona la fecha y hora límite");
+      if (!prioridad) throw new Error("Selecciona una prioridad");
+      if (esRecurrente && (recurrenciaDia === null || !recurrenciaHora)) {
+        throw new Error("Selecciona el día y la hora para la tarea recurrente");
+      }
       const data = {
         obraId,
         titulo: titulo.trim(),
         descripcion: descripcion.trim() || null,
         asignado_a: asignado,
-        fecha_limite: fechaLimite || null,
+        fecha_limite: new Date(fechaLimite).toISOString(),
         prioridad,
+        requiere_evidencia: requiereEvidencia,
+        es_recurrente: esRecurrente,
+        recurrencia_dia: esRecurrente ? recurrenciaDia : null,
+        recurrencia_hora: esRecurrente ? recurrenciaHora : null,
       };
-      return tarea
-        ? editarTarea({ data: { ...data, id: tarea.id, version: tarea.updated_at } })
-        : crear({ data });
+      const guardada = tarea
+        ? await editarTarea({ data: { ...data, id: tarea.id, version: tarea.updated_at } })
+        : await crear({ data });
+      const empresa = tarea?.company_id ?? companyId;
+      const fallidos: string[] = [];
+      for (const archivo of archivos) {
+        if (!empresa) {
+          fallidos.push(archivo.name);
+          continue;
+        }
+        try {
+          await subirAdjuntoTarea({ archivo, companyId: empresa, tareaId: guardada.id });
+        } catch {
+          fallidos.push(archivo.name);
+        }
+      }
+      return { id: guardada.id, fallidos };
     },
-    onSuccess: () => {
+    onSuccess: ({ id, fallidos }) => {
       toast.success(tarea ? "Cambios guardados" : "Tarea creada");
+      if (fallidos.length) toast.error(`No se pudieron subir: ${fallidos.join(", ")}`);
+      qc.invalidateQueries({ queryKey: ["adjuntos-tarea", id] });
       refrescarTareas(qc, obraId);
       setTitulo("");
       setDescripcion("");
       setFechaLimite("");
       setPrioridad(null);
+      setRequiereEvidencia(false);
+      setEsRecurrente(false);
+      setRecurrenciaDia(null);
+      setRecurrenciaHora("");
       setAsignado(defaultAsignado ?? "");
+      limpiarArchivos();
       onOpenChange(false);
     },
     onError: (e) => {
@@ -93,7 +159,13 @@ export function NuevaTareaDialog({ obraId, open, onOpenChange, defaultAsignado, 
   });
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(abierto) => {
+        if (!abierto) limpiarArchivos();
+        onOpenChange(abierto);
+      }}
+    >
       <DialogContent className="!h-auto !max-w-lg">
         <DialogHeader>
           <DialogTitle>{tarea ? "Editar tarea" : "Nueva tarea"}</DialogTitle>
@@ -141,18 +213,17 @@ export function NuevaTareaDialog({ obraId, open, onOpenChange, defaultAsignado, 
             )}
           </div>
           <div>
-            <Label htmlFor={`${fieldId}-prioridad`}>Prioridad</Label>
+            <Label htmlFor={`${fieldId}-prioridad`}>Prioridad *</Label>
             <Select
-              value={prioridad ?? "ninguna"}
+              value={prioridad ?? undefined}
               onValueChange={(valor) =>
                 setPrioridad(prioridadesTarea.find((p) => p === valor) ?? null)
               }
             >
               <SelectTrigger id={`${fieldId}-prioridad`}>
-                <SelectValue />
+                <SelectValue placeholder="Selecciona una prioridad" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="ninguna">Sin prioridad</SelectItem>
                 {prioridadesTarea.map((p) => (
                   <SelectItem key={p} value={p}>
                     {p}
@@ -162,20 +233,92 @@ export function NuevaTareaDialog({ obraId, open, onOpenChange, defaultAsignado, 
             </Select>
           </div>
           <div>
-            <Label htmlFor={`${fieldId}-fecha`}>Fecha límite</Label>
+            <Label htmlFor={`${fieldId}-fecha`}>Fecha y hora límite *</Label>
             <Input
               id={`${fieldId}-fecha`}
-              type="date"
+              type="datetime-local"
               value={fechaLimite}
               onChange={(e) => setFechaLimite(e.target.value)}
             />
           </div>
+          <div className="flex items-center space-x-2">
+            <Checkbox
+              id={`${fieldId}-recurrente`}
+              checked={esRecurrente}
+              onCheckedChange={(checked) => {
+                const activo = checked === true;
+                setEsRecurrente(activo);
+                if (activo && fechaFinObra) {
+                  setFechaLimite(
+                    fechaFinObra.includes("T")
+                      ? valorFechaHora(fechaFinObra)
+                      : `${fechaFinObra.slice(0, 10)}T23:59`,
+                  );
+                }
+              }}
+            />
+            <Label htmlFor={`${fieldId}-recurrente`} className="cursor-pointer font-normal">
+              Tarea recurrente (se repite semanalmente)
+            </Label>
+          </div>
+          {esRecurrente && (
+            <div className="grid grid-cols-2 gap-3 rounded-md border p-3">
+              <div>
+                <Label htmlFor={`${fieldId}-rec-dia`}>Día de repetición *</Label>
+                <Select
+                  value={recurrenciaDia !== null ? String(recurrenciaDia) : undefined}
+                  onValueChange={(v) => setRecurrenciaDia(Number(v))}
+                >
+                  <SelectTrigger id={`${fieldId}-rec-dia`}>
+                    <SelectValue placeholder="Selecciona un día" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {diasSemanaTarea.map((d) => (
+                      <SelectItem key={d.value} value={String(d.value)}>
+                        {d.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label htmlFor={`${fieldId}-rec-hora`}>Hora *</Label>
+                <Input
+                  id={`${fieldId}-rec-hora`}
+                  type="time"
+                  value={recurrenciaHora}
+                  onChange={(e) => setRecurrenciaHora(e.target.value)}
+                />
+              </div>
+            </div>
+          )}
+          <div className="flex items-center space-x-2">
+            <Checkbox
+              id={`${fieldId}-evidencia`}
+              checked={requiereEvidencia}
+              onCheckedChange={(checked) => setRequiereEvidencia(checked === true)}
+            />
+            <Label htmlFor={`${fieldId}-evidencia`} className="cursor-pointer font-normal">
+              Requiere archivo de evidencia para completarse
+            </Label>
+          </div>
+          <SelectorArchivosTarea archivos={archivos} onCambio={setArchivos} />
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancelar
           </Button>
-          <Button onClick={() => m.mutate()} disabled={!titulo.trim() || !elegible || m.isPending}>
+          <Button
+            onClick={() => m.mutate()}
+            disabled={
+              !titulo.trim() ||
+              !elegible ||
+              !fechaLimite ||
+              !prioridad ||
+              (esRecurrente && (recurrenciaDia === null || !recurrenciaHora)) ||
+              m.isPending
+            }
+          >
             {m.isPending ? "Guardando…" : tarea ? "Guardar cambios" : "Crear tarea"}
           </Button>
         </DialogFooter>

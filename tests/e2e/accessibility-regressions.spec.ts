@@ -156,7 +156,13 @@ test("la solicitud de renta identifica sus campos", async ({ page }) => {
   for (const name of ["Equipo", "Periodicidad sugerida"]) {
     await expect(dialog.getByRole("combobox", { name, exact: true })).toBeVisible();
   }
-  for (const name of ["Cantidad", "Cantidad de periodos a ocupar", "Fecha estimada de inicio", "Días de aviso antes de vencer", "Notas (opcional)"]) {
+  for (const name of [
+    "Cantidad",
+    "Cantidad de periodos a ocupar",
+    "Fecha estimada de inicio",
+    "Días de aviso antes de vencer",
+    "Notas (opcional)",
+  ]) {
     await expect(dialog.getByLabel(name, { exact: true })).toBeVisible();
   }
 });
@@ -175,7 +181,9 @@ test("el nuevo destajo identifica campos y términos económicos", async ({ page
   await expect(dialog.getByLabel("Porcentaje de fondo de garantía")).toBeVisible();
 });
 
-test("los términos y búsqueda de trabajadores de destajo tienen nombres accesibles", async ({ page }) => {
+test("los términos y búsqueda de trabajadores de destajo tienen nombres accesibles", async ({
+  page,
+}) => {
   await login(page, DEMO_USERS.director);
   await page.goto(`/app/obras/${DEMO_OBRAS.ampliacion}/destajos`);
   await page.getByRole("button", { name: "Ver destajo" }).first().click();
@@ -206,7 +214,7 @@ test("los formularios de subcontratos y tareas identifican sus controles", async
   await page.goto(`/app/obras/${DEMO_OBRAS.ampliacion}/tareas`);
   await page.getByRole("button", { name: "Nueva tarea", exact: true }).click();
   const tarea = page.getByRole("dialog", { name: "Nueva tarea" });
-  for (const name of ["Título *", "Descripción", "Fecha límite"]) {
+  for (const name of ["Título *", "Descripción", "Fecha y hora límite *", "Prioridad *"]) {
     await expect(tarea.getByLabel(name, { exact: true })).toBeVisible();
   }
   await expect(tarea.getByRole("combobox", { name: "Asignar a *" })).toBeVisible();
