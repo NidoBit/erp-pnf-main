@@ -1,0 +1,1368 @@
+# Instructions
+
+- Following Playwright test failed.
+- Explain why, be concise, respect Playwright best practices.
+- Provide a snippet of code with the fix, if possible.
+
+# Test info
+
+- Name: custom-roles.spec.ts >> el director crea un rol, ajusta sus permisos y lo encuentra en Equipo
+- Location: tests\e2e\custom-roles.spec.ts:9:1
+
+# Error details
+
+```
+Error: locator.uncheck: Clicking the checkbox did not change its state
+Call log:
+  - waiting for getByRole('checkbox', { name: 'Compras QA 1796837824911 — Crear obra', exact: true })
+    - locator resolved to <button value="on" type="button" role="checkbox" aria-checked="true" data-state="checked" aria-label="Compras QA 1796837824911 — Crear obra" class="grid place-content-center peer h-4 w-4 shrink-0 rounded-sm border border-primary-ink shadow cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground mx-auto">…</button>
+  - attempting click action
+    - waiting for element to be visible, enabled and stable
+    - element is visible, enabled and stable
+    - scrolling into view if needed
+    - done scrolling
+    - performing click action
+    - click action done
+    - waiting for scheduled navigations to finish
+    - navigations have finished
+
+```
+
+# Page snapshot
+
+```yaml
+- generic [active] [ref=f1e1]:
+  - generic [ref=f1e2]:
+    - link "Saltar al contenido" [ref=f1e3] [cursor=pointer]:
+      - /url: "#contenido"
+    - generic [ref=f1e4]:
+      - banner [ref=f1e5]:
+        - generic [ref=f1e6]:
+          - link [ref=f1e8] [cursor=pointer]:
+            - /url: /app/dashboard
+            - img "Naranja Forte" [ref=f1e9]
+          - generic [ref=f1e10]:
+            - button "Notificaciones, ninguna sin leer" [ref=f1e11] [cursor=pointer]
+            - button "Cuenta de RN" [ref=f1e12] [cursor=pointer]:
+              - generic [ref=f1e13]: Cuenta de
+              - generic [ref=f1e14]: RN
+      - main [ref=f1e16]:
+        - generic [ref=f1e17]:
+          - generic [ref=f1e18]:
+            - heading "Configuración de empresa" [level=1] [ref=f1e20]
+            - generic [ref=f1e21]:
+              - button "Descartar" [ref=f1e22] [cursor=pointer]
+              - button "Guardar" [ref=f1e23] [cursor=pointer]
+          - generic [ref=f1e24]:
+            - tablist [ref=f1e26]:
+              - tab "Facturación" [ref=f1e27] [cursor=pointer]
+              - tab "General" [ref=f1e28] [cursor=pointer]
+              - tab "Identidad" [ref=f1e29] [cursor=pointer]
+              - tab "Equipo" [ref=f1e30] [cursor=pointer]
+              - tab "Cuentas" [ref=f1e31] [cursor=pointer]
+              - tab "Permisos" [selected] [ref=f1e32] [cursor=pointer]
+              - tab "Notificaciones" [ref=f1e33] [cursor=pointer]
+              - tab "Documentos" [ref=f1e34] [cursor=pointer]
+            - tabpanel "Permisos" [ref=f1e35]:
+              - generic [ref=f1e36]:
+                - generic [ref=f1e37]: Permisos por rol
+                - generic [ref=f1e40]:
+                  - generic [ref=f1e41]:
+                    - textbox "Buscar permisos" [ref=f1e46]:
+                      - /placeholder: Buscar módulo o acción…
+                    - button "Añadir rol" [ref=f1e47] [cursor=pointer]
+                  - table [ref=f1e50]:
+                    - rowgroup [ref=f1e51]:
+                      - row [ref=f1e52]:
+                        - columnheader "Acción" [ref=f1e53]
+                        - columnheader "Director" [ref=f1e54]
+                        - columnheader "Residente" [ref=f1e55]
+                        - columnheader "Auxiliar" [ref=f1e56]
+                        - columnheader "Administrativo" [ref=f1e57]
+                        - columnheader "Supervisor" [ref=f1e58]
+                        - columnheader "Sub director" [ref=f1e59]
+                        - columnheader "Compras QA 1796837824911" [ref=f1e60]
+                    - rowgroup [ref=f1e61]:
+                      - row [ref=f1e62]:
+                        - cell [ref=f1e63]:
+                          - button "Obras" [expanded] [ref=f1e64]
+                      - row [ref=f1e67]:
+                        - cell "Crear obra" [ref=f1e68]
+                        - cell [ref=f1e70]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e71]
+                        - cell [ref=f1e72]:
+                          - checkbox "Residente — Crear obra" [checked] [ref=f1e73] [cursor=pointer]
+                        - cell [ref=f1e74]:
+                          - checkbox "Auxiliar — Crear obra" [ref=f1e75] [cursor=pointer]
+                        - cell [ref=f1e76]:
+                          - checkbox "Administrativo — Crear obra" [checked] [ref=f1e77] [cursor=pointer]
+                        - cell [ref=f1e78]:
+                          - checkbox "Supervisor — Crear obra" [ref=f1e79] [cursor=pointer]
+                        - cell [ref=f1e80]:
+                          - checkbox "Sub director — Crear obra" [checked] [ref=f1e81] [cursor=pointer]
+                        - cell [ref=f1e82]:
+                          - checkbox "Compras QA 1796837824911 — Crear obra" [ref=f1e83] [cursor=pointer]
+                      - row [ref=f1e84]:
+                        - cell "Editar obra" [ref=f1e85]
+                        - cell [ref=f1e87]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e88]
+                        - cell [ref=f1e89]:
+                          - checkbox "Residente — Editar obra" [ref=f1e90] [cursor=pointer]
+                        - cell [ref=f1e91]:
+                          - checkbox "Auxiliar — Editar obra" [ref=f1e92] [cursor=pointer]
+                        - cell [ref=f1e93]:
+                          - checkbox "Administrativo — Editar obra" [checked] [ref=f1e94] [cursor=pointer]
+                        - cell [ref=f1e95]:
+                          - checkbox "Supervisor — Editar obra" [ref=f1e96] [cursor=pointer]
+                        - cell [ref=f1e97]:
+                          - checkbox "Sub director — Editar obra" [ref=f1e98] [cursor=pointer]
+                        - cell [ref=f1e99]:
+                          - checkbox "Compras QA 1796837824911 — Editar obra" [ref=f1e100] [cursor=pointer]
+                      - row [ref=f1e101]:
+                        - cell "Eliminar obra" [ref=f1e102]
+                        - cell [ref=f1e104]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e105]
+                        - cell [ref=f1e106]:
+                          - checkbox "Residente — Eliminar obra" [ref=f1e107] [cursor=pointer]
+                        - cell [ref=f1e108]:
+                          - checkbox "Auxiliar — Eliminar obra" [ref=f1e109] [cursor=pointer]
+                        - cell [ref=f1e110]:
+                          - checkbox "Administrativo — Eliminar obra" [ref=f1e111] [cursor=pointer]
+                        - cell [ref=f1e112]:
+                          - checkbox "Supervisor — Eliminar obra" [ref=f1e113] [cursor=pointer]
+                        - cell [ref=f1e114]:
+                          - checkbox "Sub director — Eliminar obra" [ref=f1e115] [cursor=pointer]
+                        - cell [ref=f1e116]:
+                          - checkbox "Compras QA 1796837824911 — Eliminar obra" [ref=f1e117] [cursor=pointer]
+                      - row [ref=f1e118]:
+                        - cell "Asignar equipo a obra" [ref=f1e119]
+                        - cell [ref=f1e121]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e122]
+                        - cell [ref=f1e123]:
+                          - checkbox "Residente — Asignar equipo a obra" [ref=f1e124] [cursor=pointer]
+                        - cell [ref=f1e125]:
+                          - checkbox "Auxiliar — Asignar equipo a obra" [ref=f1e126] [cursor=pointer]
+                        - cell [ref=f1e127]:
+                          - checkbox "Administrativo — Asignar equipo a obra" [checked] [ref=f1e128] [cursor=pointer]
+                        - cell [ref=f1e129]:
+                          - checkbox "Supervisor — Asignar equipo a obra" [ref=f1e130] [cursor=pointer]
+                        - cell [ref=f1e131]:
+                          - checkbox "Sub director — Asignar equipo a obra" [ref=f1e132] [cursor=pointer]
+                        - cell [ref=f1e133]:
+                          - checkbox "Compras QA 1796837824911 — Asignar equipo a obra" [ref=f1e134] [cursor=pointer]
+                      - row [ref=f1e135]:
+                        - cell [ref=f1e136]:
+                          - button "Presupuestos" [expanded] [ref=f1e137]
+                      - row [ref=f1e140]:
+                        - cell "Crear/editar presupuesto base" [ref=f1e141]
+                        - cell [ref=f1e143]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e144]
+                        - cell [ref=f1e145]:
+                          - checkbox "Residente — Crear/editar presupuesto base" [ref=f1e146] [cursor=pointer]
+                        - cell [ref=f1e147]:
+                          - checkbox "Auxiliar — Crear/editar presupuesto base" [ref=f1e148] [cursor=pointer]
+                        - cell [ref=f1e149]:
+                          - checkbox "Administrativo — Crear/editar presupuesto base" [ref=f1e150] [cursor=pointer]
+                        - cell [ref=f1e151]:
+                          - checkbox "Supervisor — Crear/editar presupuesto base" [ref=f1e152] [cursor=pointer]
+                        - cell [ref=f1e153]:
+                          - checkbox "Sub director — Crear/editar presupuesto base" [ref=f1e154] [cursor=pointer]
+                        - cell [ref=f1e155]:
+                          - checkbox "Compras QA 1796837824911 — Crear/editar presupuesto base" [ref=f1e156] [cursor=pointer]
+                      - row [ref=f1e157]:
+                        - cell "Autorizar/rechazar presupuesto base" [ref=f1e158]
+                        - cell [ref=f1e160]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e161]
+                        - cell [ref=f1e162]:
+                          - checkbox "Residente — Autorizar/rechazar presupuesto base" [ref=f1e163] [cursor=pointer]
+                        - cell [ref=f1e164]:
+                          - checkbox "Auxiliar — Autorizar/rechazar presupuesto base" [ref=f1e165] [cursor=pointer]
+                        - cell [ref=f1e166]:
+                          - checkbox "Administrativo — Autorizar/rechazar presupuesto base" [ref=f1e167] [cursor=pointer]
+                        - cell [ref=f1e168]:
+                          - checkbox "Supervisor — Autorizar/rechazar presupuesto base" [ref=f1e169] [cursor=pointer]
+                        - cell [ref=f1e170]:
+                          - checkbox "Sub director — Autorizar/rechazar presupuesto base" [ref=f1e171] [cursor=pointer]
+                        - cell [ref=f1e172]:
+                          - checkbox "Compras QA 1796837824911 — Autorizar/rechazar presupuesto base" [ref=f1e173] [cursor=pointer]
+                      - row [ref=f1e174]:
+                        - cell "Eliminar presupuesto base" [ref=f1e175]
+                        - cell [ref=f1e177]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e178]
+                        - cell [ref=f1e179]:
+                          - checkbox "Residente — Eliminar presupuesto base" [ref=f1e180] [cursor=pointer]
+                        - cell [ref=f1e181]:
+                          - checkbox "Auxiliar — Eliminar presupuesto base" [ref=f1e182] [cursor=pointer]
+                        - cell [ref=f1e183]:
+                          - checkbox "Administrativo — Eliminar presupuesto base" [ref=f1e184] [cursor=pointer]
+                        - cell [ref=f1e185]:
+                          - checkbox "Supervisor — Eliminar presupuesto base" [ref=f1e186] [cursor=pointer]
+                        - cell [ref=f1e187]:
+                          - checkbox "Sub director — Eliminar presupuesto base" [ref=f1e188] [cursor=pointer]
+                        - cell [ref=f1e189]:
+                          - checkbox "Compras QA 1796837824911 — Eliminar presupuesto base" [ref=f1e190] [cursor=pointer]
+                      - row [ref=f1e191]:
+                        - cell "Crear/editar orden de cambio" [ref=f1e192]
+                        - cell [ref=f1e194]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e195]
+                        - cell [ref=f1e196]:
+                          - checkbox "Residente — Crear/editar orden de cambio" [checked] [ref=f1e197] [cursor=pointer]
+                        - cell [ref=f1e198]:
+                          - checkbox "Auxiliar — Crear/editar orden de cambio" [ref=f1e199] [cursor=pointer]
+                        - cell [ref=f1e200]:
+                          - checkbox "Administrativo — Crear/editar orden de cambio" [ref=f1e201] [cursor=pointer]
+                        - cell [ref=f1e202]:
+                          - checkbox "Supervisor — Crear/editar orden de cambio" [ref=f1e203] [cursor=pointer]
+                        - cell [ref=f1e204]:
+                          - checkbox "Sub director — Crear/editar orden de cambio" [checked] [ref=f1e205] [cursor=pointer]
+                        - cell [ref=f1e206]:
+                          - checkbox "Compras QA 1796837824911 — Crear/editar orden de cambio" [ref=f1e207] [cursor=pointer]
+                      - row [ref=f1e208]:
+                        - cell "Autorizar/rechazar orden de cambio" [ref=f1e209]
+                        - cell [ref=f1e211]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e212]
+                        - cell [ref=f1e213]:
+                          - checkbox "Residente — Autorizar/rechazar orden de cambio" [ref=f1e214] [cursor=pointer]
+                        - cell [ref=f1e215]:
+                          - checkbox "Auxiliar — Autorizar/rechazar orden de cambio" [ref=f1e216] [cursor=pointer]
+                        - cell [ref=f1e217]:
+                          - checkbox "Administrativo — Autorizar/rechazar orden de cambio" [ref=f1e218] [cursor=pointer]
+                        - cell [ref=f1e219]:
+                          - checkbox "Supervisor — Autorizar/rechazar orden de cambio" [checked] [ref=f1e220] [cursor=pointer]
+                        - cell [ref=f1e221]:
+                          - checkbox "Sub director — Autorizar/rechazar orden de cambio" [ref=f1e222] [cursor=pointer]
+                        - cell [ref=f1e223]:
+                          - checkbox "Compras QA 1796837824911 — Autorizar/rechazar orden de cambio" [ref=f1e224] [cursor=pointer]
+                      - row [ref=f1e225]:
+                        - cell "Eliminar orden de cambio" [ref=f1e226]
+                        - cell [ref=f1e228]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e229]
+                        - cell [ref=f1e230]:
+                          - checkbox "Residente — Eliminar orden de cambio" [checked] [ref=f1e231] [cursor=pointer]
+                        - cell [ref=f1e232]:
+                          - checkbox "Auxiliar — Eliminar orden de cambio" [ref=f1e233] [cursor=pointer]
+                        - cell [ref=f1e234]:
+                          - checkbox "Administrativo — Eliminar orden de cambio" [ref=f1e235] [cursor=pointer]
+                        - cell [ref=f1e236]:
+                          - checkbox "Supervisor — Eliminar orden de cambio" [ref=f1e237] [cursor=pointer]
+                        - cell [ref=f1e238]:
+                          - checkbox "Sub director — Eliminar orden de cambio" [checked] [ref=f1e239] [cursor=pointer]
+                        - cell [ref=f1e240]:
+                          - checkbox "Compras QA 1796837824911 — Eliminar orden de cambio" [ref=f1e241] [cursor=pointer]
+                      - row [ref=f1e242]:
+                        - cell [ref=f1e243]:
+                          - button "Requisiciones" [expanded] [ref=f1e244]
+                      - row [ref=f1e247]:
+                        - cell "Crear requisición" [ref=f1e248]
+                        - cell [ref=f1e250]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e251]
+                        - cell [ref=f1e252]:
+                          - checkbox "Residente — Crear requisición" [checked] [ref=f1e253] [cursor=pointer]
+                        - cell [ref=f1e254]:
+                          - checkbox "Auxiliar — Crear requisición" [ref=f1e255] [cursor=pointer]
+                        - cell [ref=f1e256]:
+                          - checkbox "Administrativo — Crear requisición" [ref=f1e257] [cursor=pointer]
+                        - cell [ref=f1e258]:
+                          - checkbox "Supervisor — Crear requisición" [checked] [ref=f1e259] [cursor=pointer]
+                        - cell [ref=f1e260]:
+                          - checkbox "Sub director — Crear requisición" [checked] [ref=f1e261] [cursor=pointer]
+                        - cell [ref=f1e262]:
+                          - checkbox "Compras QA 1796837824911 — Crear requisición" [ref=f1e263] [cursor=pointer]
+                      - row [ref=f1e264]:
+                        - cell "Aprobar requisición" [ref=f1e265]
+                        - cell [ref=f1e267]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e268]
+                        - cell [ref=f1e269]:
+                          - checkbox "Residente — Aprobar requisición" [ref=f1e270] [cursor=pointer]
+                        - cell [ref=f1e271]:
+                          - checkbox "Auxiliar — Aprobar requisición" [ref=f1e272] [cursor=pointer]
+                        - cell [ref=f1e273]:
+                          - checkbox "Administrativo — Aprobar requisición" [ref=f1e274] [cursor=pointer]
+                        - cell [ref=f1e275]:
+                          - checkbox "Supervisor — Aprobar requisición" [checked] [ref=f1e276] [cursor=pointer]
+                        - cell [ref=f1e277]:
+                          - checkbox "Sub director — Aprobar requisición" [ref=f1e278] [cursor=pointer]
+                        - cell [ref=f1e279]:
+                          - checkbox "Compras QA 1796837824911 — Aprobar requisición" [ref=f1e280] [cursor=pointer]
+                      - row [ref=f1e281]:
+                        - cell "Rechazar requisición" [ref=f1e282]
+                        - cell [ref=f1e284]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e285]
+                        - cell [ref=f1e286]:
+                          - checkbox "Residente — Rechazar requisición" [ref=f1e287] [cursor=pointer]
+                        - cell [ref=f1e288]:
+                          - checkbox "Auxiliar — Rechazar requisición" [ref=f1e289] [cursor=pointer]
+                        - cell [ref=f1e290]:
+                          - checkbox "Administrativo — Rechazar requisición" [ref=f1e291] [cursor=pointer]
+                        - cell [ref=f1e292]:
+                          - checkbox "Supervisor — Rechazar requisición" [checked] [ref=f1e293] [cursor=pointer]
+                        - cell [ref=f1e294]:
+                          - checkbox "Sub director — Rechazar requisición" [ref=f1e295] [cursor=pointer]
+                        - cell [ref=f1e296]:
+                          - checkbox "Compras QA 1796837824911 — Rechazar requisición" [ref=f1e297] [cursor=pointer]
+                      - row [ref=f1e298]:
+                        - cell "Ver órdenes de compra generadas" [ref=f1e299]
+                        - cell [ref=f1e301]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e302]
+                        - cell [ref=f1e303]:
+                          - checkbox "Residente — Ver órdenes de compra generadas" [ref=f1e304] [cursor=pointer]
+                        - cell [ref=f1e305]:
+                          - checkbox "Auxiliar — Ver órdenes de compra generadas" [ref=f1e306] [cursor=pointer]
+                        - cell [ref=f1e307]:
+                          - checkbox "Administrativo — Ver órdenes de compra generadas" [checked] [ref=f1e308] [cursor=pointer]
+                        - cell [ref=f1e309]:
+                          - checkbox "Supervisor — Ver órdenes de compra generadas" [checked] [ref=f1e310] [cursor=pointer]
+                        - cell [ref=f1e311]:
+                          - checkbox "Sub director — Ver órdenes de compra generadas" [ref=f1e312] [cursor=pointer]
+                        - cell [ref=f1e313]:
+                          - checkbox "Compras QA 1796837824911 — Ver órdenes de compra generadas" [ref=f1e314] [cursor=pointer]
+                      - row [ref=f1e315]:
+                        - cell "Ver requisiciones" [ref=f1e316]
+                        - cell [ref=f1e318]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e319]
+                        - cell [ref=f1e320]:
+                          - checkbox "Residente — Ver requisiciones" [checked] [ref=f1e321] [cursor=pointer]
+                        - cell [ref=f1e322]:
+                          - checkbox "Auxiliar — Ver requisiciones" [checked] [ref=f1e323] [cursor=pointer]
+                        - cell [ref=f1e324]:
+                          - checkbox "Administrativo — Ver requisiciones" [checked] [ref=f1e325] [cursor=pointer]
+                        - cell [ref=f1e326]:
+                          - checkbox "Supervisor — Ver requisiciones" [checked] [ref=f1e327] [cursor=pointer]
+                        - cell [ref=f1e328]:
+                          - checkbox "Sub director — Ver requisiciones" [checked] [ref=f1e329] [cursor=pointer]
+                        - cell [ref=f1e330]:
+                          - checkbox "Compras QA 1796837824911 — Ver requisiciones" [ref=f1e331] [cursor=pointer]
+                      - row [ref=f1e332]:
+                        - cell [ref=f1e333]:
+                          - button "Cotizaciones" [expanded] [ref=f1e334]
+                      - row [ref=f1e337]:
+                        - cell "Gestionar cotizaciones" [ref=f1e338]
+                        - cell [ref=f1e340]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e341]
+                        - cell [ref=f1e342]:
+                          - checkbox "Residente — Gestionar cotizaciones" [ref=f1e343] [cursor=pointer]
+                        - cell [ref=f1e344]:
+                          - checkbox "Auxiliar — Gestionar cotizaciones" [ref=f1e345] [cursor=pointer]
+                        - cell [ref=f1e346]:
+                          - checkbox "Administrativo — Gestionar cotizaciones" [checked] [ref=f1e347] [cursor=pointer]
+                        - cell [ref=f1e348]:
+                          - checkbox "Supervisor — Gestionar cotizaciones" [ref=f1e349] [cursor=pointer]
+                        - cell [ref=f1e350]:
+                          - checkbox "Sub director — Gestionar cotizaciones" [ref=f1e351] [cursor=pointer]
+                        - cell [ref=f1e352]:
+                          - checkbox "Compras QA 1796837824911 — Gestionar cotizaciones" [ref=f1e353] [cursor=pointer]
+                      - row [ref=f1e354]:
+                        - cell [ref=f1e355]:
+                          - button "Órdenes de compra" [expanded] [ref=f1e356]
+                      - row [ref=f1e359]:
+                        - cell "Crear y enviar orden de compra" [ref=f1e360]
+                        - cell [ref=f1e362]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e363]
+                        - cell [ref=f1e364]:
+                          - checkbox "Residente — Crear y enviar orden de compra" [ref=f1e365] [cursor=pointer]
+                        - cell [ref=f1e366]:
+                          - checkbox "Auxiliar — Crear y enviar orden de compra" [ref=f1e367] [cursor=pointer]
+                        - cell [ref=f1e368]:
+                          - checkbox "Administrativo — Crear y enviar orden de compra" [checked] [ref=f1e369] [cursor=pointer]
+                        - cell [ref=f1e370]:
+                          - checkbox "Supervisor — Crear y enviar orden de compra" [ref=f1e371] [cursor=pointer]
+                        - cell [ref=f1e372]:
+                          - checkbox "Sub director — Crear y enviar orden de compra" [ref=f1e373] [cursor=pointer]
+                        - cell [ref=f1e374]:
+                          - checkbox "Compras QA 1796837824911 — Crear y enviar orden de compra" [ref=f1e375] [cursor=pointer]
+                      - row [ref=f1e376]:
+                        - cell "Autorizar orden de compra" [ref=f1e377]
+                        - cell [ref=f1e379]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e380]
+                        - cell [ref=f1e381]:
+                          - checkbox "Residente — Autorizar orden de compra" [ref=f1e382] [cursor=pointer]
+                        - cell [ref=f1e383]:
+                          - checkbox "Auxiliar — Autorizar orden de compra" [ref=f1e384] [cursor=pointer]
+                        - cell [ref=f1e385]:
+                          - checkbox "Administrativo — Autorizar orden de compra" [ref=f1e386] [cursor=pointer]
+                        - cell [ref=f1e387]:
+                          - checkbox "Supervisor — Autorizar orden de compra" [checked] [ref=f1e388] [cursor=pointer]
+                        - cell [ref=f1e389]:
+                          - checkbox "Sub director — Autorizar orden de compra" [ref=f1e390] [cursor=pointer]
+                        - cell [ref=f1e391]:
+                          - checkbox "Compras QA 1796837824911 — Autorizar orden de compra" [ref=f1e392] [cursor=pointer]
+                      - row [ref=f1e393]:
+                        - cell "Rechazar / cancelar / reabrir orden de compra" [ref=f1e394]
+                        - cell [ref=f1e396]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e397]
+                        - cell [ref=f1e398]:
+                          - checkbox "Residente — Rechazar / cancelar / reabrir orden de compra" [ref=f1e399] [cursor=pointer]
+                        - cell [ref=f1e400]:
+                          - checkbox "Auxiliar — Rechazar / cancelar / reabrir orden de compra" [ref=f1e401] [cursor=pointer]
+                        - cell [ref=f1e402]:
+                          - checkbox "Administrativo — Rechazar / cancelar / reabrir orden de compra" [ref=f1e403] [cursor=pointer]
+                        - cell [ref=f1e404]:
+                          - checkbox "Supervisor — Rechazar / cancelar / reabrir orden de compra" [checked] [ref=f1e405] [cursor=pointer]
+                        - cell [ref=f1e406]:
+                          - checkbox "Sub director — Rechazar / cancelar / reabrir orden de compra" [ref=f1e407] [cursor=pointer]
+                        - cell [ref=f1e408]:
+                          - checkbox "Compras QA 1796837824911 — Rechazar / cancelar / reabrir orden de compra" [ref=f1e409] [cursor=pointer]
+                      - row [ref=f1e410]:
+                        - cell [ref=f1e411]:
+                          - button "Almacén" [expanded] [ref=f1e412]
+                      - row [ref=f1e415]:
+                        - cell "Recibir material" [ref=f1e416]
+                        - cell [ref=f1e418]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e419]
+                        - cell [ref=f1e420]:
+                          - checkbox "Residente — Recibir material" [checked] [ref=f1e421] [cursor=pointer]
+                        - cell [ref=f1e422]:
+                          - checkbox "Auxiliar — Recibir material" [ref=f1e423] [cursor=pointer]
+                        - cell [ref=f1e424]:
+                          - checkbox "Administrativo — Recibir material" [ref=f1e425] [cursor=pointer]
+                        - cell [ref=f1e426]:
+                          - checkbox "Supervisor — Recibir material" [ref=f1e427] [cursor=pointer]
+                        - cell [ref=f1e428]:
+                          - checkbox "Sub director — Recibir material" [checked] [ref=f1e429] [cursor=pointer]
+                        - cell [ref=f1e430]:
+                          - checkbox "Compras QA 1796837824911 — Recibir material" [ref=f1e431] [cursor=pointer]
+                      - row [ref=f1e432]:
+                        - cell "Cerrar semana de almacén" [ref=f1e433]
+                        - cell [ref=f1e435]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e436]
+                        - cell [ref=f1e437]:
+                          - checkbox "Residente — Cerrar semana de almacén" [checked] [ref=f1e438] [cursor=pointer]
+                        - cell [ref=f1e439]:
+                          - checkbox "Auxiliar — Cerrar semana de almacén" [ref=f1e440] [cursor=pointer]
+                        - cell [ref=f1e441]:
+                          - checkbox "Administrativo — Cerrar semana de almacén" [ref=f1e442] [cursor=pointer]
+                        - cell [ref=f1e443]:
+                          - checkbox "Supervisor — Cerrar semana de almacén" [ref=f1e444] [cursor=pointer]
+                        - cell [ref=f1e445]:
+                          - checkbox "Sub director — Cerrar semana de almacén" [checked] [ref=f1e446] [cursor=pointer]
+                        - cell [ref=f1e447]:
+                          - checkbox "Compras QA 1796837824911 — Cerrar semana de almacén" [ref=f1e448] [cursor=pointer]
+                      - row [ref=f1e449]:
+                        - cell "Autorizar desbloqueo de semana" [ref=f1e450]
+                        - cell [ref=f1e452]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e453]
+                        - cell [ref=f1e454]:
+                          - checkbox "Residente — Autorizar desbloqueo de semana" [ref=f1e455] [cursor=pointer]
+                        - cell [ref=f1e456]:
+                          - checkbox "Auxiliar — Autorizar desbloqueo de semana" [ref=f1e457] [cursor=pointer]
+                        - cell [ref=f1e458]:
+                          - checkbox "Administrativo — Autorizar desbloqueo de semana" [checked] [ref=f1e459] [cursor=pointer]
+                        - cell [ref=f1e460]:
+                          - checkbox "Supervisor — Autorizar desbloqueo de semana" [ref=f1e461] [cursor=pointer]
+                        - cell [ref=f1e462]:
+                          - checkbox "Sub director — Autorizar desbloqueo de semana" [ref=f1e463] [cursor=pointer]
+                        - cell [ref=f1e464]:
+                          - checkbox "Compras QA 1796837824911 — Autorizar desbloqueo de semana" [ref=f1e465] [cursor=pointer]
+                      - row [ref=f1e466]:
+                        - cell "Ver almacén central" [ref=f1e467]
+                        - cell [ref=f1e469]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e470]
+                        - cell [ref=f1e471]:
+                          - checkbox "Residente — Ver almacén central" [checked] [ref=f1e472] [cursor=pointer]
+                        - cell [ref=f1e473]:
+                          - checkbox "Auxiliar — Ver almacén central" [checked] [ref=f1e474] [cursor=pointer]
+                        - cell [ref=f1e475]:
+                          - checkbox "Administrativo — Ver almacén central" [checked] [ref=f1e476] [cursor=pointer]
+                        - cell [ref=f1e477]:
+                          - checkbox "Supervisor — Ver almacén central" [checked] [ref=f1e478] [cursor=pointer]
+                        - cell [ref=f1e479]:
+                          - checkbox "Sub director — Ver almacén central" [checked] [ref=f1e480] [cursor=pointer]
+                        - cell [ref=f1e481]:
+                          - checkbox "Compras QA 1796837824911 — Ver almacén central" [ref=f1e482] [cursor=pointer]
+                      - row [ref=f1e483]:
+                        - cell [ref=f1e484]:
+                          - button "Gastos de obra" [expanded] [ref=f1e485]
+                      - row [ref=f1e488]:
+                        - cell "Solicitar gasto directo de obra" [ref=f1e489]
+                        - cell [ref=f1e491]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e492]
+                        - cell [ref=f1e493]:
+                          - checkbox "Residente — Solicitar gasto directo de obra" [checked] [ref=f1e494] [cursor=pointer]
+                        - cell [ref=f1e495]:
+                          - checkbox "Auxiliar — Solicitar gasto directo de obra" [ref=f1e496] [cursor=pointer]
+                        - cell [ref=f1e497]:
+                          - checkbox "Administrativo — Solicitar gasto directo de obra" [ref=f1e498] [cursor=pointer]
+                        - cell [ref=f1e499]:
+                          - checkbox "Supervisor — Solicitar gasto directo de obra" [ref=f1e500] [cursor=pointer]
+                        - cell [ref=f1e501]:
+                          - checkbox "Sub director — Solicitar gasto directo de obra" [checked] [ref=f1e502] [cursor=pointer]
+                        - cell [ref=f1e503]:
+                          - checkbox "Compras QA 1796837824911 — Solicitar gasto directo de obra" [ref=f1e504] [cursor=pointer]
+                      - row [ref=f1e505]:
+                        - cell "Autorizar gasto directo de obra" [ref=f1e506]
+                        - cell [ref=f1e508]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e509]
+                        - cell [ref=f1e510]:
+                          - checkbox "Residente — Autorizar gasto directo de obra" [ref=f1e511] [cursor=pointer]
+                        - cell [ref=f1e512]:
+                          - checkbox "Auxiliar — Autorizar gasto directo de obra" [ref=f1e513] [cursor=pointer]
+                        - cell [ref=f1e514]:
+                          - checkbox "Administrativo — Autorizar gasto directo de obra" [ref=f1e515] [cursor=pointer]
+                        - cell [ref=f1e516]:
+                          - checkbox "Supervisor — Autorizar gasto directo de obra" [checked] [ref=f1e517] [cursor=pointer]
+                        - cell [ref=f1e518]:
+                          - checkbox "Sub director — Autorizar gasto directo de obra" [ref=f1e519] [cursor=pointer]
+                        - cell [ref=f1e520]:
+                          - checkbox "Compras QA 1796837824911 — Autorizar gasto directo de obra" [ref=f1e521] [cursor=pointer]
+                      - row [ref=f1e522]:
+                        - cell [ref=f1e523]:
+                          - button "Caja chica" [expanded] [ref=f1e524]
+                      - row [ref=f1e527]:
+                        - cell "Solicitar fondo" [ref=f1e528]
+                        - cell [ref=f1e530]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e531]
+                        - cell [ref=f1e532]:
+                          - checkbox "Residente — Solicitar fondo" [checked] [ref=f1e533] [cursor=pointer]
+                        - cell [ref=f1e534]:
+                          - checkbox "Auxiliar — Solicitar fondo" [ref=f1e535] [cursor=pointer]
+                        - cell [ref=f1e536]:
+                          - checkbox "Administrativo — Solicitar fondo" [ref=f1e537] [cursor=pointer]
+                        - cell [ref=f1e538]:
+                          - checkbox "Supervisor — Solicitar fondo" [ref=f1e539] [cursor=pointer]
+                        - cell [ref=f1e540]:
+                          - checkbox "Sub director — Solicitar fondo" [checked] [ref=f1e541] [cursor=pointer]
+                        - cell [ref=f1e542]:
+                          - checkbox "Compras QA 1796837824911 — Solicitar fondo" [ref=f1e543] [cursor=pointer]
+                      - row [ref=f1e544]:
+                        - cell "Autorizar fondo" [ref=f1e545]
+                        - cell [ref=f1e547]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e548]
+                        - cell [ref=f1e549]:
+                          - checkbox "Residente — Autorizar fondo" [ref=f1e550] [cursor=pointer]
+                        - cell [ref=f1e551]:
+                          - checkbox "Auxiliar — Autorizar fondo" [ref=f1e552] [cursor=pointer]
+                        - cell [ref=f1e553]:
+                          - checkbox "Administrativo — Autorizar fondo" [checked] [ref=f1e554] [cursor=pointer]
+                        - cell [ref=f1e555]:
+                          - checkbox "Supervisor — Autorizar fondo" [ref=f1e556] [cursor=pointer]
+                        - cell [ref=f1e557]:
+                          - checkbox "Sub director — Autorizar fondo" [ref=f1e558] [cursor=pointer]
+                        - cell [ref=f1e559]:
+                          - checkbox "Compras QA 1796837824911 — Autorizar fondo" [ref=f1e560] [cursor=pointer]
+                      - row [ref=f1e561]:
+                        - cell "Registrar gasto" [ref=f1e562]
+                        - cell [ref=f1e564]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e565]
+                        - cell [ref=f1e566]:
+                          - checkbox "Residente — Registrar gasto" [checked] [ref=f1e567] [cursor=pointer]
+                        - cell [ref=f1e568]:
+                          - checkbox "Auxiliar — Registrar gasto" [ref=f1e569] [cursor=pointer]
+                        - cell [ref=f1e570]:
+                          - checkbox "Administrativo — Registrar gasto" [ref=f1e571] [cursor=pointer]
+                        - cell [ref=f1e572]:
+                          - checkbox "Supervisor — Registrar gasto" [ref=f1e573] [cursor=pointer]
+                        - cell [ref=f1e574]:
+                          - checkbox "Sub director — Registrar gasto" [checked] [ref=f1e575] [cursor=pointer]
+                        - cell [ref=f1e576]:
+                          - checkbox "Compras QA 1796837824911 — Registrar gasto" [ref=f1e577] [cursor=pointer]
+                      - row [ref=f1e578]:
+                        - cell "Aprobar gasto (supervisor)" [ref=f1e579]
+                        - cell [ref=f1e581]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e582]
+                        - cell [ref=f1e583]:
+                          - checkbox "Residente — Aprobar gasto (supervisor)" [ref=f1e584] [cursor=pointer]
+                        - cell [ref=f1e585]:
+                          - checkbox "Auxiliar — Aprobar gasto (supervisor)" [ref=f1e586] [cursor=pointer]
+                        - cell [ref=f1e587]:
+                          - checkbox "Administrativo — Aprobar gasto (supervisor)" [ref=f1e588] [cursor=pointer]
+                        - cell [ref=f1e589]:
+                          - checkbox "Supervisor — Aprobar gasto (supervisor)" [checked] [ref=f1e590] [cursor=pointer]
+                        - cell [ref=f1e591]:
+                          - checkbox "Sub director — Aprobar gasto (supervisor)" [ref=f1e592] [cursor=pointer]
+                        - cell [ref=f1e593]:
+                          - checkbox "Compras QA 1796837824911 — Aprobar gasto (supervisor)" [ref=f1e594] [cursor=pointer]
+                      - row [ref=f1e595]:
+                        - cell "Solicitar reembolso semanal" [ref=f1e596]
+                        - cell [ref=f1e598]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e599]
+                        - cell [ref=f1e600]:
+                          - checkbox "Residente — Solicitar reembolso semanal" [checked] [ref=f1e601] [cursor=pointer]
+                        - cell [ref=f1e602]:
+                          - checkbox "Auxiliar — Solicitar reembolso semanal" [ref=f1e603] [cursor=pointer]
+                        - cell [ref=f1e604]:
+                          - checkbox "Administrativo — Solicitar reembolso semanal" [ref=f1e605] [cursor=pointer]
+                        - cell [ref=f1e606]:
+                          - checkbox "Supervisor — Solicitar reembolso semanal" [ref=f1e607] [cursor=pointer]
+                        - cell [ref=f1e608]:
+                          - checkbox "Sub director — Solicitar reembolso semanal" [checked] [ref=f1e609] [cursor=pointer]
+                        - cell [ref=f1e610]:
+                          - checkbox "Compras QA 1796837824911 — Solicitar reembolso semanal" [ref=f1e611] [cursor=pointer]
+                      - row [ref=f1e612]:
+                        - cell "Autorizar reembolso" [ref=f1e613]
+                        - cell [ref=f1e615]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e616]
+                        - cell [ref=f1e617]:
+                          - checkbox "Residente — Autorizar reembolso" [ref=f1e618] [cursor=pointer]
+                        - cell [ref=f1e619]:
+                          - checkbox "Auxiliar — Autorizar reembolso" [ref=f1e620] [cursor=pointer]
+                        - cell [ref=f1e621]:
+                          - checkbox "Administrativo — Autorizar reembolso" [checked] [ref=f1e622] [cursor=pointer]
+                        - cell [ref=f1e623]:
+                          - checkbox "Supervisor — Autorizar reembolso" [ref=f1e624] [cursor=pointer]
+                        - cell [ref=f1e625]:
+                          - checkbox "Sub director — Autorizar reembolso" [ref=f1e626] [cursor=pointer]
+                        - cell [ref=f1e627]:
+                          - checkbox "Compras QA 1796837824911 — Autorizar reembolso" [ref=f1e628] [cursor=pointer]
+                      - row [ref=f1e629]:
+                        - cell "Reclasificar comprobante" [ref=f1e630]
+                        - cell [ref=f1e632]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e633]
+                        - cell [ref=f1e634]:
+                          - checkbox "Residente — Reclasificar comprobante" [ref=f1e635] [cursor=pointer]
+                        - cell [ref=f1e636]:
+                          - checkbox "Auxiliar — Reclasificar comprobante" [ref=f1e637] [cursor=pointer]
+                        - cell [ref=f1e638]:
+                          - checkbox "Administrativo — Reclasificar comprobante" [checked] [ref=f1e639] [cursor=pointer]
+                        - cell [ref=f1e640]:
+                          - checkbox "Supervisor — Reclasificar comprobante" [ref=f1e641] [cursor=pointer]
+                        - cell [ref=f1e642]:
+                          - checkbox "Sub director — Reclasificar comprobante" [ref=f1e643] [cursor=pointer]
+                        - cell [ref=f1e644]:
+                          - checkbox "Compras QA 1796837824911 — Reclasificar comprobante" [ref=f1e645] [cursor=pointer]
+                      - row [ref=f1e646]:
+                        - cell "Ver caja chica" [ref=f1e647]
+                        - cell [ref=f1e649]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e650]
+                        - cell [ref=f1e651]:
+                          - checkbox "Residente — Ver caja chica" [checked] [ref=f1e652] [cursor=pointer]
+                        - cell [ref=f1e653]:
+                          - checkbox "Auxiliar — Ver caja chica" [checked] [ref=f1e654] [cursor=pointer]
+                        - cell [ref=f1e655]:
+                          - checkbox "Administrativo — Ver caja chica" [checked] [ref=f1e656] [cursor=pointer]
+                        - cell [ref=f1e657]:
+                          - checkbox "Supervisor — Ver caja chica" [checked] [ref=f1e658] [cursor=pointer]
+                        - cell [ref=f1e659]:
+                          - checkbox "Sub director — Ver caja chica" [checked] [ref=f1e660] [cursor=pointer]
+                        - cell [ref=f1e661]:
+                          - checkbox "Compras QA 1796837824911 — Ver caja chica" [ref=f1e662] [cursor=pointer]
+                      - row [ref=f1e663]:
+                        - cell [ref=f1e664]:
+                          - button "Cuentas por pagar" [expanded] [ref=f1e665]
+                      - row [ref=f1e668]:
+                        - cell "Ver cuentas por pagar" [ref=f1e669]
+                        - cell [ref=f1e671]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e672]
+                        - cell [ref=f1e673]:
+                          - checkbox "Residente — Ver cuentas por pagar" [ref=f1e674] [cursor=pointer]
+                        - cell [ref=f1e675]:
+                          - checkbox "Auxiliar — Ver cuentas por pagar" [ref=f1e676] [cursor=pointer]
+                        - cell [ref=f1e677]:
+                          - checkbox "Administrativo — Ver cuentas por pagar" [checked] [ref=f1e678] [cursor=pointer]
+                        - cell [ref=f1e679]:
+                          - checkbox "Supervisor — Ver cuentas por pagar" [checked] [ref=f1e680] [cursor=pointer]
+                        - cell [ref=f1e681]:
+                          - checkbox "Sub director — Ver cuentas por pagar" [ref=f1e682] [cursor=pointer]
+                        - cell [ref=f1e683]:
+                          - checkbox "Compras QA 1796837824911 — Ver cuentas por pagar" [ref=f1e684] [cursor=pointer]
+                      - row [ref=f1e685]:
+                        - cell "Registrar pago" [ref=f1e686]
+                        - cell [ref=f1e688]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e689]
+                        - cell [ref=f1e690]:
+                          - checkbox "Residente — Registrar pago" [ref=f1e691] [cursor=pointer]
+                        - cell [ref=f1e692]:
+                          - checkbox "Auxiliar — Registrar pago" [ref=f1e693] [cursor=pointer]
+                        - cell [ref=f1e694]:
+                          - checkbox "Administrativo — Registrar pago" [checked] [ref=f1e695] [cursor=pointer]
+                        - cell [ref=f1e696]:
+                          - checkbox "Supervisor — Registrar pago" [ref=f1e697] [cursor=pointer]
+                        - cell [ref=f1e698]:
+                          - checkbox "Sub director — Registrar pago" [ref=f1e699] [cursor=pointer]
+                        - cell [ref=f1e700]:
+                          - checkbox "Compras QA 1796837824911 — Registrar pago" [ref=f1e701] [cursor=pointer]
+                      - row [ref=f1e702]:
+                        - cell "Cancelar pago" [ref=f1e703]
+                        - cell [ref=f1e705]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e706]
+                        - cell [ref=f1e707]:
+                          - checkbox "Residente — Cancelar pago" [ref=f1e708] [cursor=pointer]
+                        - cell [ref=f1e709]:
+                          - checkbox "Auxiliar — Cancelar pago" [ref=f1e710] [cursor=pointer]
+                        - cell [ref=f1e711]:
+                          - checkbox "Administrativo — Cancelar pago" [checked] [ref=f1e712] [cursor=pointer]
+                        - cell [ref=f1e713]:
+                          - checkbox "Supervisor — Cancelar pago" [ref=f1e714] [cursor=pointer]
+                        - cell [ref=f1e715]:
+                          - checkbox "Sub director — Cancelar pago" [ref=f1e716] [cursor=pointer]
+                        - cell [ref=f1e717]:
+                          - checkbox "Compras QA 1796837824911 — Cancelar pago" [ref=f1e718] [cursor=pointer]
+                      - row [ref=f1e719]:
+                        - cell [ref=f1e720]:
+                          - button "Nómina de obra" [expanded] [ref=f1e721]
+                      - row [ref=f1e724]:
+                        - cell "Registrar asistencia" [ref=f1e725]
+                        - cell [ref=f1e727]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e728]
+                        - cell [ref=f1e729]:
+                          - checkbox "Residente — Registrar asistencia" [checked] [ref=f1e730] [cursor=pointer]
+                        - cell [ref=f1e731]:
+                          - checkbox "Auxiliar — Registrar asistencia" [ref=f1e732] [cursor=pointer]
+                        - cell [ref=f1e733]:
+                          - checkbox "Administrativo — Registrar asistencia" [ref=f1e734] [cursor=pointer]
+                        - cell [ref=f1e735]:
+                          - checkbox "Supervisor — Registrar asistencia" [ref=f1e736] [cursor=pointer]
+                        - cell [ref=f1e737]:
+                          - checkbox "Sub director — Registrar asistencia" [checked] [ref=f1e738] [cursor=pointer]
+                        - cell [ref=f1e739]:
+                          - checkbox "Compras QA 1796837824911 — Registrar asistencia" [ref=f1e740] [cursor=pointer]
+                      - row [ref=f1e741]:
+                        - cell "Generar nómina semanal" [ref=f1e742]
+                        - cell [ref=f1e744]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e745]
+                        - cell [ref=f1e746]:
+                          - checkbox "Residente — Generar nómina semanal" [checked] [ref=f1e747] [cursor=pointer]
+                        - cell [ref=f1e748]:
+                          - checkbox "Auxiliar — Generar nómina semanal" [ref=f1e749] [cursor=pointer]
+                        - cell [ref=f1e750]:
+                          - checkbox "Administrativo — Generar nómina semanal" [ref=f1e751] [cursor=pointer]
+                        - cell [ref=f1e752]:
+                          - checkbox "Supervisor — Generar nómina semanal" [ref=f1e753] [cursor=pointer]
+                        - cell [ref=f1e754]:
+                          - checkbox "Sub director — Generar nómina semanal" [checked] [ref=f1e755] [cursor=pointer]
+                        - cell [ref=f1e756]:
+                          - checkbox "Compras QA 1796837824911 — Generar nómina semanal" [ref=f1e757] [cursor=pointer]
+                      - row [ref=f1e758]:
+                        - cell "Autorizar nómina" [ref=f1e759]
+                        - cell [ref=f1e761]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e762]
+                        - cell [ref=f1e763]:
+                          - checkbox "Residente — Autorizar nómina" [ref=f1e764] [cursor=pointer]
+                        - cell [ref=f1e765]:
+                          - checkbox "Auxiliar — Autorizar nómina" [ref=f1e766] [cursor=pointer]
+                        - cell [ref=f1e767]:
+                          - checkbox "Administrativo — Autorizar nómina" [checked] [ref=f1e768] [cursor=pointer]
+                        - cell [ref=f1e769]:
+                          - checkbox "Supervisor — Autorizar nómina" [ref=f1e770] [cursor=pointer]
+                        - cell [ref=f1e771]:
+                          - checkbox "Sub director — Autorizar nómina" [ref=f1e772] [cursor=pointer]
+                        - cell [ref=f1e773]:
+                          - checkbox "Compras QA 1796837824911 — Autorizar nómina" [ref=f1e774] [cursor=pointer]
+                      - row [ref=f1e775]:
+                        - cell "Ver nómina" [ref=f1e776]
+                        - cell [ref=f1e778]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e779]
+                        - cell [ref=f1e780]:
+                          - checkbox "Residente — Ver nómina" [checked] [ref=f1e781] [cursor=pointer]
+                        - cell [ref=f1e782]:
+                          - checkbox "Auxiliar — Ver nómina" [checked] [ref=f1e783] [cursor=pointer]
+                        - cell [ref=f1e784]:
+                          - checkbox "Administrativo — Ver nómina" [checked] [ref=f1e785] [cursor=pointer]
+                        - cell [ref=f1e786]:
+                          - checkbox "Supervisor — Ver nómina" [checked] [ref=f1e787] [cursor=pointer]
+                        - cell [ref=f1e788]:
+                          - checkbox "Sub director — Ver nómina" [checked] [ref=f1e789] [cursor=pointer]
+                        - cell [ref=f1e790]:
+                          - checkbox "Compras QA 1796837824911 — Ver nómina" [ref=f1e791] [cursor=pointer]
+                      - row [ref=f1e792]:
+                        - cell [ref=f1e793]:
+                          - button "Destajos" [expanded] [ref=f1e794]
+                      - row [ref=f1e797]:
+                        - cell "Crear destajo" [ref=f1e798]
+                        - cell [ref=f1e800]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e801]
+                        - cell [ref=f1e802]:
+                          - checkbox "Residente — Crear destajo" [ref=f1e803] [cursor=pointer]
+                        - cell [ref=f1e804]:
+                          - checkbox "Auxiliar — Crear destajo" [ref=f1e805] [cursor=pointer]
+                        - cell [ref=f1e806]:
+                          - checkbox "Administrativo — Crear destajo" [checked] [ref=f1e807] [cursor=pointer]
+                        - cell [ref=f1e808]:
+                          - checkbox "Supervisor — Crear destajo" [ref=f1e809] [cursor=pointer]
+                        - cell [ref=f1e810]:
+                          - checkbox "Sub director — Crear destajo" [ref=f1e811] [cursor=pointer]
+                        - cell [ref=f1e812]:
+                          - checkbox "Compras QA 1796837824911 — Crear destajo" [ref=f1e813] [cursor=pointer]
+                      - row [ref=f1e814]:
+                        - cell "Registrar estimación" [ref=f1e815]
+                        - cell [ref=f1e817]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e818]
+                        - cell [ref=f1e819]:
+                          - checkbox "Residente — Registrar estimación" [checked] [ref=f1e820] [cursor=pointer]
+                        - cell [ref=f1e821]:
+                          - checkbox "Auxiliar — Registrar estimación" [ref=f1e822] [cursor=pointer]
+                        - cell [ref=f1e823]:
+                          - checkbox "Administrativo — Registrar estimación" [ref=f1e824] [cursor=pointer]
+                        - cell [ref=f1e825]:
+                          - checkbox "Supervisor — Registrar estimación" [ref=f1e826] [cursor=pointer]
+                        - cell [ref=f1e827]:
+                          - checkbox "Sub director — Registrar estimación" [checked] [ref=f1e828] [cursor=pointer]
+                        - cell [ref=f1e829]:
+                          - checkbox "Compras QA 1796837824911 — Registrar estimación" [ref=f1e830] [cursor=pointer]
+                      - row [ref=f1e831]:
+                        - cell "Autorizar estimación" [ref=f1e832]
+                        - cell [ref=f1e834]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e835]
+                        - cell [ref=f1e836]:
+                          - checkbox "Residente — Autorizar estimación" [ref=f1e837] [cursor=pointer]
+                        - cell [ref=f1e838]:
+                          - checkbox "Auxiliar — Autorizar estimación" [ref=f1e839] [cursor=pointer]
+                        - cell [ref=f1e840]:
+                          - checkbox "Administrativo — Autorizar estimación" [ref=f1e841] [cursor=pointer]
+                        - cell [ref=f1e842]:
+                          - checkbox "Supervisor — Autorizar estimación" [checked] [ref=f1e843] [cursor=pointer]
+                        - cell [ref=f1e844]:
+                          - checkbox "Sub director — Autorizar estimación" [ref=f1e845] [cursor=pointer]
+                        - cell [ref=f1e846]:
+                          - checkbox "Compras QA 1796837824911 — Autorizar estimación" [ref=f1e847] [cursor=pointer]
+                      - row [ref=f1e848]:
+                        - cell "Ver destajos" [ref=f1e849]
+                        - cell [ref=f1e851]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e852]
+                        - cell [ref=f1e853]:
+                          - checkbox "Residente — Ver destajos" [checked] [ref=f1e854] [cursor=pointer]
+                        - cell [ref=f1e855]:
+                          - checkbox "Auxiliar — Ver destajos" [checked] [ref=f1e856] [cursor=pointer]
+                        - cell [ref=f1e857]:
+                          - checkbox "Administrativo — Ver destajos" [checked] [ref=f1e858] [cursor=pointer]
+                        - cell [ref=f1e859]:
+                          - checkbox "Supervisor — Ver destajos" [checked] [ref=f1e860] [cursor=pointer]
+                        - cell [ref=f1e861]:
+                          - checkbox "Sub director — Ver destajos" [checked] [ref=f1e862] [cursor=pointer]
+                        - cell [ref=f1e863]:
+                          - checkbox "Compras QA 1796837824911 — Ver destajos" [ref=f1e864] [cursor=pointer]
+                      - row [ref=f1e865]:
+                        - cell [ref=f1e866]:
+                          - button "Subcontratos" [expanded] [ref=f1e867]
+                      - row [ref=f1e870]:
+                        - cell "Crear subcontrato" [ref=f1e871]
+                        - cell [ref=f1e873]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e874]
+                        - cell [ref=f1e875]:
+                          - checkbox "Residente — Crear subcontrato" [ref=f1e876] [cursor=pointer]
+                        - cell [ref=f1e877]:
+                          - checkbox "Auxiliar — Crear subcontrato" [ref=f1e878] [cursor=pointer]
+                        - cell [ref=f1e879]:
+                          - checkbox "Administrativo — Crear subcontrato" [checked] [ref=f1e880] [cursor=pointer]
+                        - cell [ref=f1e881]:
+                          - checkbox "Supervisor — Crear subcontrato" [ref=f1e882] [cursor=pointer]
+                        - cell [ref=f1e883]:
+                          - checkbox "Sub director — Crear subcontrato" [ref=f1e884] [cursor=pointer]
+                        - cell [ref=f1e885]:
+                          - checkbox "Compras QA 1796837824911 — Crear subcontrato" [ref=f1e886] [cursor=pointer]
+                      - row [ref=f1e887]:
+                        - cell "Autorizar estimación de subcontrato" [ref=f1e888]
+                        - cell [ref=f1e890]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e891]
+                        - cell [ref=f1e892]:
+                          - checkbox "Residente — Autorizar estimación de subcontrato" [ref=f1e893] [cursor=pointer]
+                        - cell [ref=f1e894]:
+                          - checkbox "Auxiliar — Autorizar estimación de subcontrato" [ref=f1e895] [cursor=pointer]
+                        - cell [ref=f1e896]:
+                          - checkbox "Administrativo — Autorizar estimación de subcontrato" [ref=f1e897] [cursor=pointer]
+                        - cell [ref=f1e898]:
+                          - checkbox "Supervisor — Autorizar estimación de subcontrato" [checked] [ref=f1e899] [cursor=pointer]
+                        - cell [ref=f1e900]:
+                          - checkbox "Sub director — Autorizar estimación de subcontrato" [ref=f1e901] [cursor=pointer]
+                        - cell [ref=f1e902]:
+                          - checkbox "Compras QA 1796837824911 — Autorizar estimación de subcontrato" [ref=f1e903] [cursor=pointer]
+                      - row [ref=f1e904]:
+                        - cell "Ver subcontratos" [ref=f1e905]
+                        - cell [ref=f1e907]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e908]
+                        - cell [ref=f1e909]:
+                          - checkbox "Residente — Ver subcontratos" [checked] [ref=f1e910] [cursor=pointer]
+                        - cell [ref=f1e911]:
+                          - checkbox "Auxiliar — Ver subcontratos" [checked] [ref=f1e912] [cursor=pointer]
+                        - cell [ref=f1e913]:
+                          - checkbox "Administrativo — Ver subcontratos" [checked] [ref=f1e914] [cursor=pointer]
+                        - cell [ref=f1e915]:
+                          - checkbox "Supervisor — Ver subcontratos" [checked] [ref=f1e916] [cursor=pointer]
+                        - cell [ref=f1e917]:
+                          - checkbox "Sub director — Ver subcontratos" [checked] [ref=f1e918] [cursor=pointer]
+                        - cell [ref=f1e919]:
+                          - checkbox "Compras QA 1796837824911 — Ver subcontratos" [ref=f1e920] [cursor=pointer]
+                      - row [ref=f1e921]:
+                        - cell [ref=f1e922]:
+                          - button "Gastos de oficina" [expanded] [ref=f1e923]
+                      - row [ref=f1e926]:
+                        - cell "Solicitar gasto de oficina" [ref=f1e927]
+                        - cell [ref=f1e929]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e930]
+                        - cell [ref=f1e931]:
+                          - checkbox "Residente — Solicitar gasto de oficina" [ref=f1e932] [cursor=pointer]
+                        - cell [ref=f1e933]:
+                          - checkbox "Auxiliar — Solicitar gasto de oficina" [ref=f1e934] [cursor=pointer]
+                        - cell [ref=f1e935]:
+                          - checkbox "Administrativo — Solicitar gasto de oficina" [checked] [ref=f1e936] [cursor=pointer]
+                        - cell [ref=f1e937]:
+                          - checkbox "Supervisor — Solicitar gasto de oficina" [ref=f1e938] [cursor=pointer]
+                        - cell [ref=f1e939]:
+                          - checkbox "Sub director — Solicitar gasto de oficina" [ref=f1e940] [cursor=pointer]
+                        - cell [ref=f1e941]:
+                          - checkbox "Compras QA 1796837824911 — Solicitar gasto de oficina" [ref=f1e942] [cursor=pointer]
+                      - row [ref=f1e943]:
+                        - cell "Autorizar gasto de oficina" [ref=f1e944]
+                        - cell [ref=f1e946]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e947]
+                        - cell [ref=f1e948]:
+                          - checkbox "Residente — Autorizar gasto de oficina" [ref=f1e949] [cursor=pointer]
+                        - cell [ref=f1e950]:
+                          - checkbox "Auxiliar — Autorizar gasto de oficina" [ref=f1e951] [cursor=pointer]
+                        - cell [ref=f1e952]:
+                          - checkbox "Administrativo — Autorizar gasto de oficina" [ref=f1e953] [cursor=pointer]
+                        - cell [ref=f1e954]:
+                          - checkbox "Supervisor — Autorizar gasto de oficina" [ref=f1e955] [cursor=pointer]
+                        - cell [ref=f1e956]:
+                          - checkbox "Sub director — Autorizar gasto de oficina" [ref=f1e957] [cursor=pointer]
+                        - cell [ref=f1e958]:
+                          - checkbox "Compras QA 1796837824911 — Autorizar gasto de oficina" [ref=f1e959] [cursor=pointer]
+                      - row [ref=f1e960]:
+                        - cell "Gestionar personal de oficina" [ref=f1e961]
+                        - cell [ref=f1e963]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e964]
+                        - cell [ref=f1e965]:
+                          - checkbox "Residente — Gestionar personal de oficina" [ref=f1e966] [cursor=pointer]
+                        - cell [ref=f1e967]:
+                          - checkbox "Auxiliar — Gestionar personal de oficina" [ref=f1e968] [cursor=pointer]
+                        - cell [ref=f1e969]:
+                          - checkbox "Administrativo — Gestionar personal de oficina" [checked] [ref=f1e970] [cursor=pointer]
+                        - cell [ref=f1e971]:
+                          - checkbox "Supervisor — Gestionar personal de oficina" [ref=f1e972] [cursor=pointer]
+                        - cell [ref=f1e973]:
+                          - checkbox "Sub director — Gestionar personal de oficina" [ref=f1e974] [cursor=pointer]
+                        - cell [ref=f1e975]:
+                          - checkbox "Compras QA 1796837824911 — Gestionar personal de oficina" [ref=f1e976] [cursor=pointer]
+                      - row [ref=f1e977]:
+                        - cell "Ver gastos de oficina" [ref=f1e978]
+                        - cell [ref=f1e980]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e981]
+                        - cell [ref=f1e982]:
+                          - checkbox "Residente — Ver gastos de oficina" [checked] [ref=f1e983] [cursor=pointer]
+                        - cell [ref=f1e984]:
+                          - checkbox "Auxiliar — Ver gastos de oficina" [checked] [ref=f1e985] [cursor=pointer]
+                        - cell [ref=f1e986]:
+                          - checkbox "Administrativo — Ver gastos de oficina" [checked] [ref=f1e987] [cursor=pointer]
+                        - cell [ref=f1e988]:
+                          - checkbox "Supervisor — Ver gastos de oficina" [checked] [ref=f1e989] [cursor=pointer]
+                        - cell [ref=f1e990]:
+                          - checkbox "Sub director — Ver gastos de oficina" [checked] [ref=f1e991] [cursor=pointer]
+                        - cell [ref=f1e992]:
+                          - checkbox "Compras QA 1796837824911 — Ver gastos de oficina" [ref=f1e993] [cursor=pointer]
+                      - row [ref=f1e994]:
+                        - cell [ref=f1e995]:
+                          - button "Catálogos" [expanded] [ref=f1e996]
+                      - row [ref=f1e999]:
+                        - cell "Crear en catálogo de terceros" [ref=f1e1000]
+                        - cell [ref=f1e1002]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e1003]
+                        - cell [ref=f1e1004]:
+                          - checkbox "Residente — Crear en catálogo de terceros" [ref=f1e1005] [cursor=pointer]
+                        - cell [ref=f1e1006]:
+                          - checkbox "Auxiliar — Crear en catálogo de terceros" [ref=f1e1007] [cursor=pointer]
+                        - cell [ref=f1e1008]:
+                          - checkbox "Administrativo — Crear en catálogo de terceros" [checked] [ref=f1e1009] [cursor=pointer]
+                        - cell [ref=f1e1010]:
+                          - checkbox "Supervisor — Crear en catálogo de terceros" [ref=f1e1011] [cursor=pointer]
+                        - cell [ref=f1e1012]:
+                          - checkbox "Sub director — Crear en catálogo de terceros" [ref=f1e1013] [cursor=pointer]
+                        - cell [ref=f1e1014]:
+                          - checkbox "Compras QA 1796837824911 — Crear en catálogo de terceros" [ref=f1e1015] [cursor=pointer]
+                      - row [ref=f1e1016]:
+                        - cell "Autorizar en catálogo de terceros" [ref=f1e1017]
+                        - cell [ref=f1e1019]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e1020]
+                        - cell [ref=f1e1021]:
+                          - checkbox "Residente — Autorizar en catálogo de terceros" [ref=f1e1022] [cursor=pointer]
+                        - cell [ref=f1e1023]:
+                          - checkbox "Auxiliar — Autorizar en catálogo de terceros" [ref=f1e1024] [cursor=pointer]
+                        - cell [ref=f1e1025]:
+                          - checkbox "Administrativo — Autorizar en catálogo de terceros" [ref=f1e1026] [cursor=pointer]
+                        - cell [ref=f1e1027]:
+                          - checkbox "Supervisor — Autorizar en catálogo de terceros" [ref=f1e1028] [cursor=pointer]
+                        - cell [ref=f1e1029]:
+                          - checkbox "Sub director — Autorizar en catálogo de terceros" [ref=f1e1030] [cursor=pointer]
+                        - cell [ref=f1e1031]:
+                          - checkbox "Compras QA 1796837824911 — Autorizar en catálogo de terceros" [ref=f1e1032] [cursor=pointer]
+                      - row [ref=f1e1033]:
+                        - cell "Editar catálogo de terceros" [ref=f1e1034]
+                        - cell [ref=f1e1036]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e1037]
+                        - cell [ref=f1e1038]:
+                          - checkbox "Residente — Editar catálogo de terceros" [ref=f1e1039] [cursor=pointer]
+                        - cell [ref=f1e1040]:
+                          - checkbox "Auxiliar — Editar catálogo de terceros" [ref=f1e1041] [cursor=pointer]
+                        - cell [ref=f1e1042]:
+                          - checkbox "Administrativo — Editar catálogo de terceros" [checked] [ref=f1e1043] [cursor=pointer]
+                        - cell [ref=f1e1044]:
+                          - checkbox "Supervisor — Editar catálogo de terceros" [ref=f1e1045] [cursor=pointer]
+                        - cell [ref=f1e1046]:
+                          - checkbox "Sub director — Editar catálogo de terceros" [ref=f1e1047] [cursor=pointer]
+                        - cell [ref=f1e1048]:
+                          - checkbox "Compras QA 1796837824911 — Editar catálogo de terceros" [ref=f1e1049] [cursor=pointer]
+                      - row [ref=f1e1050]:
+                        - cell "Crear en catálogo de trabajadores" [ref=f1e1051]
+                        - cell [ref=f1e1053]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e1054]
+                        - cell [ref=f1e1055]:
+                          - checkbox "Residente — Crear en catálogo de trabajadores" [ref=f1e1056] [cursor=pointer]
+                        - cell [ref=f1e1057]:
+                          - checkbox "Auxiliar — Crear en catálogo de trabajadores" [ref=f1e1058] [cursor=pointer]
+                        - cell [ref=f1e1059]:
+                          - checkbox "Administrativo — Crear en catálogo de trabajadores" [checked] [ref=f1e1060] [cursor=pointer]
+                        - cell [ref=f1e1061]:
+                          - checkbox "Supervisor — Crear en catálogo de trabajadores" [ref=f1e1062] [cursor=pointer]
+                        - cell [ref=f1e1063]:
+                          - checkbox "Sub director — Crear en catálogo de trabajadores" [ref=f1e1064] [cursor=pointer]
+                        - cell [ref=f1e1065]:
+                          - checkbox "Compras QA 1796837824911 — Crear en catálogo de trabajadores" [ref=f1e1066] [cursor=pointer]
+                      - row [ref=f1e1067]:
+                        - cell "Autorizar en catálogo de trabajadores" [ref=f1e1068]
+                        - cell [ref=f1e1070]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e1071]
+                        - cell [ref=f1e1072]:
+                          - checkbox "Residente — Autorizar en catálogo de trabajadores" [ref=f1e1073] [cursor=pointer]
+                        - cell [ref=f1e1074]:
+                          - checkbox "Auxiliar — Autorizar en catálogo de trabajadores" [ref=f1e1075] [cursor=pointer]
+                        - cell [ref=f1e1076]:
+                          - checkbox "Administrativo — Autorizar en catálogo de trabajadores" [ref=f1e1077] [cursor=pointer]
+                        - cell [ref=f1e1078]:
+                          - checkbox "Supervisor — Autorizar en catálogo de trabajadores" [ref=f1e1079] [cursor=pointer]
+                        - cell [ref=f1e1080]:
+                          - checkbox "Sub director — Autorizar en catálogo de trabajadores" [ref=f1e1081] [cursor=pointer]
+                        - cell [ref=f1e1082]:
+                          - checkbox "Compras QA 1796837824911 — Autorizar en catálogo de trabajadores" [ref=f1e1083] [cursor=pointer]
+                      - row [ref=f1e1084]:
+                        - cell "Editar catálogo de trabajadores" [ref=f1e1085]
+                        - cell [ref=f1e1087]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e1088]
+                        - cell [ref=f1e1089]:
+                          - checkbox "Residente — Editar catálogo de trabajadores" [ref=f1e1090] [cursor=pointer]
+                        - cell [ref=f1e1091]:
+                          - checkbox "Auxiliar — Editar catálogo de trabajadores" [ref=f1e1092] [cursor=pointer]
+                        - cell [ref=f1e1093]:
+                          - checkbox "Administrativo — Editar catálogo de trabajadores" [checked] [ref=f1e1094] [cursor=pointer]
+                        - cell [ref=f1e1095]:
+                          - checkbox "Supervisor — Editar catálogo de trabajadores" [ref=f1e1096] [cursor=pointer]
+                        - cell [ref=f1e1097]:
+                          - checkbox "Sub director — Editar catálogo de trabajadores" [ref=f1e1098] [cursor=pointer]
+                        - cell [ref=f1e1099]:
+                          - checkbox "Compras QA 1796837824911 — Editar catálogo de trabajadores" [ref=f1e1100] [cursor=pointer]
+                      - row [ref=f1e1101]:
+                        - cell "Crear en catálogo de insumos" [ref=f1e1102]
+                        - cell [ref=f1e1104]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e1105]
+                        - cell [ref=f1e1106]:
+                          - checkbox "Residente — Crear en catálogo de insumos" [ref=f1e1107] [cursor=pointer]
+                        - cell [ref=f1e1108]:
+                          - checkbox "Auxiliar — Crear en catálogo de insumos" [ref=f1e1109] [cursor=pointer]
+                        - cell [ref=f1e1110]:
+                          - checkbox "Administrativo — Crear en catálogo de insumos" [checked] [ref=f1e1111] [cursor=pointer]
+                        - cell [ref=f1e1112]:
+                          - checkbox "Supervisor — Crear en catálogo de insumos" [ref=f1e1113] [cursor=pointer]
+                        - cell [ref=f1e1114]:
+                          - checkbox "Sub director — Crear en catálogo de insumos" [ref=f1e1115] [cursor=pointer]
+                        - cell [ref=f1e1116]:
+                          - checkbox "Compras QA 1796837824911 — Crear en catálogo de insumos" [ref=f1e1117] [cursor=pointer]
+                      - row [ref=f1e1118]:
+                        - cell "Autorizar en catálogo de insumos" [ref=f1e1119]
+                        - cell [ref=f1e1121]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e1122]
+                        - cell [ref=f1e1123]:
+                          - checkbox "Residente — Autorizar en catálogo de insumos" [ref=f1e1124] [cursor=pointer]
+                        - cell [ref=f1e1125]:
+                          - checkbox "Auxiliar — Autorizar en catálogo de insumos" [ref=f1e1126] [cursor=pointer]
+                        - cell [ref=f1e1127]:
+                          - checkbox "Administrativo — Autorizar en catálogo de insumos" [ref=f1e1128] [cursor=pointer]
+                        - cell [ref=f1e1129]:
+                          - checkbox "Supervisor — Autorizar en catálogo de insumos" [ref=f1e1130] [cursor=pointer]
+                        - cell [ref=f1e1131]:
+                          - checkbox "Sub director — Autorizar en catálogo de insumos" [ref=f1e1132] [cursor=pointer]
+                        - cell [ref=f1e1133]:
+                          - checkbox "Compras QA 1796837824911 — Autorizar en catálogo de insumos" [ref=f1e1134] [cursor=pointer]
+                      - row [ref=f1e1135]:
+                        - cell "Editar catálogo de insumos" [ref=f1e1136]
+                        - cell [ref=f1e1138]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e1139]
+                        - cell [ref=f1e1140]:
+                          - checkbox "Residente — Editar catálogo de insumos" [ref=f1e1141] [cursor=pointer]
+                        - cell [ref=f1e1142]:
+                          - checkbox "Auxiliar — Editar catálogo de insumos" [ref=f1e1143] [cursor=pointer]
+                        - cell [ref=f1e1144]:
+                          - checkbox "Administrativo — Editar catálogo de insumos" [checked] [ref=f1e1145] [cursor=pointer]
+                        - cell [ref=f1e1146]:
+                          - checkbox "Supervisor — Editar catálogo de insumos" [ref=f1e1147] [cursor=pointer]
+                        - cell [ref=f1e1148]:
+                          - checkbox "Sub director — Editar catálogo de insumos" [ref=f1e1149] [cursor=pointer]
+                        - cell [ref=f1e1150]:
+                          - checkbox "Compras QA 1796837824911 — Editar catálogo de insumos" [ref=f1e1151] [cursor=pointer]
+                      - row [ref=f1e1152]:
+                        - cell "Crear en catálogo de clientes" [ref=f1e1153]
+                        - cell [ref=f1e1155]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e1156]
+                        - cell [ref=f1e1157]:
+                          - checkbox "Residente — Crear en catálogo de clientes" [ref=f1e1158] [cursor=pointer]
+                        - cell [ref=f1e1159]:
+                          - checkbox "Auxiliar — Crear en catálogo de clientes" [ref=f1e1160] [cursor=pointer]
+                        - cell [ref=f1e1161]:
+                          - checkbox "Administrativo — Crear en catálogo de clientes" [checked] [ref=f1e1162] [cursor=pointer]
+                        - cell [ref=f1e1163]:
+                          - checkbox "Supervisor — Crear en catálogo de clientes" [ref=f1e1164] [cursor=pointer]
+                        - cell [ref=f1e1165]:
+                          - checkbox "Sub director — Crear en catálogo de clientes" [ref=f1e1166] [cursor=pointer]
+                        - cell [ref=f1e1167]:
+                          - checkbox "Compras QA 1796837824911 — Crear en catálogo de clientes" [ref=f1e1168] [cursor=pointer]
+                      - row [ref=f1e1169]:
+                        - cell "Autorizar en catálogo de clientes" [ref=f1e1170]
+                        - cell [ref=f1e1172]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e1173]
+                        - cell [ref=f1e1174]:
+                          - checkbox "Residente — Autorizar en catálogo de clientes" [ref=f1e1175] [cursor=pointer]
+                        - cell [ref=f1e1176]:
+                          - checkbox "Auxiliar — Autorizar en catálogo de clientes" [ref=f1e1177] [cursor=pointer]
+                        - cell [ref=f1e1178]:
+                          - checkbox "Administrativo — Autorizar en catálogo de clientes" [ref=f1e1179] [cursor=pointer]
+                        - cell [ref=f1e1180]:
+                          - checkbox "Supervisor — Autorizar en catálogo de clientes" [ref=f1e1181] [cursor=pointer]
+                        - cell [ref=f1e1182]:
+                          - checkbox "Sub director — Autorizar en catálogo de clientes" [ref=f1e1183] [cursor=pointer]
+                        - cell [ref=f1e1184]:
+                          - checkbox "Compras QA 1796837824911 — Autorizar en catálogo de clientes" [ref=f1e1185] [cursor=pointer]
+                      - row [ref=f1e1186]:
+                        - cell "Editar catálogo de clientes" [ref=f1e1187]
+                        - cell [ref=f1e1189]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e1190]
+                        - cell [ref=f1e1191]:
+                          - checkbox "Residente — Editar catálogo de clientes" [ref=f1e1192] [cursor=pointer]
+                        - cell [ref=f1e1193]:
+                          - checkbox "Auxiliar — Editar catálogo de clientes" [ref=f1e1194] [cursor=pointer]
+                        - cell [ref=f1e1195]:
+                          - checkbox "Administrativo — Editar catálogo de clientes" [checked] [ref=f1e1196] [cursor=pointer]
+                        - cell [ref=f1e1197]:
+                          - checkbox "Supervisor — Editar catálogo de clientes" [ref=f1e1198] [cursor=pointer]
+                        - cell [ref=f1e1199]:
+                          - checkbox "Sub director — Editar catálogo de clientes" [ref=f1e1200] [cursor=pointer]
+                        - cell [ref=f1e1201]:
+                          - checkbox "Compras QA 1796837824911 — Editar catálogo de clientes" [ref=f1e1202] [cursor=pointer]
+                      - row [ref=f1e1203]:
+                        - cell [ref=f1e1204]:
+                          - button "Contabilidad" [expanded] [ref=f1e1205]
+                      - row [ref=f1e1208]:
+                        - cell "Ver balance general" [ref=f1e1209]
+                        - cell [ref=f1e1211]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e1212]
+                        - cell [ref=f1e1213]:
+                          - checkbox "Residente — Ver balance general" [ref=f1e1214] [cursor=pointer]
+                        - cell [ref=f1e1215]:
+                          - checkbox "Auxiliar — Ver balance general" [ref=f1e1216] [cursor=pointer]
+                        - cell [ref=f1e1217]:
+                          - checkbox "Administrativo — Ver balance general" [checked] [ref=f1e1218] [cursor=pointer]
+                        - cell [ref=f1e1219]:
+                          - checkbox "Supervisor — Ver balance general" [ref=f1e1220] [cursor=pointer]
+                        - cell [ref=f1e1221]:
+                          - checkbox "Sub director — Ver balance general" [ref=f1e1222] [cursor=pointer]
+                        - cell [ref=f1e1223]:
+                          - checkbox "Compras QA 1796837824911 — Ver balance general" [ref=f1e1224] [cursor=pointer]
+                      - row [ref=f1e1225]:
+                        - cell "Ver condensado semanal" [ref=f1e1226]
+                        - cell [ref=f1e1228]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e1229]
+                        - cell [ref=f1e1230]:
+                          - checkbox "Residente — Ver condensado semanal" [ref=f1e1231] [cursor=pointer]
+                        - cell [ref=f1e1232]:
+                          - checkbox "Auxiliar — Ver condensado semanal" [ref=f1e1233] [cursor=pointer]
+                        - cell [ref=f1e1234]:
+                          - checkbox "Administrativo — Ver condensado semanal" [checked] [ref=f1e1235] [cursor=pointer]
+                        - cell [ref=f1e1236]:
+                          - checkbox "Supervisor — Ver condensado semanal" [ref=f1e1237] [cursor=pointer]
+                        - cell [ref=f1e1238]:
+                          - checkbox "Sub director — Ver condensado semanal" [ref=f1e1239] [cursor=pointer]
+                        - cell [ref=f1e1240]:
+                          - checkbox "Compras QA 1796837824911 — Ver condensado semanal" [ref=f1e1241] [cursor=pointer]
+                      - row [ref=f1e1242]:
+                        - cell [ref=f1e1243]:
+                          - button "Tesorería" [expanded] [ref=f1e1244]
+                      - row [ref=f1e1247]:
+                        - cell "Ver tesorería" [ref=f1e1248]
+                        - cell [ref=f1e1250]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e1251]
+                        - cell [ref=f1e1252]:
+                          - checkbox "Residente — Ver tesorería" [checked] [ref=f1e1253] [cursor=pointer]
+                        - cell [ref=f1e1254]:
+                          - checkbox "Auxiliar — Ver tesorería" [checked] [ref=f1e1255] [cursor=pointer]
+                        - cell [ref=f1e1256]:
+                          - checkbox "Administrativo — Ver tesorería" [checked] [ref=f1e1257] [cursor=pointer]
+                        - cell [ref=f1e1258]:
+                          - checkbox "Supervisor — Ver tesorería" [checked] [ref=f1e1259] [cursor=pointer]
+                        - cell [ref=f1e1260]:
+                          - checkbox "Sub director — Ver tesorería" [checked] [ref=f1e1261] [cursor=pointer]
+                        - cell [ref=f1e1262]:
+                          - checkbox "Compras QA 1796837824911 — Ver tesorería" [ref=f1e1263] [cursor=pointer]
+                      - row [ref=f1e1264]:
+                        - cell [ref=f1e1265]:
+                          - button "Rentas" [expanded] [ref=f1e1266]
+                      - row [ref=f1e1269]:
+                        - cell "Ver rentas" [ref=f1e1270]
+                        - cell [ref=f1e1272]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e1273]
+                        - cell [ref=f1e1274]:
+                          - checkbox "Residente — Ver rentas" [checked] [ref=f1e1275] [cursor=pointer]
+                        - cell [ref=f1e1276]:
+                          - checkbox "Auxiliar — Ver rentas" [checked] [ref=f1e1277] [cursor=pointer]
+                        - cell [ref=f1e1278]:
+                          - checkbox "Administrativo — Ver rentas" [checked] [ref=f1e1279] [cursor=pointer]
+                        - cell [ref=f1e1280]:
+                          - checkbox "Supervisor — Ver rentas" [checked] [ref=f1e1281] [cursor=pointer]
+                        - cell [ref=f1e1282]:
+                          - checkbox "Sub director — Ver rentas" [checked] [ref=f1e1283] [cursor=pointer]
+                        - cell [ref=f1e1284]:
+                          - checkbox "Compras QA 1796837824911 — Ver rentas" [ref=f1e1285] [cursor=pointer]
+                      - row [ref=f1e1286]:
+                        - cell [ref=f1e1287]:
+                          - button "Gasolinas" [expanded] [ref=f1e1288]
+                      - row [ref=f1e1291]:
+                        - cell "Ver gasolinas" [ref=f1e1292]
+                        - cell [ref=f1e1294]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e1295]
+                        - cell [ref=f1e1296]:
+                          - checkbox "Residente — Ver gasolinas" [checked] [ref=f1e1297] [cursor=pointer]
+                        - cell [ref=f1e1298]:
+                          - checkbox "Auxiliar — Ver gasolinas" [checked] [ref=f1e1299] [cursor=pointer]
+                        - cell [ref=f1e1300]:
+                          - checkbox "Administrativo — Ver gasolinas" [checked] [ref=f1e1301] [cursor=pointer]
+                        - cell [ref=f1e1302]:
+                          - checkbox "Supervisor — Ver gasolinas" [checked] [ref=f1e1303] [cursor=pointer]
+                        - cell [ref=f1e1304]:
+                          - checkbox "Sub director — Ver gasolinas" [checked] [ref=f1e1305] [cursor=pointer]
+                        - cell [ref=f1e1306]:
+                          - checkbox "Compras QA 1796837824911 — Ver gasolinas" [ref=f1e1307] [cursor=pointer]
+                      - row [ref=f1e1308]:
+                        - cell [ref=f1e1309]:
+                          - button "Tareas" [expanded] [ref=f1e1310]
+                      - row [ref=f1e1313]:
+                        - cell "Ver tareas" [ref=f1e1314]
+                        - cell [ref=f1e1316]:
+                          - checkbox "Director (siempre)" [checked] [disabled] [ref=f1e1317]
+                        - cell [ref=f1e1318]:
+                          - checkbox "Residente — Ver tareas" [checked] [ref=f1e1319] [cursor=pointer]
+                        - cell [ref=f1e1320]:
+                          - checkbox "Auxiliar — Ver tareas" [checked] [ref=f1e1321] [cursor=pointer]
+                        - cell [ref=f1e1322]:
+                          - checkbox "Administrativo — Ver tareas" [checked] [ref=f1e1323] [cursor=pointer]
+                        - cell [ref=f1e1324]:
+                          - checkbox "Supervisor — Ver tareas" [checked] [ref=f1e1325] [cursor=pointer]
+                        - cell [ref=f1e1326]:
+                          - checkbox "Sub director — Ver tareas" [checked] [ref=f1e1327] [cursor=pointer]
+                        - cell [ref=f1e1328]:
+                          - checkbox "Compras QA 1796837824911 — Ver tareas" [ref=f1e1329] [cursor=pointer]
+    - navigation "Administración" [ref=f1e1330]:
+      - generic [ref=f1e1331]:
+        - generic [ref=f1e1332]:
+          - link "Dashboard" [ref=f1e1333] [cursor=pointer]:
+            - /url: /app/dashboard
+          - link "9 pendientes Requisiciones" [ref=f1e1341] [cursor=pointer]:
+            - /url: /app/admin/requisiciones
+            - generic [ref=f1e1346]:
+              - generic [aria-hidden] [ref=f1e1347]: "9"
+              - generic [ref=f1e1348]: 9 pendientes
+            - generic [ref=f1e1349]: Requisiciones
+          - link "13 pendientes Por pagar" [ref=f1e1350] [cursor=pointer]:
+            - /url: /app/admin/cuentas-por-pagar
+            - generic [ref=f1e1355]:
+              - generic [aria-hidden] [ref=f1e1356]: 9+
+              - generic [ref=f1e1357]: 13 pendientes
+            - generic [ref=f1e1358]: Por pagar
+          - link "Obras" [ref=f1e1359] [cursor=pointer]:
+            - /url: /app/obras
+        - button "Más opciones" [ref=f1e1367]:
+          - generic [ref=f1e1372]: Más
+  - region "Notifications alt+T":
+    - list:
+      - listitem [ref=f1e1373]:
+        - button "Close toast" [ref=f1e1374] [cursor=pointer]
+        - generic [ref=f1e1381]: Rol creado. Ya puedes ajustar sus permisos y asignarlo al equipo.
+  - alert [ref=f1e1383]
+```
+
+# Test source
+
+```ts
+  1  | import { expect, test } from "@playwright/test";
+  2  | import { DEMO_USERS, login } from "./helpers";
+  3  | import { loadTestEnv } from "../helpers/env";
+  4  | import { adminClient } from "../helpers/supabase";
+  5  | 
+  6  | loadTestEnv();
+  7  | const admin = adminClient();
+  8  | 
+  9  | test("el director crea un rol, ajusta sus permisos y lo encuentra en Equipo", async ({
+  10 |   page,
+  11 | }, testInfo) => {
+  12 |   const name = `Compras QA ${Date.now()}`;
+  13 |   const email = `roles-qa-${Date.now()}@example.invalid`;
+  14 |   try {
+  15 |     await login(page, DEMO_USERS.director);
+  16 |     await page.goto("/app/configuracion");
+  17 |     await page.getByRole("tab", { name: "Permisos", exact: true }).click();
+  18 |     await page.getByRole("button", { name: "Añadir rol", exact: true }).click();
+  19 |     const dialog = page.getByRole("dialog");
+  20 |     await dialog.getByLabel("Nombre del rol").fill(name);
+  21 |     await dialog.getByLabel("Perfil base").click();
+  22 |     await page.getByRole("option", { name: "Administrativo", exact: true }).click();
+  23 |     await page.screenshot({ path: testInfo.outputPath("crear-rol-desktop.png") });
+  24 |     await page.setViewportSize({ width: 360, height: 800 });
+  25 |     await page.screenshot({ path: testInfo.outputPath("crear-rol-mobile.png") });
+  26 |     await dialog.getByRole("button", { name: "Crear rol", exact: true }).click();
+  27 |     await expect(dialog).toHaveCount(0);
+  28 |     await expect(page.getByRole("columnheader", { name, exact: true })).toBeVisible();
+  29 |     const permission = page.getByRole("checkbox", { name: `${name} — Crear obra`, exact: true });
+  30 |     await expect(permission).toBeChecked();
+> 31 |     await permission.uncheck();
+     |                      ^ Error: locator.uncheck: Clicking the checkbox did not change its state
+  32 |     await expect(permission).not.toBeChecked();
+  33 |     await expect(permission).toBeEnabled();
+  34 |     await page.reload();
+  35 |     await page.getByRole("tab", { name: "Permisos", exact: true }).click();
+  36 |     await expect(
+  37 |       page.getByRole("checkbox", { name: `${name} — Crear obra`, exact: true }),
+  38 |     ).not.toBeChecked();
+  39 |     await page.setViewportSize({ width: 1440, height: 900 });
+  40 |     await page.screenshot({ path: testInfo.outputPath("permisos-desktop.png") });
+  41 |     await page.goto("/app/equipo");
+  42 |     await page.getByRole("button", { name: "Crear usuario", exact: true }).click();
+  43 |     await page.getByRole("dialog").getByRole("combobox").click();
+  44 |     await page.getByRole("option", { name, exact: true }).click();
+  45 |     const invite = page.getByRole("dialog");
+  46 |     await invite.getByRole("textbox").nth(0).fill(name);
+  47 |     await invite.getByRole("textbox").nth(1).fill(email);
+  48 |     await invite.getByRole("textbox").nth(2).fill("Demo1234!");
+  49 |     await invite.getByRole("button", { name: "Crear usuario", exact: true }).click();
+  50 |     await expect(invite).toHaveCount(0);
+  51 |     const row = page.getByRole("row").filter({ hasText: email });
+  52 |     await expect(row.getByText(name, { exact: true })).toHaveCount(2);
+  53 |     await row.getByRole("button", { name: `Editar ${name}`, exact: true }).click();
+  54 |     await page.getByRole("dialog").getByRole("combobox").click();
+  55 |     await page.getByRole("option", { name: "Residente", exact: true }).click();
+  56 |     await page.getByRole("dialog").getByRole("button", { name: "Guardar", exact: true }).click();
+  57 |     await expect(row.getByText("Residente", { exact: true })).toBeVisible();
+  58 |     await row.getByRole("button", { name: `Editar ${name}`, exact: true }).click();
+  59 |     await page.getByRole("dialog").getByRole("combobox").click();
+  60 |     await page.getByRole("option", { name, exact: true }).click();
+  61 |     await page.getByRole("dialog").getByRole("button", { name: "Guardar", exact: true }).click();
+  62 |     await expect(row.getByText(name, { exact: true })).toHaveCount(2);
+  63 |     const { data: member } = await admin.from("profiles").select("id").eq("email", email).single();
+  64 |     const { data: assignment } = await admin
+  65 |       .from("user_roles")
+  66 |       .select("role, custom_role_id")
+  67 |       .eq("user_id", member!.id)
+  68 |       .single();
+  69 |     expect(assignment?.role).toBe("administrativo");
+  70 |     expect(assignment?.custom_role_id).toBeTruthy();
+  71 |   } finally {
+  72 |     const { data: members } = await admin.from("profiles").select("id").eq("email", email);
+  73 |     for (const member of members ?? []) await admin.auth.admin.deleteUser(member.id);
+  74 |     const { data: roles } = await admin
+  75 |       .from("company_roles")
+  76 |       .select("id, company_id")
+  77 |       .eq("name", name);
+  78 |     for (const role of roles ?? []) {
+  79 |       await admin
+  80 |         .from("role_permissions")
+  81 |         .delete()
+  82 |         .eq("company_id", role.company_id)
+  83 |         .eq("role", role.id);
+  84 |       await admin.from("company_roles").delete().eq("id", role.id);
+  85 |     }
+  86 |   }
+  87 | });
+  88 | 
+```
