@@ -377,7 +377,9 @@ describe("procesarOrdenCambio", () => {
     expect(r.errores).toHaveLength(1);
     expect(r.errores[0].clave).toBe("9.9");
     expect(r.errores[0].errores).toContain("El concepto no existe en el vigente");
-    expect(r.renglones.map((renglon) => renglon.clave)).toEqual(["1"]);
+    // Un error invalida la orden completa: no se devuelven renglones parciales.
+    expect(r.renglones).toEqual([]);
+    expect(r.montoDelta).toBe(0);
   });
 
   it("rechaza claves duplicadas dentro de la misma OC", () => {
