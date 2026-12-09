@@ -247,7 +247,8 @@ it("quien crea la tarea puede adjuntar aunque ya esté asignada a otra persona",
       .from("obra_tarea_adjuntos")
       .select("id")
       .eq("tarea_id", tareaId);
-    expect(delCreador.data ?? []).toHaveLength(0);
+    // Desde 20261204060000 el creador conserva la visibilidad de la tarea y sus adjuntos.
+    expect(delCreador.data ?? []).toHaveLength(1);
 
     const visibles = await supervisor.client
       .from("obra_tarea_adjuntos")
