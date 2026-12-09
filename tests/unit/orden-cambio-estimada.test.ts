@@ -34,6 +34,9 @@ describe("órdenes de cambio con conceptos estimados", () => {
           in() {
             return query;
           },
+          gt() {
+            return query;
+          },
           limit() {
             return query;
           },
@@ -95,7 +98,7 @@ describe("órdenes de cambio con conceptos estimados", () => {
               ];
             if (table === "obra_estimaciones") data = [{ id: "estimacion" }];
             if (table === "obra_estimacion_renglones")
-              data = estimado ? [{ renglon_clave: "1.1" }] : [];
+              data = estimado ? [{ renglon_clave: "1.1", cantidad_ejecutada: 1 }] : [];
             return Promise.resolve({ data, count: 1, error: null }).then(resolve);
           },
         };

@@ -42,6 +42,7 @@ async function validarEliminacionesEstimadas(supabase: any, obraId: string, clav
     .select("renglon_clave, obra_estimaciones!inner(obra_id)")
     .eq("obra_estimaciones.obra_id", obraId)
     .in("renglon_clave", claves)
+    .gt("cantidad_ejecutada", 0)
     .limit(1);
   if (renglonesError) throw new Error(renglonesError.message);
   if (estimados?.length) {
@@ -826,33 +827,57 @@ export const getVigente = createServerFn({ method: "POST" })
     if (!base) return { vigente: [], montoTotal: 0, hasBase: false };
     const { vigente, montoTotal } = reconstruirVigente(baseRenglones, ocsRenglones);
     let acumuladoEstimadoPrevio: Record<string, number> = {};
+    let clavesEstimadas: Record<string, boolean> = {};
 
     if (data.incluirAcumuladoEstimado) {
       const semanaActual = calcularSemana(new Date()).inicio;
       const { data: estimaciones, error: estimacionesError } = await supabase
         .from("obra_estimaciones")
-        .select("id")
-        .eq("obra_id", data.obraId)
-        .lt("semana_inicio", semanaActual);
+        .select("id, semana_inicio")
+        .eq("obra_id", data.obraId);
       if (estimacionesError) throw new Error(estimacionesError.message);
 
+      const estimacionesPrevias = new Set(
+        (estimaciones ?? [])
+          .filter((estimacion: { semana_inicio: string }) => estimacion.semana_inicio < semanaActual)
+          .map((estimacion: { id: string }) => estimacion.id),
+      );
       const estimacionIds = (estimaciones ?? []).map((estimacion: { id: string }) => estimacion.id);
-      if (estimacionIds.length > 0) {
+      const idsPrevios = [...estimacionesPrevias];
+      const idsNoPrevios = estimacionIds.filter((id: string) => !estimacionesPrevias.has(id));
+
+      if (idsPrevios.length) {
         const { data: renglonesEstimados, error: renglonesError } = await supabase
           .from("obra_estimacion_renglones")
           .select("renglon_clave, cantidad_ejecutada")
-          .in("estimacion_id", estimacionIds);
+          .in("estimacion_id", idsPrevios);
         if (renglonesError) throw new Error(renglonesError.message);
 
         for (const renglon of renglonesEstimados ?? []) {
+          const cantidadEjecutada = Number(renglon.cantidad_ejecutada ?? 0);
+          if (cantidadEjecutada > 0) clavesEstimadas[renglon.renglon_clave] = true;
           acumuladoEstimadoPrevio[renglon.renglon_clave] =
             (acumuladoEstimadoPrevio[renglon.renglon_clave] ?? 0) +
-            Number(renglon.cantidad_ejecutada ?? 0);
+            cantidadEjecutada;
+        }
+      }
+
+      if (idsNoPrevios.length) {
+        const { data: renglonesEstimados, error: renglonesError } = await supabase
+          .from("obra_estimacion_renglones")
+          .select("renglon_clave, cantidad_ejecutada")
+          .in("estimacion_id", idsNoPrevios);
+        if (renglonesError) throw new Error(renglonesError.message);
+
+        for (const renglon of renglonesEstimados ?? []) {
+          if (Number(renglon.cantidad_ejecutada ?? 0) > 0) {
+            clavesEstimadas[renglon.renglon_clave] = true;
+          }
         }
       }
     }
 
-    return { vigente, montoTotal, hasBase: true, acumuladoEstimadoPrevio };
+    return { vigente, montoTotal, hasBase: true, acumuladoEstimadoPrevio, clavesEstimadas };
   });
 
 const ocInputSchema = z.object({
