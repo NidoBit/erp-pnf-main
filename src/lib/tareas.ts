@@ -14,7 +14,10 @@ export const diasSemanaTarea = [
   { value: 0, label: "Domingo" },
 ] as const;
 
-export function etiquetaRecurrencia(dia: number | null | undefined, hora: string | null | undefined) {
+export function etiquetaRecurrencia(
+  dia: number | null | undefined,
+  hora: string | null | undefined,
+) {
   if (dia === null || dia === undefined || !hora) return null;
   const nombreDia = diasSemanaTarea.find((d) => d.value === dia)?.label;
   if (!nombreDia) return null;
@@ -80,6 +83,13 @@ export const estatusTarea = {
   en_progreso: "En progreso",
   completada: "Completada",
   cancelada: "Cancelada",
+} satisfies Record<TareaEstatus, string>;
+
+export const selloEstatus = {
+  pendiente: "bg-slate-100 text-slate-800",
+  en_progreso: "bg-blue-100 text-blue-800",
+  completada: "bg-green-100 text-green-800",
+  cancelada: "bg-rose-100 text-rose-800",
 } satisfies Record<TareaEstatus, string>;
 
 export const abierta = (estatus: TareaEstatus) =>

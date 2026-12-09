@@ -12,6 +12,10 @@ import {
 const estados = ["pendiente", "en_progreso", "completada", "cancelada"] as const;
 export type TareaEstatus = (typeof estados)[number];
 export type AdjuntoTarea = Tables<"obra_tarea_adjuntos">;
+export type ComentarioTarea = Pick<
+  Tables<"obra_tarea_comentarios">,
+  "id" | "autor_id" | "autor_nombre" | "comentario" | "created_at"
+>;
 export type Tarea = Omit<Tables<"obra_tareas">, "estatus"> & {
   estatus: TareaEstatus;
   asignado_nombre: string | null;
@@ -31,6 +35,7 @@ const campos = obra.extend({
   asignado_a: z.string().uuid(),
   fecha_limite: z.string().datetime({ offset: true }),
   prioridad: z.enum(prioridadesTarea),
+  padre_id: z.string().uuid().nullish(),
   requiere_evidencia: z.boolean().default(false),
   es_recurrente: z.boolean().default(false),
   recurrencia_dia: z.number().int().min(0).max(6).nullish(),
@@ -44,6 +49,9 @@ const adjunto = z.object({
   nombre: z.string().trim().min(1).max(255),
   path: z.string().trim().min(1).max(500),
   tamano: z.number().int().positive().max(maxAdjuntoTarea),
+});
+const comentario = registro.extend({
+  comentario: z.string().trim().min(1).max(2000),
 });
 
 async function listar(
@@ -162,6 +170,7 @@ async function guardarTarea(
     _es_recurrente: data.es_recurrente,
     _recurrencia_dia: data.es_recurrente ? (data.recurrencia_dia ?? undefined) : undefined,
     _recurrencia_hora: data.es_recurrente ? (data.recurrencia_hora ?? undefined) : undefined,
+    _padre: data.padre_id ?? undefined,
     _id: data.id,
     _version: data.version,
   } as never);
@@ -229,6 +238,32 @@ export const fotoHistorialTarea = createServerFn({ method: "POST" })
       .single();
     if (respuesta.error) throw new Error(respuesta.error.message);
     return respuesta.data.foto;
+  });
+
+export const listComentariosTarea = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(registro)
+  .handler(async ({ context, data }) => {
+    const respuesta = await context.supabase
+      .from("obra_tarea_comentarios")
+      .select("id,autor_id,autor_nombre,comentario,created_at")
+      .eq("tarea_id", data.id)
+      .order("created_at")
+      .order("id");
+    if (respuesta.error) throw new Error(respuesta.error.message);
+    return respuesta.data;
+  });
+
+export const comentarTarea = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(comentario)
+  .handler(async ({ context, data }) => {
+    const { data: id, error } = await context.supabase.rpc("tarea_comentar", {
+      _tarea: data.id,
+      _comentario: data.comentario,
+    });
+    if (error) throw new Error(error.message);
+    return { id };
   });
 
 export const listAdjuntosTarea = createServerFn({ method: "POST" })
@@ -300,10 +335,12 @@ export const eliminarTarea = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(version)
   .handler(async ({ context, data }) => {
+    const hijas = await context.supabase.from("obra_tareas").select("id").eq("padre_id", data.id);
+    if (hijas.error) throw new Error(hijas.error.message);
     const adjuntos = await context.supabase
       .from("obra_tarea_adjuntos")
       .select("path")
-      .eq("tarea_id", data.id);
+      .in("tarea_id", [data.id, ...hijas.data.map(({ id }) => id)]);
     if (adjuntos.error) throw new Error(adjuntos.error.message);
     const actual = await context.supabase
       .from("obra_tareas")

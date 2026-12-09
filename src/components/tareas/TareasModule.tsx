@@ -1,21 +1,20 @@
 "use client";
 
-import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
+import { useEffect, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
+import { CornerDownRight, Plus } from "lucide-react";
 import {
   listTareasObra,
   listTareasAdministracion,
-  actualizarTareaEstatus,
   type Tarea,
 } from "@/lib/api-client/tareas.functions";
-import { abierta, estatusTarea, fechaTarea, vencimientoTarea } from "@/lib/tareas";
-import { toast } from "@/lib/toast";
+import { abierta, estatusTarea, fechaTarea, selloEstatus, vencimientoTarea } from "@/lib/tareas";
 import { useAuthStore, useEffectiveIsDirector } from "@/stores/auth";
+import { useNavigate } from "@/lib/navigation";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   Table,
   TableBody,
@@ -33,14 +32,6 @@ import {
 } from "@/components/ui/select";
 import { DetalleTarea } from "./DetalleTarea";
 import { NuevaTareaDialog } from "./NuevaTareaDialog";
-import { refrescarTareas } from "./refrescarTareas";
-
-const sello = {
-  pendiente: "bg-slate-100 text-slate-800",
-  en_progreso: "bg-blue-100 text-blue-800",
-  completada: "bg-green-100 text-green-800",
-  cancelada: "bg-rose-100 text-rose-800",
-};
 
 function Filtro({
   nombre,
@@ -72,8 +63,9 @@ function Filtro({
 export function TareasModule({ obraId }: { obraId?: string }) {
   const userId = useAuthStore((s) => s.userId);
   const director = useEffectiveIsDirector();
+  const navigate = useNavigate();
+  const pathname = usePathname();
   const soloAbiertas = !obraId && !director;
-  const qc = useQueryClient();
   const [estatus, setEstatus] = useState("todos");
   const [asignado, setAsignado] = useState("todos");
   const [obra, setObra] = useState("todas");
@@ -81,6 +73,18 @@ export function TareasModule({ obraId }: { obraId?: string }) {
   const fecha = fechaElegida ?? (soloAbiertas ? "urgentes" : "todas");
   const [detalleId, setDetalleId] = useState<string | null>(null);
   const [formulario, setFormulario] = useState<Tarea | "nueva" | null>(null);
+  const [padreInicial, setPadreInicial] = useState<string | null>(null);
+  // El aviso de un comentario enlaza a la tarea concreta: ?tarea=<id>.
+  const tareaEnUrl = useSearchParams().get("tarea");
+  useEffect(() => {
+    if (tareaEnUrl) setDetalleId(tareaEnUrl);
+  }, [tareaEnUrl]);
+  // Al cerrar el detalle se retira ?tarea: si el enlace quedara igual, un
+  // segundo clic en el mismo aviso no volvería a abrir la tarea.
+  const cerrarDetalle = () => {
+    setDetalleId(null);
+    if (tareaEnUrl) navigate({ to: pathname, replace: true });
+  };
   const lista = useQuery({
     queryKey: obraId
       ? ["tareas-obra", obraId, userId, director]
@@ -89,23 +93,12 @@ export function TareasModule({ obraId }: { obraId?: string }) {
     refetchOnWindowFocus: true,
     refetchInterval: 30_000,
   });
-  const completar = useMutation({
-    mutationFn: (t: Tarea) =>
-      actualizarTareaEstatus({
-        data: {
-          id: t.id,
-          version: t.updated_at,
-          estatus: t.estatus === "completada" ? "pendiente" : "completada",
-        },
-      }),
-    onError: (e) => toast.error(e.message),
-    onSettled: (_data, _err, t) => refrescarTareas(qc, t.obra_id),
-  });
   const tareas = lista.data ?? [];
   const detalle = tareas.find((t) => t.id === detalleId);
+  const padreNueva = padreInicial ? tareas.find((t) => t.id === padreInicial) : undefined;
   const obras = new Map(tareas.map((t) => [t.obra_id, t.obra_nombre ?? "Obra"]));
   const personas = new Map(tareas.map((t) => [t.asignado_a, t.asignado_nombre ?? "Sin nombre"]));
-  const visibles = tareas.filter((t) => {
+  const coincide = (t: Tarea) => {
     if (obra !== "todas" && obra !== t.obra_id) return false;
     if (estatus !== "todos" && t.estatus !== estatus) return false;
     if (
@@ -121,7 +114,31 @@ export function TareasModule({ obraId }: { obraId?: string }) {
       abierta(t.estatus) &&
       (fecha === "urgentes" ? ["Vencida", "Vence hoy", "Próxima"].includes(vence) : vence === fecha)
     );
-  });
+  };
+  const ids = new Set(tareas.map((t) => t.id));
+  const subtareas = new Map<string, Tarea[]>();
+  for (const t of tareas) {
+    if (!t.padre_id || !ids.has(t.padre_id)) continue;
+    const actuales = subtareas.get(t.padre_id) ?? [];
+    actuales.push(t);
+    subtareas.set(t.padre_id, actuales);
+  }
+  const subtareasDe = (id: string) => subtareas.get(id) ?? [];
+  const filas: { tarea: Tarea; esSubtarea: boolean }[] = [];
+  for (const principal of tareas.filter((t) => !t.padre_id)) {
+    const hijas = subtareasDe(principal.id);
+    const principalVisible = coincide(principal);
+    const hijasVisibles = hijas.filter((h) => principalVisible || coincide(h));
+    if (!principalVisible && !hijasVisibles.length) continue;
+    filas.push({ tarea: principal, esSubtarea: false });
+    for (const hija of hijasVisibles) filas.push({ tarea: hija, esSubtarea: true });
+  }
+  // Una subtarea puede ser lo único visible para su responsable; se muestra sola.
+  for (const huerfana of tareas) {
+    if (huerfana.padre_id && !ids.has(huerfana.padre_id) && coincide(huerfana)) {
+      filas.push({ tarea: huerfana, esSubtarea: true });
+    }
+  }
   return (
     <div className="space-y-4">
       <header className="flex items-start justify-between gap-3">
@@ -131,7 +148,12 @@ export function TareasModule({ obraId }: { obraId?: string }) {
           </h1>
         </div>
         {obraId && (
-          <Button onClick={() => setFormulario("nueva")}>
+          <Button
+            onClick={() => {
+              setPadreInicial(null);
+              setFormulario("nueva");
+            }}
+          >
             <Plus />
             Nueva tarea
           </Button>
@@ -189,7 +211,7 @@ export function TareasModule({ obraId }: { obraId?: string }) {
               Reintentar
             </Button>
           </p>
-        ) : !visibles.length ? (
+        ) : !filas.length ? (
           <p className="py-8 text-center text-sm text-muted-foreground">
             Sin tareas que mostrar con estos filtros.
           </p>
@@ -197,11 +219,6 @@ export function TareasModule({ obraId }: { obraId?: string }) {
           <Table>
             <TableHeader className="sticky top-0 z-20 bg-muted">
               <TableRow>
-                {obraId && (
-                  <TableHead className="w-10">
-                    <span className="sr-only">Completar</span>
-                  </TableHead>
-                )}
                 <TableHead>Tarea</TableHead>
                 {!obraId && <TableHead>Obra</TableHead>}
                 <TableHead className="hidden md:table-cell">Responsable</TableHead>
@@ -211,7 +228,7 @@ export function TareasModule({ obraId }: { obraId?: string }) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {visibles.map((t) => {
+              {filas.map(({ tarea: t, esSubtarea }) => {
                 const vence = abierta(t.estatus) ? vencimientoTarea(t.fecha_limite) : null;
                 const etiqueta =
                   vence && ["Vencida", "Vence hoy", "Próxima"].includes(vence) ? vence : null;
@@ -228,24 +245,26 @@ export function TareasModule({ obraId }: { obraId?: string }) {
                   </span>
                 );
                 return (
-                  <TableRow key={t.id}>
-                    {obraId && (
-                      <TableCell>
-                        <Checkbox
-                          aria-label={`${t.estatus === "completada" ? "Reabrir" : "Completar"} ${t.titulo}`}
-                          checked={t.estatus === "completada"}
-                          disabled={completar.isPending || t.estatus === "cancelada"}
-                          onCheckedChange={() => completar.mutate(t)}
-                        />
-                      </TableCell>
-                    )}
+                  <TableRow key={t.id} className={esSubtarea ? "bg-muted/30" : undefined}>
                     <TableCell className="whitespace-normal">
                       <button
                         className={`text-left font-medium underline-offset-2 hover:underline focus-visible:underline ${t.estatus === "completada" ? "line-through text-muted-foreground" : ""}`}
                         onClick={() => setDetalleId(t.id)}
                       >
+                        {esSubtarea && (
+                          <>
+                            <span className="sr-only">Subtarea: </span>
+                            <CornerDownRight
+                              className="mr-1 inline size-4 text-muted-foreground"
+                              aria-hidden
+                            />
+                          </>
+                        )}
                         {t.titulo}
                       </button>
+                      {esSubtarea && t.padre_id && !ids.has(t.padre_id) && (
+                        <span className="ml-2 text-xs text-muted-foreground">Subtarea</span>
+                      )}
                       {t.descripcion && (
                         <p className="line-clamp-2 text-xs text-muted-foreground">
                           {t.descripcion}
@@ -265,7 +284,10 @@ export function TareasModule({ obraId }: { obraId?: string }) {
                       {t.prioridad ?? "Sin prioridad"}
                     </TableCell>
                     <TableCell>
-                      <Badge variant="outline" className={`border-transparent ${sello[t.estatus]}`}>
+                      <Badge
+                        variant="outline"
+                        className={`border-transparent ${selloEstatus[t.estatus]}`}
+                      >
                         {estatusTarea[t.estatus]}
                       </Badge>
                     </TableCell>
@@ -279,9 +301,17 @@ export function TareasModule({ obraId }: { obraId?: string }) {
       {detalle && (
         <DetalleTarea
           tarea={detalle}
-          cerrar={() => setDetalleId(null)}
+          subtareas={subtareasDe(detalle.id)}
+          cerrar={cerrarDetalle}
           soloConsulta={!obraId}
+          abrirSubtarea={(subtarea) => setDetalleId(subtarea.id)}
+          agregarSubtarea={() => {
+            setPadreInicial(detalle.id);
+            setFormulario("nueva");
+            setDetalleId(null);
+          }}
           editar={() => {
+            setPadreInicial(null);
             setFormulario(detalle);
             setDetalleId(null);
           }}
@@ -294,10 +324,19 @@ export function TareasModule({ obraId }: { obraId?: string }) {
             obraId={obraId}
             open
             onOpenChange={(open) => {
-              if (!open) setFormulario(null);
+              if (!open) {
+                setFormulario(null);
+                setPadreInicial(null);
+              }
             }}
             tarea={formulario === "nueva" ? undefined : formulario}
-            defaultAsignado={userId ?? undefined}
+            padreIdInicial={formulario === "nueva" ? (padreInicial ?? undefined) : undefined}
+            tareasPrincipales={tareas.filter(
+              (t) => !t.padre_id && (director || t.creado_por === userId),
+            )}
+            defaultAsignado={
+              (formulario === "nueva" ? padreNueva?.asignado_a : undefined) ?? userId ?? undefined
+            }
           />
         )}
     </div>

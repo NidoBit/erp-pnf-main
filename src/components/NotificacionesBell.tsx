@@ -154,7 +154,15 @@ export function NotificacionesBell() {
   };
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={(abierto) => {
+        setOpen(abierto);
+        // Refresca al abrir: el aviso puede haber llegado mientras el canal
+        // en tiempo real estaba reconectando.
+        if (abierto) void q.refetch();
+      }}
+    >
       <PopoverTrigger asChild>
         <Button
           variant="ghost"

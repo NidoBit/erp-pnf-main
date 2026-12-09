@@ -315,6 +315,8 @@ export const registry: Record<string, { __execute: (input?: { data?: unknown }) 
   "api/tareas.functions.actualizarTareaEstatus": m_api_tareas_functions.actualizarTareaEstatus,
   "api/tareas.functions.historialTarea": m_api_tareas_functions.historialTarea,
   "api/tareas.functions.fotoHistorialTarea": m_api_tareas_functions.fotoHistorialTarea,
+  "api/tareas.functions.listComentariosTarea": m_api_tareas_functions.listComentariosTarea,
+  "api/tareas.functions.comentarTarea": m_api_tareas_functions.comentarTarea,
   "api/tareas.functions.listAdjuntosTarea": m_api_tareas_functions.listAdjuntosTarea,
   "api/tareas.functions.registrarAdjuntoTarea": m_api_tareas_functions.registrarAdjuntoTarea,
   "api/tareas.functions.eliminarAdjuntoTarea": m_api_tareas_functions.eliminarAdjuntoTarea,

@@ -3880,6 +3880,45 @@ export type Database = {
           },
         ]
       }
+      obra_tarea_comentarios: {
+        Row: {
+          autor_id: string
+          autor_nombre: string
+          comentario: string
+          company_id: string
+          created_at: string
+          id: string
+          tarea_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          autor_id: string
+          autor_nombre: string
+          comentario: string
+          company_id: string
+          created_at?: string
+          id?: string
+          tarea_id: string
+        }
+        Update: {
+          autor_id?: string
+          autor_nombre?: string
+          comentario?: string
+          company_id?: string
+          created_at?: string
+          id?: string
+          tarea_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "obra_tarea_comentarios_tarea_id_fkey"
+            columns: ["tarea_id"]
+            isOneToOne: false
+            referencedRelation: "obra_tareas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       obra_tareas: {
         Row: {
           prioridad: Database["public"]["Enums"]["tarea_prioridad"] | null
@@ -3893,6 +3932,7 @@ export type Database = {
           fecha_limite: string | null
           id: string
           obra_id: string
+          padre_id: string | null
           titulo: string
           updated_at: string
         }
@@ -3909,6 +3949,7 @@ export type Database = {
           fecha_limite?: string | null
           id?: string
           obra_id: string
+          padre_id?: string | null
           titulo: string
           updated_at?: string
         }
@@ -3924,6 +3965,7 @@ export type Database = {
           fecha_limite?: string | null
           id?: string
           obra_id?: string
+          padre_id?: string | null
           titulo?: string
           updated_at?: string
         }
@@ -4946,6 +4988,10 @@ export type Database = {
           _version: string
         }
         Returns: undefined
+      }
+      tarea_comentar: {
+        Args: { _comentario: string; _tarea: string }
+        Returns: string
       }
       can_access_obra: { Args: { _obra_id: string }; Returns: boolean }
       create_company_role: {

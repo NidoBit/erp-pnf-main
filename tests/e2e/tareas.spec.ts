@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { DEMO_OBRAS } from "../helpers/env";
 import { adminClient } from "../helpers/supabase";
-import { DEMO_USERS, login } from "./helpers";
+import { DEMO_USERS, login, logout } from "./helpers";
 
 const nombre = "Verificar entrega " + crypto.randomUUID();
 
@@ -61,6 +61,25 @@ test("la fecha con hora y la prioridad son obligatorias y se pueden cambiar", as
   expect(new Date(registro.data!.fecha_limite!).getTime()).toBe(
     new Date("2026-12-31T10:30:00-06:00").getTime(),
   );
+});
+
+test("el enlace de un comentario abre el detalle de la tarea", async ({ page }) => {
+  test.setTimeout(120000);
+  await login(page, DEMO_USERS.director);
+  const db = adminClient();
+  const { data: tarea, error } = await db
+    .from("obra_tareas")
+    .select("id,titulo")
+    .eq("obra_id", DEMO_OBRAS.ampliacion)
+    .limit(1)
+    .single();
+  expect(error).toBeNull();
+
+  await page.goto(`/app/obras/${DEMO_OBRAS.ampliacion}/tareas?tarea=${tarea!.id}`);
+  const dialogo = page.getByRole("dialog");
+  await expect(dialogo).toBeVisible();
+  await expect(dialogo).toContainText(tarea!.titulo);
+  await expect(dialogo.getByRole("heading", { name: "Comentarios", exact: true })).toBeVisible();
 });
 
 test("una tarea conserva la evidencia al reabrir y requiere confirmación para borrarse", async ({
@@ -132,7 +151,8 @@ test("una tarea conserva la evidencia al reabrir y requiere confirmación para b
   await page.getByRole("button", { name: "Completar tarea", exact: true }).click();
   await expect(fila).toContainText("Completada");
   await page.setViewportSize({ width: 390, height: 844 });
-  await fila.getByRole("checkbox").click();
+  await abrir();
+  await page.getByRole("button", { name: "Reabrir tarea", exact: true }).click();
   await expect(fila).toContainText("Pendiente");
   await abrir();
   await expect(page.getByText("Recibida en almacén.", { exact: true })).toBeVisible();
@@ -161,4 +181,96 @@ test("una tarea conserva la evidencia al reabrir y requiere confirmación para b
   await page.getByRole("button", { name: "Eliminar tarea" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Eliminar tarea" }).click();
   await expect(fila).toHaveCount(0);
+});
+
+test("el responsable asignado no ve las opciones de editar ni eliminar la tarea", async ({
+  page,
+}) => {
+  test.setTimeout(150000);
+  const titulo = "Tarea ajena " + crypto.randomUUID();
+  const db = adminClient();
+  try {
+    await login(page, DEMO_USERS.director);
+    await page.goto(`/app/obras/${DEMO_OBRAS.residencial}/tareas`);
+    await page.getByRole("button", { name: "Nueva tarea", exact: true }).click();
+    await page.getByLabel("Título *", { exact: true }).fill(titulo);
+    await page.getByRole("combobox", { name: "Asignar a *" }).click();
+    await page
+      .getByRole("option", { name: /residente/i })
+      .first()
+      .click();
+    await page.getByRole("combobox", { name: "Prioridad *", exact: true }).click();
+    await page.getByRole("option", { name: "Media", exact: true }).click();
+    await page.getByLabel("Fecha y hora límite *", { exact: true }).fill("2026-12-31T09:00");
+    await page.getByRole("button", { name: "Crear tarea", exact: true }).click();
+    await expect(page.getByRole("button", { name: titulo, exact: true })).toBeVisible();
+
+    await logout(page);
+    await login(page, DEMO_USERS.residente);
+    await page.goto(`/app/obras/${DEMO_OBRAS.residencial}/tareas`);
+    await page.getByRole("button", { name: titulo, exact: true }).click();
+    const dialogo = page.getByRole("dialog");
+    await expect(dialogo).toContainText(titulo);
+    await expect(dialogo.getByRole("button", { name: "Editar tarea" })).toHaveCount(0);
+    await expect(dialogo.getByRole("button", { name: "Cancelar tarea" })).toHaveCount(0);
+    await expect(dialogo.getByRole("button", { name: "Eliminar tarea" })).toHaveCount(0);
+  } finally {
+    await db.from("obra_tareas").delete().eq("titulo", titulo).throwOnError();
+    await db.from("notificaciones").delete().ilike("mensaje", `%${titulo}%`).throwOnError();
+  }
+});
+
+test("el aviso de una subtarea asignada abre el detalle de la subtarea", async ({ page }) => {
+  test.setTimeout(180000);
+  const titulo = "Aviso subtarea " + crypto.randomUUID();
+  const hija = `${titulo} hija`;
+  const db = adminClient();
+  try {
+    await login(page, DEMO_USERS.director);
+    await page.goto(`/app/obras/${DEMO_OBRAS.residencial}/tareas`);
+    await page.getByRole("button", { name: "Nueva tarea", exact: true }).click();
+    await page.getByLabel("Título *", { exact: true }).fill(titulo);
+    await page.getByRole("combobox", { name: "Prioridad *", exact: true }).click();
+    await page.getByRole("option", { name: "Media", exact: true }).click();
+    await page.getByLabel("Fecha y hora límite *", { exact: true }).fill("2026-12-31T09:00");
+    await page.getByRole("button", { name: "Crear tarea", exact: true }).click();
+    await expect(page.getByRole("button", { name: titulo, exact: true })).toBeVisible();
+
+    await page.getByRole("button", { name: titulo, exact: true }).click();
+    await page.getByRole("button", { name: "Agregar subtarea", exact: true }).click();
+    await page.getByLabel("Título *", { exact: true }).fill(hija);
+    await page.getByRole("combobox", { name: "Asignar a *" }).click();
+    await page
+      .getByRole("option", { name: /residente/i })
+      .first()
+      .click();
+    await page.getByRole("combobox", { name: "Prioridad *", exact: true }).click();
+    await page.getByRole("option", { name: "Media", exact: true }).click();
+    await page.getByLabel("Fecha y hora límite *", { exact: true }).fill("2026-12-31T09:00");
+    await page.getByRole("button", { name: "Crear tarea", exact: true }).click();
+    await expect(page.getByText("Subtarea creada", { exact: true })).toBeVisible();
+
+    const aviso = await db
+      .from("notificaciones")
+      .select("titulo,mensaje,link")
+      .eq("tipo", "tarea_asignada")
+      .eq("mensaje", `Se te asignó la subtarea «${hija}».`)
+      .single();
+    expect(aviso.error).toBeNull();
+    expect(aviso.data?.titulo).toBe("Nueva subtarea");
+    expect(aviso.data?.link).toMatch(/\/tareas\?tarea=/);
+
+    await logout(page);
+    await login(page, DEMO_USERS.residente);
+    await page.getByRole("button", { name: /Notificaciones/ }).click();
+    await page.getByRole("button", { name: hija }).click();
+
+    const dialogo = page.getByRole("dialog");
+    await expect(dialogo).toContainText(hija);
+    await expect(dialogo).toContainText("Esta tarea es una subtarea.");
+  } finally {
+    await db.from("obra_tareas").delete().eq("titulo", titulo).throwOnError();
+    await db.from("obra_tareas").delete().eq("titulo", hija).throwOnError();
+    await db.from("notificaciones").delete().ilike("mensaje", `%${titulo}%`).throwOnError();
+  }
 });

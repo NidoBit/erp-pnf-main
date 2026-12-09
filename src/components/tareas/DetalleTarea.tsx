@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CornerDownRight, Plus } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -16,12 +18,13 @@ import {
   type TareaEstatus,
 } from "@/lib/api-client/tareas.functions";
 import { formatDateTime } from "@/lib/format";
-import { abierta, estatusTarea, etiquetaRecurrencia, fechaTarea } from "@/lib/tareas";
+import { abierta, estatusTarea, etiquetaRecurrencia, fechaTarea, selloEstatus } from "@/lib/tareas";
 import { useConfirm } from "@/hooks/useConfirm";
 import { toast } from "@/lib/toast";
 import { useEffectiveIsDirector, useAuthStore } from "@/stores/auth";
 import { refrescarTareas } from "./refrescarTareas";
 import { AdjuntosTarea } from "./AdjuntosTarea";
+import { ComentariosTarea } from "./ComentariosTarea";
 
 async function prepararFoto(archivo: File) {
   if (!["image/jpeg", "image/png", "image/webp"].includes(archivo.type))
@@ -83,19 +86,28 @@ function FotoCierre({ id }: { id: string }) {
 
 export function DetalleTarea({
   tarea,
+  subtareas = [],
   cerrar,
   editar,
+  abrirSubtarea,
+  agregarSubtarea,
   soloConsulta = false,
 }: {
   tarea: Tarea;
+  subtareas?: Tarea[];
   cerrar: () => void;
   editar: () => void;
+  abrirSubtarea?: (tarea: Tarea) => void;
+  agregarSubtarea?: () => void;
   soloConsulta?: boolean;
 }) {
   const qc = useQueryClient();
   const confirmar = useConfirm();
   const userId = useAuthStore((s) => s.userId);
   const director = useEffectiveIsDirector();
+  // El responsable solo comenta, cambia estatus y administra adjuntos.
+  // Editar, reasignar o eliminar queda en Dirección o en quien creó la tarea.
+  const puedeAdministrar = director || tarea.creado_por === userId;
   const [captura, setCaptura] = useState<"completada" | "cancelada" | null>(null);
   const [nota, setNota] = useState("");
   const [archivo, setArchivo] = useState<File>();
@@ -161,7 +173,8 @@ export function DetalleTarea({
           <p>{tarea.prioridad ? `Prioridad: ${tarea.prioridad}` : "Sin prioridad"}</p>
           {tarea.es_recurrente && (
             <p className="text-muted-foreground">
-              Recurrencia: {etiquetaRecurrencia(tarea.recurrencia_dia, tarea.recurrencia_hora) ?? "Activa"}
+              Recurrencia:{" "}
+              {etiquetaRecurrencia(tarea.recurrencia_dia, tarea.recurrencia_hora) ?? "Activa"}
             </p>
           )}
           {tarea.requiere_evidencia && (
@@ -216,7 +229,9 @@ export function DetalleTarea({
                   </Button>
                   <Button
                     onClick={() => cambio.mutate(captura)}
-                    disabled={captura === "completada" && Boolean(tarea.requiere_evidencia) && !archivo}
+                    disabled={
+                      captura === "completada" && Boolean(tarea.requiere_evidencia) && !archivo
+                    }
                   >
                     {cambio.isPending
                       ? "Guardando…"
@@ -236,28 +251,92 @@ export function DetalleTarea({
                     <Button variant="outline" onClick={() => setCaptura("completada")}>
                       Completar con evidencia
                     </Button>
-                    <Button variant="outline" onClick={() => setCaptura("cancelada")}>
-                      Cancelar tarea
-                    </Button>
+                    {director && (
+                      <Button variant="outline" onClick={() => setCaptura("cancelada")}>
+                        Cancelar tarea
+                      </Button>
+                    )}
                   </>
                 ) : (
-                  <Button onClick={() => cambio.mutate("pendiente")}>Reabrir tarea</Button>
+                  (director || tarea.estatus !== "cancelada") && (
+                    <Button onClick={() => cambio.mutate("pendiente")}>Reabrir tarea</Button>
+                  )
                 )}
-                <Button variant="outline" onClick={editar}>
-                  Editar tarea
-                </Button>
-                {(director || tarea.creado_por === userId) && (
-                  <Button variant="ghost" className="text-destructive" onClick={borrar}>
-                    Eliminar tarea
-                  </Button>
+                {puedeAdministrar && (
+                  <>
+                    <Button variant="outline" onClick={editar}>
+                      Editar tarea
+                    </Button>
+                    <Button variant="ghost" className="text-destructive" onClick={borrar}>
+                      Eliminar tarea
+                    </Button>
+                  </>
                 )}
               </div>
             )}
           </fieldset>
         )}
         <section className="border-t pt-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-semibold">Subtareas</h2>
+            {!soloConsulta && !tarea.padre_id && agregarSubtarea && puedeAdministrar && (
+              <Button size="sm" variant="outline" onClick={agregarSubtarea}>
+                <Plus />
+                Agregar subtarea
+              </Button>
+            )}
+          </div>
+          {tarea.padre_id ? (
+            <p className="text-sm text-muted-foreground">Esta tarea es una subtarea.</p>
+          ) : !subtareas.length ? (
+            <p className="text-sm text-muted-foreground">Sin subtareas.</p>
+          ) : (
+            <ul className="divide-y">
+              {subtareas.map((s) => (
+                <li key={s.id}>
+                  <button
+                    type="button"
+                    className="flex w-full items-center justify-between gap-3 py-2 text-left text-sm underline-offset-2 hover:underline focus-visible:underline disabled:no-underline"
+                    onClick={() => abrirSubtarea?.(s)}
+                    disabled={!abrirSubtarea}
+                  >
+                    <span className="flex min-w-0 items-center gap-1">
+                      <CornerDownRight
+                        className="size-4 shrink-0 text-muted-foreground"
+                        aria-hidden
+                      />
+                      <span
+                        className={`break-words ${s.estatus === "completada" ? "line-through text-muted-foreground" : ""}`}
+                      >
+                        {s.titulo}
+                      </span>
+                    </span>
+                    <Badge
+                      variant="outline"
+                      className={`shrink-0 border-transparent ${selloEstatus[s.estatus]}`}
+                    >
+                      {estatusTarea[s.estatus]}
+                    </Badge>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+        <section className="border-t pt-3">
           <h2 className="font-semibold">Adjuntos</h2>
           <AdjuntosTarea tareaId={tarea.id} companyId={tarea.company_id} editable={!soloConsulta} />
+        </section>
+        <section className="border-t pt-3">
+          <h2 className="font-semibold">Comentarios</h2>
+          <p className="text-xs text-muted-foreground">
+            Conversación entre quien asignó la tarea y el responsable.
+          </p>
+          <ComentariosTarea
+            tareaId={tarea.id}
+            asignadoA={tarea.asignado_a}
+            creadoPor={tarea.creado_por}
+          />
         </section>
         <section className="border-t pt-3">
           <h2 className="font-semibold">Historial</h2>
