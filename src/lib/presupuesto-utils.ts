@@ -503,7 +503,6 @@ export function procesarOrdenCambio(
       }
     } else if (m.tipo_movimiento === "eliminacion") {
       if (!existe) errs.push("El concepto no existe en el vigente");
-      else if (existe.es_grupo) errs.push("No se puede eliminar un grupo, solo hojas");
     }
 
     if (errs.length) errores.push({ index: i, clave, errores: errs });

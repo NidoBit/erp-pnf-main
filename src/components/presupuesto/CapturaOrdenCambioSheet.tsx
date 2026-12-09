@@ -89,7 +89,16 @@ export function CapturaOrdenCambioSheet({
   const [busqueda, setBusqueda] = useState("");
   const [cantidadDrafts, setCantidadDrafts] = useState<Record<string, string>>({});
   const [precioDrafts, setPrecioDrafts] = useState<Record<string, string>>({});
-  const movimientosTotal = mods.length + adds.length + dels.length;
+  const [eliminacionPendiente, setEliminacionPendiente] = useState<{
+    clave: string;
+    cantidadDescendientes: number;
+  } | null>(null);
+  const [segundosParaEliminar, setSegundosParaEliminar] = useState(10);
+  useEffect(() => {
+    if (!eliminacionPendiente || segundosParaEliminar === 0) return;
+    const timer = window.setTimeout(() => setSegundosParaEliminar((actual) => actual - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [eliminacionPendiente, segundosParaEliminar]);
   const [movimientosAbiertos, setMovimientosAbiertos] = useState(false);
   const vigenteFiltrado = useMemo(() => {
     const termino = busqueda.trim().toLocaleLowerCase("es-MX");
@@ -152,10 +161,18 @@ export function CapturaOrdenCambioSheet({
         d.push({ _id: nextId(), clave: r.clave });
       }
     }
+    const clavesEliminadas = new Set(d.map((r) => r.clave));
     setMods(m);
     setAdds(a);
-    setDels(d);
-  }, [presQ.data]);
+    setDels(d.filter((r) => {
+      let padre = vigenteMap.get(r.clave)?.parent_clave;
+      while (padre) {
+        if (clavesEliminadas.has(padre)) return false;
+        padre = vigenteMap.get(padre)?.parent_clave ?? null;
+      }
+      return true;
+    }));
+  }, [presQ.data, vigenteMap]);
 
   // ====== Cálculo en vivo ======
   const input: OCInput[] = useMemo(() => {
@@ -178,14 +195,20 @@ export function CapturaOrdenCambioSheet({
         precio_unitario: r.precio_unitario,
       });
     }
+    const clavesEliminadas = new Set<string>();
     for (const r of dels) {
-      out.push({
-        clave: r.clave.trim(),
-        tipo_movimiento: "eliminacion",
-      });
+      const raiz = r.clave.trim();
+      clavesEliminadas.add(raiz);
+      for (const descendiente of vigente) {
+        if (descendiente.clave.startsWith(`${raiz}.`)) clavesEliminadas.add(descendiente.clave);
+      }
+    }
+    for (const clave of clavesEliminadas) {
+      out.push({ clave, tipo_movimiento: "eliminacion" });
     }
     return out;
-  }, [mods, adds, dels]);
+  }, [mods, adds, dels, vigente]);
+  const movimientosTotal = input.length;
 
   const calc = useMemo(() => procesarOrdenCambio(vigente, input), [vigente, input]);
   const erroresPorClave = useMemo(() => {
@@ -255,18 +278,35 @@ export function CapturaOrdenCambioSheet({
   };
 
   const aplicarAccion = (n: VigenteNode, accion: "modificar" | "eliminar") => {
-    setMods((rs) => rs.filter((r) => r.clave !== n.clave));
-    setDels((rs) => rs.filter((r) => r.clave !== n.clave));
     if (accion === "modificar") {
-      setMods((rs) => [...rs, {
+      setMods((rs) => [...rs.filter((r) => r.clave !== n.clave), {
         _id: nextId(),
         clave: n.clave,
         cantidad: n.cantidad,
         precio_unitario: n.precio_unitario,
       }]);
+      setDels((rs) => rs.filter((r) => r.clave !== n.clave));
     } else {
-      setDels((rs) => [...rs, { _id: nextId(), clave: n.clave }]);
+      const descendientes = vigente.filter((r) => r.clave.startsWith(`${n.clave}.`));
+      setSegundosParaEliminar(10);
+      setEliminacionPendiente({ clave: n.clave, cantidadDescendientes: descendientes.length });
     }
+  };
+
+  const confirmarEliminacion = () => {
+    if (!eliminacionPendiente) return;
+    const raiz = eliminacionPendiente.clave;
+    const clavesAfectadas = new Set([
+      raiz,
+      ...vigente.filter((r) => r.clave.startsWith(`${raiz}.`)).map((r) => r.clave),
+    ]);
+    setMods((rs) => rs.filter((r) => !clavesAfectadas.has(r.clave)));
+    setAdds((rs) => rs.filter((r) => !r.clave.startsWith(`${raiz}.`)));
+    setDels((rs) => [
+      ...rs.filter((r) => !r.clave.startsWith(`${raiz}.`)),
+      { _id: nextId(), clave: raiz },
+    ]);
+    setEliminacionPendiente(null);
   };
 
   const agregarHermano = (n: VigenteNode) => {
@@ -314,6 +354,31 @@ export function CapturaOrdenCambioSheet({
             )}
           </DialogTitle>
         </DialogHeader>
+
+        {eliminacionPendiente && (
+          <div role="status" aria-live="polite" className="rounded-lg border border-destructive/30 bg-background p-3">
+            <p className="text-sm font-medium">¿Eliminar la partida {eliminacionPendiente.clave}?</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {eliminacionPendiente.cantidadDescendientes > 0
+                ? `También se eliminarán ${eliminacionPendiente.cantidadDescendientes} partidas dependientes.`
+                : "Esta acción se agregará a la orden de cambio."}
+            </p>
+            <div className="mt-3 flex justify-end gap-2">
+              <Button type="button" size="sm" variant="outline" onClick={() => setEliminacionPendiente(null)}>
+                Cancelar
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="destructive"
+                disabled={segundosParaEliminar > 0}
+                onClick={confirmarEliminacion}
+              >
+                {segundosParaEliminar > 0 ? `Eliminar (${segundosParaEliminar})` : "Confirmar eliminación"}
+              </Button>
+            </div>
+          </div>
+        )}
 
         {loading ? (
           <p className="text-sm text-muted-foreground mt-6">Cargando…</p>
@@ -405,8 +470,9 @@ export function CapturaOrdenCambioSheet({
                       </tr>
                     ) : vigenteFiltrado.map((r) => {
                       const modificado = mods.some((x) => x.clave === r.clave);
-                      const eliminado = dels.some((x) => x.clave === r.clave);
-                      const habilitado = !yaAutorizado && !r.es_grupo && r.origen !== "eliminada";
+                      const eliminado = dels.some((x) => r.clave === x.clave || r.clave.startsWith(`${x.clave}.`));
+                      const eliminadoPorAncestro = dels.some((x) => r.clave.startsWith(`${x.clave}.`));
+                      const habilitado = !yaAutorizado && r.origen !== "eliminada";
                       return (
                         <tr key={r.clave} className={`border-t border-border ${r.es_grupo ? "bg-muted/30 font-medium" : "hover:bg-muted/20"}`}>
                           <td className="p-2 text-center tabular-nums whitespace-nowrap">
@@ -453,13 +519,13 @@ export function CapturaOrdenCambioSheet({
                           <td className="p-2 text-center tabular-nums">{formatMXN(Number(r.importe ?? 0))}</td>
                           <td className="p-1 text-center">
                             <div className="flex justify-center gap-1">
-                              <Button size="icon" variant={modificado ? "secondary" : "ghost"} className={`size-8 ${modificado ? "text-sky-700 dark:text-sky-300" : ""}`} aria-label={`${modificado ? "Quitar modificación de" : "Modificar"} ${r.clave}`} aria-pressed={modificado} title={modificado ? "Quitar modificación" : "Modificar renglón"} disabled={!habilitado} onClick={() => modificado ? setMods((rs) => rs.filter((x) => x.clave !== r.clave)) : aplicarAccion(r, "modificar")}>
+                              <Button size="icon" variant={modificado ? "secondary" : "ghost"} className={`size-8 ${modificado ? "text-sky-700 dark:text-sky-300" : ""}`} aria-label={`${modificado ? "Quitar modificación de" : "Modificar"} ${r.clave}`} aria-pressed={modificado} title={modificado ? "Quitar modificación" : "Modificar renglón"} disabled={!habilitado || r.es_grupo || eliminado} onClick={() => modificado ? setMods((rs) => rs.filter((x) => x.clave !== r.clave)) : aplicarAccion(r, "modificar")}>
                                 <Pencil className="size-4" />
                               </Button>
                               <Button size="icon" variant="ghost" className="size-8" aria-label={`Agregar concepto en la partida de ${r.clave}`} title="Agregar concepto en esta partida" disabled={!habilitado || modificado || eliminado} onClick={() => agregarHermano(r)}>
                                 <Plus className="size-4" />
                               </Button>
-                              <Button size="icon" variant={eliminado ? "secondary" : "ghost"} className={`size-8 ${eliminado ? "text-destructive" : ""}`} aria-label={`${eliminado ? "Restaurar" : "Eliminar"} ${r.clave}`} aria-pressed={eliminado} title={eliminado ? "Restaurar renglón" : "Eliminar renglón"} disabled={!habilitado} onClick={() => eliminado ? setDels((rs) => rs.filter((x) => x.clave !== r.clave)) : aplicarAccion(r, "eliminar")}>
+                              <Button size="icon" variant={eliminado ? "secondary" : "ghost"} className={`size-8 ${eliminado ? "text-destructive" : ""}`} aria-label={`${eliminado ? "Restaurar" : "Eliminar"} ${r.clave}`} aria-pressed={eliminado} title={eliminadoPorAncestro ? "Restaurar desde la partida padre" : eliminado ? "Restaurar renglón" : "Eliminar renglón y sus dependientes"} disabled={!habilitado || eliminadoPorAncestro} onClick={() => eliminado ? setDels((rs) => rs.filter((x) => x.clave !== r.clave)) : aplicarAccion(r, "eliminar")}>
                                 <Trash2 className="size-4" />
                               </Button>
                             </div>
@@ -845,7 +911,7 @@ export function CapturaOrdenCambioSheet({
 
                   {dels.length > 0 && (
                     <section className="space-y-2">
-                      <h3 className="text-sm font-medium">Eliminaciones ({dels.length})</h3>
+                      <h3 className="text-sm font-medium">Ramas eliminadas ({dels.length})</h3>
                 {dels.length === 0 ? (
                   <Card className="border-dashed p-6 text-center text-sm text-muted-foreground">
                     Sin eliminaciones.
@@ -864,7 +930,10 @@ export function CapturaOrdenCambioSheet({
                       <tbody>
                         {dels.map((r) => {
                           const orig = vigenteMap.get(r.clave);
-                          const delta = deltaPorClave.get(r.clave) ?? 0;
+                          const descendientes = vigente.filter((n) => n.clave.startsWith(`${r.clave}.`));
+                          const delta = [...deltaPorClave]
+                            .filter(([clave]) => clave === r.clave || clave.startsWith(`${r.clave}.`))
+                            .reduce((total, [, importe]) => total + importe, 0);
                           const errs = erroresPorClave.get(r.clave) ?? [];
                           return (
                             <tr
@@ -876,6 +945,11 @@ export function CapturaOrdenCambioSheet({
                               <td className="p-2 tabular-nums">{r.clave}</td>
                               <td className="p-2">
                                 {orig?.concepto ?? "—"}
+                                {descendientes.length > 0 && (
+                                  <p className="text-xs text-muted-foreground">
+                                    Incluye {descendientes.length} partidas dependientes.
+                                  </p>
+                                )}
                                 {errs.length > 0 && (
                                   <p className="text-xs text-destructive mt-1">
                                     {errs.join(" · ")}

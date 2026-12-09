@@ -53,8 +53,8 @@ export function VerPresupuestoSheet({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="w-[calc(100%-2rem)] max-w-6xl max-h-[85vh] overflow-y-auto">
-        <DialogHeader>
+      <DialogContent className="flex !h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-6xl flex-col gap-2 !overflow-hidden">
+        <DialogHeader className="shrink-0">
           <DialogTitle className="flex items-center gap-2 flex-wrap pr-10">
             {presupuesto?.nombre ?? "Presupuesto"}
             {presupuesto &&
@@ -79,23 +79,45 @@ export function VerPresupuestoSheet({
                         : "secondary";
                 return <Badge variant={variant as any}>{label}</Badge>;
               })()}
-            <span className="ml-auto text-base font-semibold">
-              {presupuesto &&
-                (esOC
-                  ? `Δ ${formatMXN(presupuesto.monto_total)}`
-                  : formatMXN(presupuesto.monto_total))}
-            </span>
           </DialogTitle>
         </DialogHeader>
+        {presupuesto && (esOC ? (
+          <div className="shrink-0 pr-10 text-right">
+            <span className="text-base font-semibold sm:ml-auto">
+              Δ {formatMXN(presupuesto.monto_total)}
+            </span>
+          </div>
+        ) : (
+          <div className="flex shrink-0 flex-wrap justify-end gap-x-4 gap-y-2 pr-10 text-right">
+            <div className="min-w-max">
+              <p className="text-xs text-muted-foreground">Subtotal</p>
+              <p className="text-sm font-medium tabular-nums">
+                {formatMXN(presupuesto.monto_total)}
+              </p>
+            </div>
+            <div className="min-w-max">
+              <p className="text-xs text-muted-foreground">IVA (16%)</p>
+              <p className="text-sm font-medium tabular-nums">
+                {formatMXN(Number(presupuesto.monto_total) * 0.16)}
+              </p>
+            </div>
+            <div className="min-w-max">
+              <p className="text-xs text-muted-foreground">Total</p>
+              <p className="text-sm font-semibold tabular-nums">
+                {formatMXN(Number(presupuesto.monto_total) * 1.16)}
+              </p>
+            </div>
+          </div>
+        ))}
 
-        <div className="mt-6">
+        <div className="min-h-0 flex-1">
           {isLoading ? (
             <p className="text-sm text-muted-foreground">Cargando…</p>
           ) : renglones.length === 0 ? (
             <p className="text-sm text-muted-foreground">Sin renglones.</p>
           ) : (
             <TooltipProvider delayDuration={200}>
-              <Card className="overflow-x-auto">
+              <Card className="h-full overflow-auto">
                 <table className="w-full min-w-[640px] text-xs table-fixed">
                   <colgroup>
                     <col className="w-28" />

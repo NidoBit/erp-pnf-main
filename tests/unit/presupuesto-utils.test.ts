@@ -369,14 +369,15 @@ describe("procesarOrdenCambio", () => {
     expect(r.errores[1].errores[0]).toContain('Falta el renglón padre "3"');
   });
 
-  it("rechaza eliminar un grupo o una clave inexistente", () => {
+  it("permite eliminar un grupo y rechaza una clave inexistente", () => {
     const r = procesarOrdenCambio(vigente, [
       { clave: "1", tipo_movimiento: "eliminacion" },
       { clave: "9.9", tipo_movimiento: "eliminacion" },
     ]);
-    expect(r.errores).toHaveLength(2);
-    expect(r.errores[0].errores).toContain("No se puede eliminar un grupo, solo hojas");
-    expect(r.errores[1].errores).toContain("El concepto no existe en el vigente");
+    expect(r.errores).toHaveLength(1);
+    expect(r.errores[0].clave).toBe("9.9");
+    expect(r.errores[0].errores).toContain("El concepto no existe en el vigente");
+    expect(r.renglones.map((renglon) => renglon.clave)).toEqual(["1"]);
   });
 
   it("rechaza claves duplicadas dentro de la misma OC", () => {
