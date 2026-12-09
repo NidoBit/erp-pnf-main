@@ -801,6 +801,7 @@ export type Database = {
           created_at: string
           curp: string | null
           datos_facturacion: NonNullable<Json>
+          director_user_id: string | null
           estado: string | null
           id: string
           logo_url: string | null
@@ -827,6 +828,7 @@ export type Database = {
           created_at?: string
           curp?: string | null
           datos_facturacion?: NonNullable<Json>
+          director_user_id?: string | null
           estado?: string | null
           id?: string
           logo_url?: string | null
@@ -852,6 +854,7 @@ export type Database = {
           created_at?: string
           curp?: string | null
           datos_facturacion?: NonNullable<Json>
+          director_user_id?: string | null
           estado?: string | null
           id?: string
           logo_url?: string | null

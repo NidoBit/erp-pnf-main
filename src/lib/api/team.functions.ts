@@ -4,7 +4,10 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 const ROLES = ["director", "residente", "auxiliar", "administrativo", "supervisor"] as const;
-const roleEnum = z.union([z.enum(ROLES), z.string().uuid()]);
+const assignableRoleEnum = z.union([
+  z.enum(["residente", "auxiliar", "administrativo", "supervisor"]),
+  z.string().uuid(),
+]);
 
 async function resolveRole(supabase: ServerFnContext["supabase"], companyId: string, role: string) {
   if (ROLES.includes(role as (typeof ROLES)[number])) {
@@ -83,7 +86,7 @@ const inviteSchema = z.object({
   email: z.string().trim().email().max(255),
   nombre_completo: z.string().trim().min(1).max(255),
   password: z.string().min(8).max(72),
-  role: roleEnum,
+  role: assignableRoleEnum,
 });
 
 export const inviteTeamMember = createServerFn({ method: "POST" })
@@ -125,7 +128,7 @@ export const inviteTeamMember = createServerFn({ method: "POST" })
 
 const updateRoleSchema = z.object({
   user_id: z.string().uuid(),
-  role: roleEnum,
+  role: assignableRoleEnum,
 });
 
 export const updateMemberRole = createServerFn({ method: "POST" })

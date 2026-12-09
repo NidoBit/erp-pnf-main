@@ -52,7 +52,7 @@ El producto empieza como herramienta interna de una constructora y está constru
 
 **Permisos por obra.** Cada obra hereda la matriz de la empresa. El Director configura excepciones por rol estándar o personalizado desde Configuración de la obra → Permisos: heredar, permitir o denegar. Una excepción sustituye la regla de empresa para ese rol, acción y obra; entre varios roles se mantiene la unión de permisos. Volver a heredar elimina la excepción. Los cambios corporativos afectan a las casillas heredadas. Las excepciones no conceden acceso a obras, no modifican los perfiles operativos ni eliminan vistos buenos o restricciones del proceso. Las acciones corporativas quedan fuera de esta matriz y el Director conserva acceso total. Los cambios se auditan y se comprueban en servidor y base de datos.
 
-**Configuración de empresa.** Tres secciones: datos de facturación, equipo (alta de usuarios con los cinco perfiles) y otras configuraciones, aún por definir.
+**Configuración de empresa.** Tres secciones: datos de facturación, equipo (el Director se crea al registrar la empresa; no se puede asignar ese perfil a otra persona, y se pueden dar de alta usuarios con los otros cuatro perfiles) y otras configuraciones, aún por definir.
 
 **Creación de obra.** Asistente de tres pasos: datos generales, presupuesto opcional en Excel y asignación de equipo.
 

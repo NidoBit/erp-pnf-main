@@ -60,6 +60,7 @@ export const completeOnboarding = createServerFn({ method: "POST" })
         tipo_persona: data.tipo_persona,
         razon_social: data.razon_social,
         rfc: data.rfc.toUpperCase(),
+        director_user_id: userId,
       })
       .select("id")
       .single();

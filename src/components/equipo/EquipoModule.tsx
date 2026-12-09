@@ -61,7 +61,6 @@ import {
 import { toast } from "@/lib/toast";
 
 const ROLE_OPTIONS: { value: AppRole; label: string }[] = [
-  { value: "director", label: "Director" },
   { value: "residente", label: "Residente" },
   { value: "auxiliar", label: "Auxiliar" },
   { value: "administrativo", label: "Administrativo" },
@@ -85,7 +84,8 @@ type Member = {
 export function EquipoModule() {
   const director = useEffectiveIsDirector();
   const options = useRoleOptions();
-  const roleLabel = (role: string) => options.find((o) => o.value === role)?.label ?? role;
+  const roleLabel = (role: string) =>
+    role === "director" ? "Director" : options.find((o) => o.value === role)?.label ?? role;
 
   const qc = useQueryClient();
   const fetchList = useServerFn(listTeamMembers);
@@ -178,17 +178,19 @@ export function EquipoModule() {
                     </div>
                   </TableCell>
                   <TableCell className="text-right">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={`Editar ${m.nombre_completo ?? "integrante"}`}
-                      onClick={(event) => {
-                        editTrigger.current = event.currentTarget;
-                        setEditing(m as Member);
-                      }}
-                    >
-                      <Pencil className="size-4" />
-                    </Button>
+                    {!m.roles.includes("director") && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Editar ${m.nombre_completo ?? "integrante"}`}
+                        onClick={(event) => {
+                          editTrigger.current = event.currentTarget;
+                          setEditing(m as Member);
+                        }}
+                      >
+                        <Pencil className="size-4" />
+                      </Button>
+                    )}
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button
