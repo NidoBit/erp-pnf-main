@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { CornerDownRight, Plus } from "lucide-react";
+import { ChevronRight, CornerDownRight, Plus } from "lucide-react";
 import {
   listTareasObra,
   listTareasAdministracion,
@@ -74,6 +74,15 @@ export function TareasModule({ obraId }: { obraId?: string }) {
   const [detalleId, setDetalleId] = useState<string | null>(null);
   const [formulario, setFormulario] = useState<Tarea | "nueva" | null>(null);
   const [padreInicial, setPadreInicial] = useState<string | null>(null);
+  // Tareas principales cuyas subtareas están desplegadas; por defecto se comprimen.
+  const [expandidas, setExpandidas] = useState<Set<string>>(() => new Set());
+  const alternar = (id: string) =>
+    setExpandidas((actuales) => {
+      const nuevas = new Set(actuales);
+      if (nuevas.has(id)) nuevas.delete(id);
+      else nuevas.add(id);
+      return nuevas;
+    });
   // El aviso de un comentario enlaza a la tarea concreta: ?tarea=<id>.
   const tareaEnUrl = useSearchParams().get("tarea");
   useEffect(() => {
@@ -124,14 +133,33 @@ export function TareasModule({ obraId }: { obraId?: string }) {
     subtareas.set(t.padre_id, actuales);
   }
   const subtareasDe = (id: string) => subtareas.get(id) ?? [];
-  const filas: { tarea: Tarea; esSubtarea: boolean }[] = [];
+  type Fila = {
+    tarea: Tarea;
+    esSubtarea: boolean;
+    /** Solo en tareas principales con subtareas visibles. */
+    grupo?: { total: number; completadas: number; abierto: boolean };
+  };
+  const filas: Fila[] = [];
   for (const principal of tareas.filter((t) => !t.padre_id)) {
     const hijas = subtareasDe(principal.id);
     const principalVisible = coincide(principal);
     const hijasVisibles = hijas.filter((h) => principalVisible || coincide(h));
     if (!principalVisible && !hijasVisibles.length) continue;
-    filas.push({ tarea: principal, esSubtarea: false });
-    for (const hija of hijasVisibles) filas.push({ tarea: hija, esSubtarea: true });
+    // Si la principal solo aparece por sus subtareas (los filtros la excluyen),
+    // se despliegan para no esconder justo lo que se buscó.
+    const abierto = !principalVisible || expandidas.has(principal.id);
+    filas.push({
+      tarea: principal,
+      esSubtarea: false,
+      grupo: hijasVisibles.length
+        ? {
+            total: hijasVisibles.length,
+            completadas: hijasVisibles.filter((h) => h.estatus === "completada").length,
+            abierto,
+          }
+        : undefined,
+    });
+    if (abierto) for (const hija of hijasVisibles) filas.push({ tarea: hija, esSubtarea: true });
   }
   // Una subtarea puede ser lo único visible para su responsable; se muestra sola.
   for (const huerfana of tareas) {
@@ -139,6 +167,7 @@ export function TareasModule({ obraId }: { obraId?: string }) {
       filas.push({ tarea: huerfana, esSubtarea: true });
     }
   }
+  const hayGrupos = filas.some((f) => f.grupo);
   return (
     <div className="space-y-4">
       <header className="flex items-start justify-between gap-3">
@@ -228,7 +257,7 @@ export function TareasModule({ obraId }: { obraId?: string }) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filas.map(({ tarea: t, esSubtarea }) => {
+              {filas.map(({ tarea: t, esSubtarea, grupo }) => {
                 const vence = abierta(t.estatus) ? vencimientoTarea(t.fecha_limite) : null;
                 const etiqueta =
                   vence && ["Vencida", "Vence hoy", "Próxima"].includes(vence) ? vence : null;
@@ -247,31 +276,53 @@ export function TareasModule({ obraId }: { obraId?: string }) {
                 return (
                   <TableRow key={t.id} className={esSubtarea ? "bg-muted/30" : undefined}>
                     <TableCell className="whitespace-normal">
-                      <button
-                        className={`text-left font-medium underline-offset-2 hover:underline focus-visible:underline ${t.estatus === "completada" ? "line-through text-muted-foreground" : ""}`}
-                        onClick={() => setDetalleId(t.id)}
-                      >
-                        {esSubtarea && (
-                          <>
-                            <span className="sr-only">Subtarea: </span>
-                            <CornerDownRight
-                              className="mr-1 inline size-4 text-muted-foreground"
+                      <div className="flex items-start gap-1">
+                        {grupo ? (
+                          <button
+                            type="button"
+                            className="-my-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                            aria-expanded={grupo.abierto}
+                            aria-label={`${grupo.abierto ? "Ocultar" : "Mostrar"} subtareas de ${t.titulo}`}
+                            onClick={() => alternar(t.id)}
+                          >
+                            <ChevronRight
+                              className={`size-4 transition-transform ${grupo.abierto ? "rotate-90" : ""}`}
                               aria-hidden
                             />
-                          </>
+                          </button>
+                        ) : (
+                          hayGrupos &&
+                          !esSubtarea && <span className="size-6 shrink-0" aria-hidden />
                         )}
-                        {t.titulo}
-                      </button>
-                      {esSubtarea && t.padre_id && !ids.has(t.padre_id) && (
-                        <span className="ml-2 text-xs text-muted-foreground">Subtarea</span>
-                      )}
-                      {t.descripcion && (
-                        <p className="line-clamp-2 text-xs text-muted-foreground">
-                          {t.descripcion}
-                        </p>
-                      )}
-                      <p className="text-xs md:hidden">{t.asignado_nombre}</p>
-                      <p className="text-xs sm:hidden">{plazo}</p>
+                        <div className={`min-w-0 ${esSubtarea && hayGrupos ? "pl-7" : ""}`}>
+                          <button
+                            className={`text-left font-medium underline-offset-2 hover:underline focus-visible:underline ${t.estatus === "completada" ? "line-through text-muted-foreground" : ""}`}
+                            onClick={() => setDetalleId(t.id)}
+                          >
+                            {esSubtarea && (
+                              <>
+                                <span className="sr-only">Subtarea: </span>
+                                <CornerDownRight
+                                  className="mr-1 inline size-4 text-muted-foreground"
+                                  aria-hidden
+                                />
+                              </>
+                            )}
+                            {t.titulo}
+                          </button>
+                          {esSubtarea && t.padre_id && !ids.has(t.padre_id) && (
+                            <span className="ml-2 text-xs text-muted-foreground">Subtarea</span>
+                          )}
+                          {grupo && (
+                            <span className="ml-2 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+                              {grupo.completadas}/{grupo.total}{" "}
+                              {grupo.total === 1 ? "subtarea" : "subtareas"}
+                            </span>
+                          )}
+                          <p className="text-xs md:hidden">{t.asignado_nombre}</p>
+                          <p className="text-xs sm:hidden">{plazo}</p>
+                        </div>
+                      </div>
                     </TableCell>
                     {!obraId && (
                       <TableCell className="whitespace-normal">{t.obra_nombre}</TableCell>
@@ -331,9 +382,7 @@ export function TareasModule({ obraId }: { obraId?: string }) {
             }}
             tarea={formulario === "nueva" ? undefined : formulario}
             padreIdInicial={formulario === "nueva" ? (padreInicial ?? undefined) : undefined}
-            tareasPrincipales={tareas.filter(
-              (t) => !t.padre_id && (director || t.creado_por === userId),
-            )}
+            padreTitulo={formulario === "nueva" ? padreNueva?.titulo : undefined}
             defaultAsignado={
               (formulario === "nueva" ? padreNueva?.asignado_a : undefined) ?? userId ?? undefined
             }

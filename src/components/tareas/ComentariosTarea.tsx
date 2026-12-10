@@ -10,6 +10,9 @@ import { useAuthStore, useEffectiveIsDirector } from "@/stores/auth";
 import { comentarTarea, listComentariosTarea } from "@/lib/api-client/tareas.functions";
 import { formatDateTime } from "@/lib/format";
 
+/** Comentarios que se muestran al inicio y que se agregan con cada "ver anteriores". */
+const LOTE_COMENTARIOS = 5;
+
 export function ComentariosTarea({
   tareaId,
   asignadoA,
@@ -23,6 +26,8 @@ export function ComentariosTarea({
   const userId = useAuthStore((s) => s.userId);
   const director = useEffectiveIsDirector();
   const [comentario, setComentario] = useState("");
+  // Se muestran los más recientes; los anteriores se cargan de 5 en 5.
+  const [visibles, setVisibles] = useState(LOTE_COMENTARIOS);
   const lista = useQuery({
     queryKey: ["comentarios-tarea", tareaId],
     queryFn: () => listComentariosTarea({ data: { id: tareaId } }),
@@ -31,6 +36,8 @@ export function ComentariosTarea({
     mutationFn: (texto: string) => comentarTarea({ data: { id: tareaId, comentario: texto } }),
     onSuccess: () => {
       setComentario("");
+      // El comentario nuevo se suma sin ocultar uno de los que ya se veían.
+      setVisibles((v) => v + 1);
       qc.invalidateQueries({ queryKey: ["comentarios-tarea", tareaId] });
     },
     onError: (e) => toast.error(e.message),
@@ -52,17 +59,29 @@ export function ComentariosTarea({
       ) : !lista.data?.length ? (
         <p className="text-sm text-muted-foreground">Sin comentarios.</p>
       ) : (
-        <ol className="divide-y">
-          {lista.data.map((c) => (
-            <li key={c.id} className="py-2 text-sm">
-              <p className="whitespace-pre-wrap break-words">{c.comentario}</p>
-              <p className="text-xs text-muted-foreground">
-                {c.autor_nombre} ·{" "}
-                <time dateTime={c.created_at}>{formatDateTime(c.created_at)}</time>
-              </p>
-            </li>
-          ))}
-        </ol>
+        <div>
+          {lista.data.length > visibles && (
+            <Button
+              variant="link"
+              size="sm"
+              className="px-0"
+              onClick={() => setVisibles((v) => v + LOTE_COMENTARIOS)}
+            >
+              Ver comentarios anteriores (quedan {lista.data.length - visibles})
+            </Button>
+          )}
+          <ol className="divide-y">
+            {lista.data.slice(-visibles).map((c) => (
+              <li key={c.id} className="py-2 text-sm">
+                <p className="whitespace-pre-wrap break-words">{c.comentario}</p>
+                <p className="text-xs text-muted-foreground">
+                  {c.autor_nombre} ·{" "}
+                  <time dateTime={c.created_at}>{formatDateTime(c.created_at)}</time>
+                </p>
+              </li>
+            ))}
+          </ol>
+        </div>
       )}
       {puedeComentar && (
         <div className="space-y-2 border-t pt-3">

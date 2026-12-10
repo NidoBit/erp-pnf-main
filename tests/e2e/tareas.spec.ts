@@ -136,29 +136,18 @@ test("una tarea conserva la evidencia al reabrir y requiere confirmación para b
   expect(recorrido.diferencia).toBeLessThanOrEqual(1);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(url);
-  await abrir();
-  await page.getByRole("button", { name: "Iniciar tarea" }).click();
-  await expect(fila).toContainText("En progreso");
-  await abrir();
-  await page.getByRole("button", { name: "Completar con evidencia" }).click();
-  await page.getByLabel("Nota de cierre (opcional)").fill("Recibida en almacén.");
-  const png = await page.evaluate(() => document.createElement("canvas").toDataURL().split(",")[1]);
-  await page.getByLabel("Foto de cierre (opcional)").setInputFiles({
-    name: "entrega.png",
-    mimeType: "image/png",
-    buffer: Buffer.from(png, "base64"),
-  });
-  await page.getByRole("button", { name: "Completar tarea", exact: true }).click();
-  await expect(fila).toContainText("Completada");
+  // Iniciar y completar ya no se hacen desde el detalle; ahí solo quedan
+  // cancelar, editar y eliminar, en una sola fila incluso en móvil.
   await page.setViewportSize({ width: 390, height: 844 });
   await abrir();
-  await page.getByRole("button", { name: "Reabrir tarea", exact: true }).click();
-  await expect(fila).toContainText("Pendiente");
-  await abrir();
-  await expect(page.getByText("Recibida en almacén.", { exact: true })).toBeVisible();
-  await expect(page.getByText("Reabierta", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Ver foto de cierre" }).click();
-  await expect(page.getByRole("img", { name: /Evidencia fotográfica/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Iniciar tarea" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Completar con evidencia" })).toHaveCount(0);
+  const acciones = await Promise.all(
+    ["Cancelar tarea", "Editar tarea", "Eliminar tarea"].map((name) =>
+      page.getByRole("button", { name, exact: true }).boundingBox(),
+    ),
+  );
+  expect(new Set(acciones.map((caja) => Math.round(caja!.y))).size).toBe(1);
   await page.getByRole("button", { name: "Cancelar tarea", exact: true }).click();
   await page
     .getByLabel("Motivo de cancelación (opcional)")

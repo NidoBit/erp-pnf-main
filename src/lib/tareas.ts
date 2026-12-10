@@ -14,14 +14,30 @@ export const diasSemanaTarea = [
   { value: 0, label: "Domingo" },
 ] as const;
 
+export const frecuenciasTarea = ["diaria", "semanal", "mensual"] as const;
+export type FrecuenciaTarea = (typeof frecuenciasTarea)[number];
+export const etiquetasFrecuenciaTarea: Record<FrecuenciaTarea, string> = {
+  diaria: "Diaria",
+  semanal: "Semanal",
+  mensual: "Mensual",
+};
+
+/** Días del mes para una tarea mensual. */
+export const diasMesTarea = Array.from({ length: 31 }, (_, i) => i + 1);
+
 export function etiquetaRecurrencia(
+  frecuencia: string | null | undefined,
   dia: number | null | undefined,
   hora: string | null | undefined,
 ) {
-  if (dia === null || dia === undefined || !hora) return null;
+  if (!hora) return null;
+  const a = `a las ${hora.slice(0, 5)}`;
+  if (frecuencia === "diaria") return `Todos los días ${a}`;
+  if (dia === null || dia === undefined) return null;
+  if (frecuencia === "mensual") return `El día ${dia} de cada mes ${a}`;
   const nombreDia = diasSemanaTarea.find((d) => d.value === dia)?.label;
   if (!nombreDia) return null;
-  return `Cada ${nombreDia} a las ${hora.slice(0, 5)}`;
+  return `Cada ${nombreDia} ${a}`;
 }
 
 /** Formatos que se pueden adjuntar a una tarea. */
@@ -46,6 +62,42 @@ export const extensionesArchivoTarea = [
 ] as const;
 
 export const acceptArchivosTarea = extensionesArchivoTarea.join(",");
+
+/**
+ * Tipos de archivo que quien crea la tarea puede exigir como evidencia. Cubren
+ * todas las extensiones aceptadas y deben coincidir con
+ * `tarea_extensiones_evidencia` en la base de datos.
+ */
+export const tiposEvidenciaTarea = [
+  { id: "excel", label: "Excel", extensiones: [".xls", ".xlsx", ".xlsm", ".xlsb"] },
+  { id: "word", label: "Word", extensiones: [".doc", ".docx"] },
+  { id: "powerpoint", label: "PowerPoint", extensiones: [".ppt", ".pptx"] },
+  { id: "pdf", label: "PDF", extensiones: [".pdf"] },
+  { id: "xml", label: "XML", extensiones: [".xml"] },
+  {
+    id: "imagen",
+    label: "Imagen",
+    extensiones: [".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".svg"],
+  },
+] as const satisfies readonly {
+  id: string;
+  label: string;
+  extensiones: readonly (typeof extensionesArchivoTarea)[number][];
+}[];
+export type TipoEvidenciaTarea = (typeof tiposEvidenciaTarea)[number]["id"];
+export const idsTiposEvidenciaTarea = tiposEvidenciaTarea.map((t) => t.id) as [
+  TipoEvidenciaTarea,
+  ...TipoEvidenciaTarea[],
+];
+
+/** Tipo de evidencia al que pertenece un archivo, según su extensión. */
+export function tipoEvidenciaDeArchivo(nombre: string): TipoEvidenciaTarea | null {
+  const extension = extensionArchivoTarea({ name: nombre, type: "" });
+  return (
+    tiposEvidenciaTarea.find((t) => (t.extensiones as readonly string[]).includes(extension ?? ""))
+      ?.id ?? null
+  );
+}
 
 export const bucketAdjuntosTarea = "tareas-adjuntos";
 

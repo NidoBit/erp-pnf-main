@@ -7,6 +7,10 @@ import {
   archivoTareaPermitido,
   bucketAdjuntosTarea,
   maxAdjuntoTarea,
+  frecuenciasTarea,
+  idsTiposEvidenciaTarea,
+  type FrecuenciaTarea,
+  type TipoEvidenciaTarea,
 } from "@/lib/tareas";
 
 const estados = ["pendiente", "en_progreso", "completada", "cancelada"] as const;
@@ -22,7 +26,9 @@ export type Tarea = Omit<Tables<"obra_tareas">, "estatus"> & {
   creado_por_nombre: string | null;
   obra_nombre: string | null;
   requiere_evidencia?: boolean;
+  evidencia_tipos?: TipoEvidenciaTarea[] | null;
   es_recurrente?: boolean;
+  recurrencia_frecuencia?: FrecuenciaTarea | null;
   recurrencia_dia?: number | null;
   recurrencia_hora?: string | null;
 };
@@ -37,8 +43,12 @@ const campos = obra.extend({
   prioridad: z.enum(prioridadesTarea),
   padre_id: z.string().uuid().nullish(),
   requiere_evidencia: z.boolean().default(false),
+  // Vacío: cualquier archivo sirve como evidencia.
+  evidencia_tipos: z.array(z.enum(idsTiposEvidenciaTarea)).max(6).default([]),
   es_recurrente: z.boolean().default(false),
-  recurrencia_dia: z.number().int().min(0).max(6).nullish(),
+  recurrencia_frecuencia: z.enum(frecuenciasTarea).nullish(),
+  // Semanal: día de la semana (0 = domingo). Mensual: día del mes (1-31).
+  recurrencia_dia: z.number().int().min(0).max(31).nullish(),
   recurrencia_hora: z
     .string()
     .regex(/^\d{2}:\d{2}(:\d{2})?$/)
@@ -167,7 +177,11 @@ async function guardarTarea(
     _fecha: data.fecha_limite ?? undefined,
     _prioridad: data.prioridad,
     _requiere_evidencia: data.requiere_evidencia,
+    _evidencia_tipos: data.requiere_evidencia ? data.evidencia_tipos : [],
     _es_recurrente: data.es_recurrente,
+    _recurrencia_frecuencia: data.es_recurrente
+      ? (data.recurrencia_frecuencia ?? "semanal")
+      : undefined,
     _recurrencia_dia: data.es_recurrente ? (data.recurrencia_dia ?? undefined) : undefined,
     _recurrencia_hora: data.es_recurrente ? (data.recurrencia_hora ?? undefined) : undefined,
     _padre: data.padre_id ?? undefined,

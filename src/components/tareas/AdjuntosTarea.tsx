@@ -3,14 +3,19 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@/lib/server-fn/client";
-import { Download, Trash2 } from "lucide-react";
+import { Check, Circle, Download, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/lib/toast";
 import { useConfirm } from "@/hooks/useConfirm";
 import { useEffectiveIsDirector, useAuthStore } from "@/stores/auth";
 import { eliminarAdjuntoTarea, listAdjuntosTarea } from "@/lib/api-client/tareas.functions";
 import { formatDateTime } from "@/lib/format";
-import { tamanoArchivo } from "@/lib/tareas";
+import {
+  tamanoArchivo,
+  tipoEvidenciaDeArchivo,
+  tiposEvidenciaTarea,
+  type TipoEvidenciaTarea,
+} from "@/lib/tareas";
 import { SelectorArchivosTarea } from "./SelectorArchivosTarea";
 import { descargarAdjuntoTarea, subirAdjuntoTarea } from "./adjuntos";
 
@@ -18,10 +23,13 @@ export function AdjuntosTarea({
   tareaId,
   companyId,
   editable,
+  tiposRequeridos = [],
 }: {
   tareaId: string;
   companyId: string;
   editable: boolean;
+  /** Tipos de archivo que pidió quien creó la tarea para poder completarla. */
+  tiposRequeridos?: readonly TipoEvidenciaTarea[];
 }) {
   const qc = useQueryClient();
   const confirmar = useConfirm();
@@ -89,8 +97,32 @@ export function AdjuntosTarea({
     }
   }
 
+  const subidos = new Set((lista.data ?? []).map((a) => tipoEvidenciaDeArchivo(a.nombre)));
+  const requeridos = tiposEvidenciaTarea.filter((t) => tiposRequeridos.includes(t.id));
+
   return (
     <div className="space-y-3">
+      {requeridos.length > 0 && (
+        <div className="rounded-md border p-3 text-sm">
+          <p className="font-medium">Archivos de evidencia requeridos</p>
+          <ul className="mt-1 grid grid-cols-2 gap-1 sm:grid-cols-3">
+            {requeridos.map((t) => {
+              const listo = subidos.has(t.id);
+              return (
+                <li key={t.id} className="flex items-center gap-1.5">
+                  {listo ? (
+                    <Check className="size-4 text-emerald-700" aria-hidden />
+                  ) : (
+                    <Circle className="size-4 text-muted-foreground" aria-hidden />
+                  )}
+                  <span title={t.extensiones.join(", ")}>{t.label}</span>
+                  <span className="sr-only">{listo ? "(adjuntado)" : "(pendiente)"}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
       {lista.isLoading ? (
         <p className="text-sm">Cargando adjuntos…</p>
       ) : lista.isError ? (

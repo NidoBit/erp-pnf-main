@@ -51,16 +51,13 @@ it("el responsable solo comenta, cambia estatus y adjunta; no edita, no cancela 
     );
     expect(elimina.ok).toBe(false);
 
-    // Tampoco puede colgar subtareas de una tarea que no creó.
-    const subtareaAjena = await rpc(
+    // Sí puede dividir su tarea en subtareas y asignarlas a otra persona.
+    const subtarea = await rpc<{ id: string }>(
       "api/tareas.functions.crearTarea",
-      { ...base, titulo: `${titulo} subtarea`, padre_id: id },
+      { ...base, titulo: `${titulo} subtarea`, padre_id: id, asignado_a: residente.userId },
       supervisor.token,
     );
-    expect(subtareaAjena.ok).toBe(false);
-    expect(subtareaAjena.error).toContain(
-      "Solo Dirección o quien creó la tarea principal pueden agregar subtareas",
-    );
+    expect(subtarea.ok, subtarea.error ?? undefined).toBe(true);
 
     // Sí puede comentar y avanzar el estatus.
     const comenta = await rpc(

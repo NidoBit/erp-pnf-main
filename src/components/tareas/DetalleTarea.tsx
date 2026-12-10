@@ -2,11 +2,10 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CornerDownRight, Plus } from "lucide-react";
+import { ChevronRight, CornerDownRight, Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -18,42 +17,20 @@ import {
   type TareaEstatus,
 } from "@/lib/api-client/tareas.functions";
 import { formatDateTime } from "@/lib/format";
-import { abierta, estatusTarea, etiquetaRecurrencia, fechaTarea, selloEstatus } from "@/lib/tareas";
+import {
+  abierta,
+  estatusTarea,
+  etiquetaRecurrencia,
+  fechaTarea,
+  selloEstatus,
+  tiposEvidenciaTarea,
+} from "@/lib/tareas";
 import { useConfirm } from "@/hooks/useConfirm";
 import { toast } from "@/lib/toast";
 import { useEffectiveIsDirector, useAuthStore } from "@/stores/auth";
 import { refrescarTareas } from "./refrescarTareas";
 import { AdjuntosTarea } from "./AdjuntosTarea";
 import { ComentariosTarea } from "./ComentariosTarea";
-
-async function prepararFoto(archivo: File) {
-  if (!["image/jpeg", "image/png", "image/webp"].includes(archivo.type))
-    throw new Error("Selecciona una foto JPG, PNG o WebP.");
-  const url = URL.createObjectURL(archivo);
-  try {
-    const img = new Image();
-    img.src = url;
-    await img.decode().catch(() => {
-      throw new Error("No se pudo leer la foto. Selecciona otra imagen.");
-    });
-    const canvas = document.createElement("canvas");
-    const escala = Math.min(1, 1200 / Math.max(img.width, img.height));
-    canvas.width = Math.max(1, Math.round(img.width * escala));
-    canvas.height = Math.max(1, Math.round(img.height * escala));
-    const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("No se pudo preparar la foto.");
-    ctx.fillStyle = "#fff";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    for (const calidad of [0.82, 0.65, 0.45]) {
-      const foto = canvas.toDataURL("image/jpeg", calidad);
-      if (foto.length <= 700000) return foto;
-    }
-    throw new Error("La foto es demasiado grande. Selecciona una imagen de menor tamaño.");
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-}
 
 function FotoCierre({ id }: { id: string }) {
   const userId = useAuthStore((s) => s.userId);
@@ -108,12 +85,17 @@ export function DetalleTarea({
   // El responsable solo comenta, cambia estatus y administra adjuntos.
   // Editar, reasignar o eliminar queda en Dirección o en quien creó la tarea.
   const puedeAdministrar = director || tarea.creado_por === userId;
-  const [captura, setCaptura] = useState<"completada" | "cancelada" | null>(null);
+  // El responsable también puede dividir su tarea en subtareas para otras personas.
+  const puedeAgregarSubtareas = puedeAdministrar || tarea.asignado_a === userId;
+  // Solo la cancelación pide captura (motivo); iniciar y completar ya no se hacen aquí.
+  const [cancelando, setCancelando] = useState(false);
   const [nota, setNota] = useState("");
-  const [archivo, setArchivo] = useState<File>();
+  // El historial empieza comprimido y solo se consulta al desplegarlo.
+  const [verHistorial, setVerHistorial] = useState(false);
   const historial = useQuery({
     queryKey: ["historial-tarea", tarea.id, userId],
     queryFn: () => historialTarea({ data: { id: tarea.id } }),
+    enabled: verHistorial,
   });
   const cambio = useMutation({
     mutationFn: async (destino: TareaEstatus | "eliminar") => {
@@ -123,8 +105,7 @@ export function DetalleTarea({
         data: {
           ...datos,
           estatus: destino,
-          nota: captura ? nota.trim() || undefined : undefined,
-          foto: destino === "completada" && archivo ? await prepararFoto(archivo) : undefined,
+          nota: cancelando ? nota.trim() || undefined : undefined,
         },
       });
     },
@@ -174,26 +155,31 @@ export function DetalleTarea({
           {tarea.es_recurrente && (
             <p className="text-muted-foreground">
               Recurrencia:{" "}
-              {etiquetaRecurrencia(tarea.recurrencia_dia, tarea.recurrencia_hora) ?? "Activa"}
+              {etiquetaRecurrencia(
+                tarea.recurrencia_frecuencia,
+                tarea.recurrencia_dia,
+                tarea.recurrencia_hora,
+              ) ?? "Activa"}
             </p>
           )}
           {tarea.requiere_evidencia && (
             <p className="text-amber-700 dark:text-amber-400">
-              Requiere archivo de evidencia para completarse
+              {tarea.evidencia_tipos?.length
+                ? `Para completarse requiere archivos: ${tiposEvidenciaTarea
+                    .filter((t) => tarea.evidencia_tipos?.includes(t.id))
+                    .map((t) => t.label)
+                    .join(", ")}`
+                : "Requiere archivo de evidencia para completarse"}
             </p>
           )}
           {tarea.completada_at && <p>Completada el {formatDateTime(tarea.completada_at)}</p>}
         </div>
         {!soloConsulta && (
           <fieldset disabled={cambio.isPending} className="space-y-3">
-            {captura ? (
+            {cancelando ? (
               <>
                 <div>
-                  <Label htmlFor="tarea-nota">
-                    {captura === "cancelada"
-                      ? "Motivo de cancelación (opcional)"
-                      : "Nota de cierre (opcional)"}
-                  </Label>
+                  <Label htmlFor="tarea-nota">Motivo de cancelación (opcional)</Label>
                   <Textarea
                     id="tarea-nota"
                     maxLength={2000}
@@ -201,67 +187,32 @@ export function DetalleTarea({
                     onChange={(e) => setNota(e.target.value)}
                   />
                 </div>
-                {captura === "completada" && (
-                  <div>
-                    <Label htmlFor="tarea-foto">
-                      {tarea.requiere_evidencia
-                        ? "Archivo de evidencia * (obligatorio)"
-                        : "Foto de cierre (opcional)"}
-                    </Label>
-                    <Input
-                      id="tarea-foto"
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      onChange={(e) => setArchivo(e.target.files?.[0])}
-                    />
-                  </div>
-                )}
                 <div className="flex gap-2">
                   <Button
                     variant="outline"
                     onClick={() => {
-                      setCaptura(null);
-                      setArchivo(undefined);
+                      setCancelando(false);
                       setNota("");
                     }}
                   >
                     Volver
                   </Button>
-                  <Button
-                    onClick={() => cambio.mutate(captura)}
-                    disabled={
-                      captura === "completada" && Boolean(tarea.requiere_evidencia) && !archivo
-                    }
-                  >
-                    {cambio.isPending
-                      ? "Guardando…"
-                      : captura === "cancelada"
-                        ? "Confirmar cancelación"
-                        : "Completar tarea"}
+                  <Button onClick={() => cambio.mutate("cancelada")}>
+                    {cambio.isPending ? "Guardando…" : "Confirmar cancelación"}
                   </Button>
                 </div>
               </>
             ) : (
-              <div className="flex flex-wrap gap-2">
-                {tarea.estatus === "pendiente" && (
-                  <Button onClick={() => cambio.mutate("en_progreso")}>Iniciar tarea</Button>
-                )}
-                {abierta(tarea.estatus) ? (
-                  <>
-                    <Button variant="outline" onClick={() => setCaptura("completada")}>
-                      Completar con evidencia
-                    </Button>
-                    {director && (
-                      <Button variant="outline" onClick={() => setCaptura("cancelada")}>
+              <div className="flex flex-nowrap gap-2 *:min-w-0 *:flex-1 sm:*:flex-none">
+                {abierta(tarea.estatus)
+                  ? director && (
+                      <Button variant="outline" onClick={() => setCancelando(true)}>
                         Cancelar tarea
                       </Button>
+                    )
+                  : (director || tarea.estatus !== "cancelada") && (
+                      <Button onClick={() => cambio.mutate("pendiente")}>Reabrir tarea</Button>
                     )}
-                  </>
-                ) : (
-                  (director || tarea.estatus !== "cancelada") && (
-                    <Button onClick={() => cambio.mutate("pendiente")}>Reabrir tarea</Button>
-                  )
-                )}
                 {puedeAdministrar && (
                   <>
                     <Button variant="outline" onClick={editar}>
@@ -279,7 +230,7 @@ export function DetalleTarea({
         <section className="border-t pt-3">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-semibold">Subtareas</h2>
-            {!soloConsulta && !tarea.padre_id && agregarSubtarea && puedeAdministrar && (
+            {!soloConsulta && !tarea.padre_id && agregarSubtarea && puedeAgregarSubtareas && (
               <Button size="sm" variant="outline" onClick={agregarSubtarea}>
                 <Plus />
                 Agregar subtarea
@@ -325,7 +276,12 @@ export function DetalleTarea({
         </section>
         <section className="border-t pt-3">
           <h2 className="font-semibold">Adjuntos</h2>
-          <AdjuntosTarea tareaId={tarea.id} companyId={tarea.company_id} editable={!soloConsulta} />
+          <AdjuntosTarea
+            tareaId={tarea.id}
+            companyId={tarea.company_id}
+            editable={!soloConsulta}
+            tiposRequeridos={tarea.requiere_evidencia ? (tarea.evidencia_tipos ?? []) : []}
+          />
         </section>
         <section className="border-t pt-3">
           <h2 className="font-semibold">Comentarios</h2>
@@ -339,28 +295,46 @@ export function DetalleTarea({
           />
         </section>
         <section className="border-t pt-3">
-          <h2 className="font-semibold">Historial</h2>
-          {historial.isLoading ? (
-            <p>Cargando historial…</p>
-          ) : historial.isError ? (
-            <p role="alert">{historial.error.message}</p>
-          ) : !historial.data?.length ? (
-            <p className="text-sm text-muted-foreground">Sin movimientos registrados.</p>
-          ) : (
-            <ol className="divide-y">
-              {historial.data.map((h) => (
-                <li key={h.id} className="py-2 text-sm">
-                  <p>
-                    <strong>{h.accion}</strong> · {h.actor_nombre}
-                  </p>
-                  <time className="text-xs text-muted-foreground" dateTime={h.fecha}>
-                    {formatDateTime(h.fecha)}
-                  </time>
-                  {h.nota && <p className="whitespace-pre-wrap break-words">{h.nota}</p>}
-                  {h.tiene_foto && <FotoCierre id={h.id} />}
-                </li>
-              ))}
-            </ol>
+          <h2 className="font-semibold">
+            <button
+              type="button"
+              className="flex w-full items-center gap-1 text-left hover:underline focus-visible:underline"
+              aria-expanded={verHistorial}
+              aria-controls={`historial-${tarea.id}`}
+              onClick={() => setVerHistorial((v) => !v)}
+            >
+              <ChevronRight
+                className={`size-4 shrink-0 transition-transform ${verHistorial ? "rotate-90" : ""}`}
+                aria-hidden
+              />
+              Historial
+            </button>
+          </h2>
+          {verHistorial && (
+            <div id={`historial-${tarea.id}`}>
+              {historial.isLoading ? (
+                <p>Cargando historial…</p>
+              ) : historial.isError ? (
+                <p role="alert">{historial.error.message}</p>
+              ) : !historial.data?.length ? (
+                <p className="text-sm text-muted-foreground">Sin movimientos registrados.</p>
+              ) : (
+                <ol className="divide-y">
+                  {historial.data.map((h) => (
+                    <li key={h.id} className="py-2 text-sm">
+                      <p>
+                        <strong>{h.accion}</strong> · {h.actor_nombre}
+                      </p>
+                      <time className="text-xs text-muted-foreground" dateTime={h.fecha}>
+                        {formatDateTime(h.fecha)}
+                      </time>
+                      {h.nota && <p className="whitespace-pre-wrap break-words">{h.nota}</p>}
+                      {h.tiene_foto && <FotoCierre id={h.id} />}
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </div>
           )}
         </section>
       </DialogContent>
