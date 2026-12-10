@@ -111,6 +111,26 @@ export const getPresupuesto = createServerFn({ method: "POST" })
     return { presupuesto, renglones: renglones ?? [] };
   });
 
+// Solo puede haber una orden de cambio abierta (borrador o solicitada) por obra.
+// Se cierra cuando el director la autoriza o la rechaza.
+async function validarSinOrdenCambioAbierta(supabase: any, obraId: string, excluirId?: string) {
+  let query = supabase
+    .from("obra_presupuestos")
+    .select("id, numero, estatus")
+    .eq("obra_id", obraId)
+    .eq("tipo", "adenda")
+    .in("estatus", ["borrador", "solicitada"])
+    .limit(1);
+  if (excluirId) query = query.neq("id", excluirId);
+  const { data: abierta, error } = await query.maybeSingle();
+  if (error) throw new Error(error.message);
+  if (abierta) {
+    throw new Error(
+      `Ya existe la orden de cambio ${abierta.numero} ${abierta.estatus === "solicitada" ? "en autorización" : "en borrador"}. Termínala antes de crear otra.`,
+    );
+  }
+}
+
 export const crearPresupuesto = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
@@ -144,6 +164,7 @@ export const crearPresupuesto = createServerFn({ method: "POST" })
         .maybeSingle();
       if (!base || base.estatus !== "autorizado")
         throw new Error("Primero autoriza el presupuesto base de la obra");
+      await validarSinOrdenCambioAbierta(supabase, data.obraId);
       const { data: maxRow } = await supabase
         .from("obra_presupuestos")
         .select("numero")
@@ -468,6 +489,7 @@ export const reabrirPresupuesto = createServerFn({ method: "POST" })
     if (!pres) throw new Error("Presupuesto no encontrado");
     if (pres.estatus !== "rechazada")
       throw new Error("Solo presupuestos rechazados se pueden reabrir");
+    if (pres.tipo === "adenda") await validarSinOrdenCambioAbierta(supabase, pres.obra_id, data.id);
 
     await requirePermission(
       supabase,
@@ -755,7 +777,7 @@ export const descargarPlantillaPresupuesto = createServerFn({ method: "GET" })
 // Órdenes de cambio + presupuesto vigente
 // ============================================================
 
-async function loadBaseYOcs(supabase: any, obraId: string) {
+async function loadBaseYOcs(supabase: any, obraId: string, opciones?: { antesDeNumero?: number }) {
   const { data: presupuestos, error } = await supabase
     .from("obra_presupuestos")
     .select("id, tipo, numero, nombre, estatus")
@@ -766,7 +788,12 @@ async function loadBaseYOcs(supabase: any, obraId: string) {
     (p: any) => p.tipo === "base" && p.estatus === "autorizado",
   );
   const ocs = (presupuestos ?? [])
-    .filter((p: any) => p.tipo === "adenda" && p.estatus === "autorizado")
+    .filter(
+      (p: any) =>
+        p.tipo === "adenda" &&
+        p.estatus === "autorizado" &&
+        (opciones?.antesDeNumero == null || p.numero < opciones.antesDeNumero),
+    )
     .sort((a: any, b: any) => a.numero - b.numero);
 
   let baseRenglones: RenglonBase[] = [];
@@ -813,6 +840,89 @@ async function loadBaseYOcs(supabase: any, obraId: string) {
 
   return { base, ocs, baseRenglones, ocsRenglones };
 }
+
+export type ValoresComparativo = {
+  cantidad: number | null;
+  precio_unitario: number | null;
+  importe: number;
+};
+export type RenglonComparativoOC = {
+  clave: string;
+  concepto: string;
+  unidad: string | null;
+  tipo_movimiento: "modificacion" | "adicion" | "eliminacion";
+  antes: ValoresComparativo | null;
+  despues: ValoresComparativo | null;
+  delta: number;
+};
+
+/**
+ * Comparativo antes/después de una orden de cambio. "Antes" es el presupuesto
+ * vigente con el base y las OC autorizadas anteriores a esta (por número).
+ */
+export const getComparativoOC = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase } = context;
+    const { data: oc, error } = await supabase
+      .from("obra_presupuestos")
+      .select("id, obra_id, tipo, numero")
+      .eq("id", data.id)
+      .single();
+    if (error) throw new Error(error.message);
+    if (oc.tipo !== "adenda") throw new Error("Solo aplica a órdenes de cambio");
+
+    const { data: movs, error: e2 } = await supabase
+      .from("obra_presupuesto_renglones")
+      .select("clave, concepto, unidad, cantidad, precio_unitario, tipo_movimiento, orden")
+      .eq("presupuesto_id", data.id)
+      .order("orden", { ascending: true });
+    if (e2) throw new Error(e2.message);
+
+    const { baseRenglones, ocsRenglones } = await loadBaseYOcs(supabase, oc.obra_id, {
+      antesDeNumero: oc.numero,
+    });
+    const { vigente } = reconstruirVigente(baseRenglones, ocsRenglones);
+    const previo = new Map(vigente.map((n) => [n.clave, n]));
+
+    const num = (v: unknown) => (v == null ? null : Number(v));
+    const valores = (cantidad: number | null, pu: number | null): ValoresComparativo => ({
+      cantidad,
+      precio_unitario: pu,
+      importe: Number(cantidad ?? 0) * Number(pu ?? 0),
+    });
+
+    const renglones: RenglonComparativoOC[] = [];
+    for (const m of (movs ?? []) as any[]) {
+      const tipo = m.tipo_movimiento as RenglonComparativoOC["tipo_movimiento"] | "renglon" | null;
+      if (tipo !== "modificacion" && tipo !== "adicion" && tipo !== "eliminacion") continue;
+      const nodo = previo.get(m.clave);
+      if (nodo?.es_grupo) continue; // solo conceptos; las partidas se resumen en sus hijos
+      const antes =
+        tipo === "adicion" || !nodo ? null : valores(num(nodo.cantidad), num(nodo.precio_unitario));
+      const despues =
+        tipo === "eliminacion"
+          ? null
+          : valores(
+              num(m.cantidad) ?? antes?.cantidad ?? null,
+              num(m.precio_unitario) ?? antes?.precio_unitario ?? null,
+            );
+      renglones.push({
+        clave: m.clave,
+        concepto: m.concepto || nodo?.concepto || "",
+        unidad: m.unidad ?? nodo?.unidad ?? null,
+        tipo_movimiento: tipo,
+        antes,
+        despues,
+        delta: (despues?.importe ?? 0) - (antes?.importe ?? 0),
+      });
+    }
+
+    const totalAntes = renglones.reduce((s, r) => s + (r.antes?.importe ?? 0), 0);
+    const totalDespues = renglones.reduce((s, r) => s + (r.despues?.importe ?? 0), 0);
+    return { renglones, totalAntes, totalDespues, totalDelta: totalDespues - totalAntes };
+  });
 
 export const getVigente = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -914,8 +1024,9 @@ export const guardarRenglonesOC = createServerFn({ method: "POST" })
     if (!presupuesto) throw new Error("Presupuesto no encontrado");
     if (presupuesto.tipo !== "adenda")
       throw new Error("Este endpoint es solo para órdenes de cambio");
-    if (presupuesto.estatus !== "borrador")
-      throw new Error("Solo se puede editar una OC en borrador. Reábrela si fue rechazada.");
+    // Se puede editar en borrador y mientras espera autorización, hasta que el director decida.
+    if (presupuesto.estatus !== "borrador" && presupuesto.estatus !== "solicitada")
+      throw new Error("La orden de cambio ya fue autorizada o rechazada y no se puede editar.");
 
     // Reconstruir el vigente SIN incluir esta OC (aunque no esté autorizada, igual la excluimos)
     const { baseRenglones, ocsRenglones } = await loadBaseYOcs(supabase, presupuesto.obra_id);
@@ -974,6 +1085,20 @@ export const guardarRenglonesOC = createServerFn({ method: "POST" })
       .update({ monto_total: montoDelta })
       .eq("id", data.presupuestoId);
     if (updErr) throw new Error(updErr.message);
+
+    // Si la OC ya estaba en autorización, avisar a quien autoriza que cambió.
+    if (presupuesto.estatus === "solicitada") {
+      try {
+        await notifySupervisoresOC(supabase, {
+          userId,
+          obraId: presupuesto.obra_id,
+          tipo: "oc_presupuesto_modificada",
+          link: `/app/obras/${presupuesto.obra_id}/presupuesto?tab=adendas&ver=${data.presupuestoId}`,
+        });
+      } catch (e: any) {
+        console.error("[notificaciones] oc_presupuesto_modificada error", e?.message);
+      }
+    }
 
     return { ok: true, montoDelta, renglonesCount: renglones.length };
   });

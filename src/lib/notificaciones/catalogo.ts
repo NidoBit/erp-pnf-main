@@ -102,6 +102,12 @@ export const CATALOGO_NOTIFICACIONES: TipoNotificacion[] = [
     defaults: DA,
   },
   {
+    key: "oc_presupuesto_modificada",
+    modulo: "Órdenes de compra",
+    label: "OC de presupuesto modificada en autorización",
+    defaults: DA,
+  },
+  {
     key: "oc_presupuesto_autorizada",
     modulo: "Órdenes de compra",
     label: "OC de presupuesto autorizada",

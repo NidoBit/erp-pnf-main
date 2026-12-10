@@ -194,6 +194,8 @@ export function PresupuestoModule({ obraId }: { obraId: string }) {
   const presupuestos = (listQ.data ?? []) as Presupuesto[];
   const base = presupuestos.find((p) => p.tipo === "base");
   const adendas = presupuestos.filter((p) => p.tipo === "adenda");
+  // Solo una orden de cambio abierta a la vez (borrador o en autorización).
+  const ocAbierta = adendas.find((a) => a.estatus === "borrador" || a.estatus === "solicitada");
   const totalBase = base?.estatus === "autorizado" ? base.monto_total : 0;
   const totalAdendas = adendas
     .filter((a) => a.estatus === "autorizado")
@@ -242,7 +244,13 @@ export function PresupuestoModule({ obraId }: { obraId: string }) {
             </Button>
           )}
           {puedeCrearOC && base?.estatus === "autorizado" && (
-            <Button ref={crearOrdenRef} variant="outline" onClick={() => setCreating("adenda")}>
+            <Button
+              ref={crearOrdenRef}
+              variant="outline"
+              disabled={Boolean(ocAbierta)}
+              title={ocAbierta ? `Termina la orden de cambio ${ocAbierta.numero} antes de crear otra` : undefined}
+              onClick={() => setCreating("adenda")}
+            >
               <Plus className="size-4 mr-1" /> Nueva orden de cambio
             </Button>
           )}
@@ -441,7 +449,10 @@ function PresupuestoCard({
   const label = p.tipo === "base" ? "Presupuesto base" : `Orden de cambio ${p.numero}`;
 
   // Permisos derivados por estado
-  const puedeEditar = p.estatus === "borrador" && (esOC ? perms.crearOC : perms.crearBase);
+  // Las OC se pueden seguir editando mientras esperan autorización.
+  const puedeEditar = esOC
+    ? (p.estatus === "borrador" || p.estatus === "solicitada") && perms.crearOC
+    : p.estatus === "borrador" && perms.crearBase;
   const puedeEliminar =
     (p.estatus === "borrador" || p.estatus === "rechazada") &&
     (esOC ? perms.eliminarOC : perms.eliminarBase);

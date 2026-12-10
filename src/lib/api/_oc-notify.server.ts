@@ -3,12 +3,14 @@
 
 type TipoSolicitud =
   | "oc_presupuesto_solicitada"
+  | "oc_presupuesto_modificada"
   | "oc_destajo_solicitada"
   | "oc_subcontrato_solicitada"
   | "destajo_solicitado";
 
 const TIPO_LABEL: Record<TipoSolicitud, string> = {
   oc_presupuesto_solicitada: "presupuesto",
+  oc_presupuesto_modificada: "presupuesto",
   oc_destajo_solicitada: "destajo",
   oc_subcontrato_solicitada: "subcontrato",
   destajo_solicitado: "destajo",
@@ -52,10 +54,17 @@ export async function notifySupervisoresOC(
   const donde = obra?.nombre ? ` en la obra ${obra.nombre}` : "";
   const label = TIPO_LABEL[tipo] ?? "OC";
   const esDestajoBase = tipo === "destajo_solicitado";
-  const titulo = esDestajoBase ? "Nuevo destajo por autorizar" : "Nueva OC por autorizar";
-  const mensaje = esDestajoBase
-    ? `${quien} autorización de un ${label}${donde}.`
-    : `${quien} autorización de una OC de ${label}${donde}.`;
+  const esModificacion = tipo === "oc_presupuesto_modificada";
+  const titulo = esModificacion
+    ? "OC en autorización modificada"
+    : esDestajoBase
+      ? "Nuevo destajo por autorizar"
+      : "Nueva OC por autorizar";
+  const mensaje = esModificacion
+    ? `${solicitante?.nombre_completo ?? "Alguien"} modificó una OC de ${label} que está en autorización${donde}. Revisa los cambios antes de decidir.`
+    : esDestajoBase
+      ? `${quien} autorización de un ${label}${donde}.`
+      : `${quien} autorización de una OC de ${label}${donde}.`;
 
   const rows = destinatarios.map((uid) => ({
     user_id: uid,

@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatMXN } from "@/lib/format";
 import { claseFilaPresupuesto } from "@/lib/presupuesto-utils";
+import { ComparativoOrdenCambio } from "./ComparativoOrdenCambio";
 
 type Renglon = {
   id: string;
@@ -111,7 +112,9 @@ export function VerPresupuestoSheet({
         ))}
 
         <div className="min-h-0 flex-1">
-          {isLoading ? (
+          {esOC ? (
+            <ComparativoOrdenCambio presupuestoId={presupuestoId} />
+          ) : isLoading ? (
             <p className="text-sm text-muted-foreground">Cargando…</p>
           ) : renglones.length === 0 ? (
             <p className="text-sm text-muted-foreground">Sin renglones.</p>

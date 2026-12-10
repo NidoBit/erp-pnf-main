@@ -30,7 +30,17 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { Plus, Trash2, AlertCircle, CheckCircle2, Circle, RotateCcw, Search, X } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Plus, Trash2, AlertCircle, Check, CheckCircle2, Circle, Pencil, RotateCcw, Search, X } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { useSacudir } from "@/components/anim/useSacudir";
 import { formatMXN } from "@/lib/format";
@@ -94,7 +104,9 @@ export function CapturaOrdenCambioSheet({
   });
 
   const presupuesto = presQ.data?.presupuesto;
-  const yaAutorizado = presupuesto?.estatus !== "borrador";
+  // Editable en borrador y mientras está solicitada; se cierra al autorizarse o rechazarse.
+  const enAutorizacion = presupuesto?.estatus === "solicitada";
+  const bloqueada = presupuesto?.estatus !== "borrador" && !enAutorizacion;
   const vigente = (vigQ.data?.vigente ?? []) as VigenteNode[];
   const acumuladoEstimadoPrevio = vigQ.data?.acumuladoEstimadoPrevio ?? {};
   const clavesEstimadas = vigQ.data?.clavesEstimadas ?? {};
@@ -122,17 +134,20 @@ export function CapturaOrdenCambioSheet({
   const [cantidadDrafts, setCantidadDrafts] = useState<Record<string, string>>({});
   const [precioDrafts, setPrecioDrafts] = useState<Record<string, string>>({});
   const [precioTablaDrafts, setPrecioTablaDrafts] = useState<Record<string, string>>({});
-  const [importeTablaDrafts, setImporteTablaDrafts] = useState<Record<string, string>>({});
+  const [cantidadTablaDrafts, setCantidadTablaDrafts] = useState<Record<string, string>>({});
+  // Renglones del presupuesto vigente habilitados para edición con el lápiz.
+  const [clavesEnEdicion, setClavesEnEdicion] = useState<Set<string>>(() => new Set());
+  const alternarEdicion = (clave: string, activar: boolean) =>
+    setClavesEnEdicion((actual) => {
+      const siguiente = new Set(actual);
+      if (activar) siguiente.add(clave);
+      else siguiente.delete(clave);
+      return siguiente;
+    });
   const [eliminacionPendiente, setEliminacionPendiente] = useState<{
     clave: string;
     cantidadDescendientes: number;
   } | null>(null);
-  const [segundosParaEliminar, setSegundosParaEliminar] = useState(10);
-  useEffect(() => {
-    if (!eliminacionPendiente || segundosParaEliminar === 0) return;
-    const timer = window.setTimeout(() => setSegundosParaEliminar((actual) => actual - 1), 1000);
-    return () => window.clearTimeout(timer);
-  }, [eliminacionPendiente, segundosParaEliminar]);
   const vigenteFiltrado = useMemo(() => {
     const termino = busqueda.trim().toLocaleLowerCase("es-MX");
     if (!termino) return vigente;
@@ -310,13 +325,12 @@ export function CapturaOrdenCambioSheet({
 
   const solicitarEliminacion = (n: VigenteNode) => {
     const descendientes = vigente.filter((r) => r.clave.startsWith(`${n.clave}.`));
-    setSegundosParaEliminar(10);
     setEliminacionPendiente({ clave: n.clave, cantidadDescendientes: descendientes.length });
   };
 
   const actualizarValorDirecto = (
     n: VigenteNode,
-    campo: "precio_unitario" | "importe",
+    campo: "precio_unitario" | "cantidad",
     texto: string,
   ) => {
     const existente = mods.find((r) => r.clave === n.clave);
@@ -331,13 +345,7 @@ export function CapturaOrdenCambioSheet({
     const numerico = valor == null || Number.isFinite(valor) ? valor : null;
     const actualizado: ModRow = campo === "precio_unitario"
       ? { ...actual, precio_unitario: numerico }
-      : {
-          ...actual,
-          cantidad:
-            numerico == null || actual.precio_unitario == null || actual.precio_unitario === 0
-              ? null
-              : numerico / actual.precio_unitario,
-        };
+      : { ...actual, cantidad: numerico };
 
     setMods((rs) =>
       rs.some((r) => r.clave === n.clave)
@@ -345,6 +353,28 @@ export function CapturaOrdenCambioSheet({
         : [...rs, actualizado],
     );
   };
+
+  // Detalle de lo que se va a borrar, con los valores actuales (incluye cambios de esta OC).
+  const detalleEliminacion = useMemo(() => {
+    if (!eliminacionPendiente) return null;
+    const raiz = eliminacionPendiente.clave;
+    const afectados = vigente
+      .filter((r) => r.clave === raiz || r.clave.startsWith(`${raiz}.`))
+      .map((r) => {
+        const mod = mods.find((m) => m.clave === r.clave);
+        const cantidad = mod ? mod.cantidad : r.cantidad;
+        const pu = mod ? mod.precio_unitario : r.precio_unitario;
+        const importe = r.es_grupo
+          ? null
+          : mod
+            ? Number(cantidad ?? 0) * Number(pu ?? 0)
+            : Number(r.importe ?? 0);
+        return { clave: r.clave, concepto: r.concepto, unidad: r.unidad, es_grupo: r.es_grupo, cantidad, pu, importe, modificado: Boolean(mod) };
+      });
+    const adicionesDescartadas = adds.filter((a) => a.clave.trim().startsWith(`${raiz}.`));
+    const total = afectados.reduce((suma, r) => suma + (r.importe ?? 0), 0);
+    return { raiz, afectados, adicionesDescartadas, total };
+  }, [eliminacionPendiente, vigente, mods, adds]);
 
   const confirmarEliminacion = () => {
     if (!eliminacionPendiente) return;
@@ -408,30 +438,76 @@ export function CapturaOrdenCambioSheet({
           </DialogTitle>
         </DialogHeader>
 
-        {eliminacionPendiente && (
-          <div role="status" aria-live="polite" className="rounded-lg border border-destructive/30 bg-background p-3">
-            <p className="text-sm font-medium">¿Eliminar la partida {eliminacionPendiente.clave}?</p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {eliminacionPendiente.cantidadDescendientes > 0
-                ? `También se eliminarán ${eliminacionPendiente.cantidadDescendientes} partidas dependientes.`
-                : "Esta acción se agregará a la orden de cambio."}
-            </p>
-            <div className="mt-3 flex justify-end gap-2">
-              <Button type="button" size="sm" variant="outline" onClick={() => setEliminacionPendiente(null)}>
-                Cancelar
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="destructive"
-                disabled={segundosParaEliminar > 0}
+        <AlertDialog open={Boolean(detalleEliminacion)} onOpenChange={(abierto) => !abierto && setEliminacionPendiente(null)}>
+          <AlertDialogContent className="max-w-3xl">
+            <AlertDialogHeader>
+              <AlertDialogTitle>¿Eliminar {detalleEliminacion?.afectados.length === 1 ? "el concepto" : "la partida"} {detalleEliminacion?.raiz}?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Esto es lo que se eliminará en esta orden de cambio. Podrás restaurarlo antes de guardar.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            {detalleEliminacion && (
+              <div className="max-h-[50vh] overflow-auto rounded-md border border-red-200 dark:border-red-900">
+                <table className="w-full table-fixed text-xs">
+                  <colgroup>
+                    <col className="w-24" />
+                    <col />
+                    <col className="w-14" />
+                    <col className="w-20" />
+                    <col className="w-24" />
+                    <col className="w-28" />
+                  </colgroup>
+                  <thead className="sticky top-0 bg-red-50 text-[11px] uppercase tracking-wider text-red-900 dark:bg-red-950 dark:text-red-200">
+                    <tr>
+                      <th className="px-2 py-1.5 text-left">Clave</th>
+                      <th className="px-2 py-1.5 text-left">Concepto</th>
+                      <th className="px-2 py-1.5 text-left">Unidad</th>
+                      <th className="px-2 py-1.5 text-right">Cantidad</th>
+                      <th className="px-2 py-1.5 text-right">PU</th>
+                      <th className="px-2 py-1.5 text-right">Importe</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {detalleEliminacion.afectados.map((r) => (
+                      <tr key={r.clave} className={`border-t border-red-100 dark:border-red-900/60 ${r.es_grupo ? "font-medium" : ""}`}>
+                        <td className="px-2 py-1 tabular-nums whitespace-nowrap">{r.clave}</td>
+                        <td className="px-2 py-1 truncate" title={r.concepto}>{r.concepto}</td>
+                        <td className="px-2 py-1 text-muted-foreground">{r.unidad ?? "—"}</td>
+                        <td className="px-2 py-1 text-right tabular-nums">{r.es_grupo ? "—" : formatDecimal(r.cantidad) || "—"}</td>
+                        <td className="px-2 py-1 text-right tabular-nums">{r.es_grupo || r.pu == null ? "—" : formatMXN(Number(r.pu))}</td>
+                        <td className="px-2 py-1 text-right tabular-nums">{r.importe == null ? "—" : formatMXN(r.importe)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot className="sticky bottom-0 bg-red-50 font-semibold text-red-900 dark:bg-red-950 dark:text-red-200">
+                    <tr className="border-t border-red-200 dark:border-red-900">
+                      <td colSpan={5} className="px-2 py-1.5 text-right">Importe que se elimina</td>
+                      <td className="px-2 py-1.5 text-right tabular-nums">{formatMXN(-detalleEliminacion.total)}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            )}
+            {detalleEliminacion && detalleEliminacion.afectados.some((r) => r.modificado) && (
+              <p className="text-xs text-muted-foreground">Los cambios de cantidad o PU que hiciste en estos renglones se descartarán.</p>
+            )}
+            {detalleEliminacion && detalleEliminacion.adicionesDescartadas.length > 0 && (
+              <p className="text-xs text-muted-foreground">
+                También se quitarán {formatoEntero.format(detalleEliminacion.adicionesDescartadas.length)} concepto(s) que agregaste dentro de esta partida:{" "}
+                {detalleEliminacion.adicionesDescartadas.map((a) => a.clave).join(", ")}.
+              </p>
+            )}
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancelar</AlertDialogCancel>
+              <AlertDialogAction
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                 onClick={confirmarEliminacion}
               >
-                {segundosParaEliminar > 0 ? `Eliminar (${segundosParaEliminar})` : "Confirmar eliminación"}
-              </Button>
-            </div>
-          </div>
-        )}
+                Eliminar
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
 
         {loading ? (
           <p className="text-sm text-muted-foreground mt-6">Cargando…</p>
@@ -480,23 +556,25 @@ export function CapturaOrdenCambioSheet({
                 </Badge>
               )}
               <Button
-                disabled={guardarM.isPending || calc.errores.length > 0 || yaAutorizado}
+                disabled={guardarM.isPending || calc.errores.length > 0 || bloqueada}
                 onClick={() => handleGuardar(false)}
               >
-                {guardarM.isPending ? "Guardando…" : "Guardar borrador"}
+                {guardarM.isPending ? "Guardando…" : enAutorizacion ? "Guardar cambios" : "Guardar borrador"}
               </Button>
+              {!enAutorizacion && (
               <Button
                 disabled={
                   guardarM.isPending ||
                   solicitarM.isPending ||
                   calc.errores.length > 0 ||
-                  yaAutorizado ||
+                  bloqueada ||
                   input.length === 0
                 }
                 onClick={() => handleGuardar(true)}
               >
                 {guardarM.isPending ? "Guardando…" : "Guardar y solicitar autorización"}
               </Button>
+              )}
             </div>
 
             <div className="space-y-4">
@@ -507,11 +585,11 @@ export function CapturaOrdenCambioSheet({
                       <th className="sticky top-0 bg-muted w-32 p-2 text-center">Clave</th>
                       <th className="sticky top-0 bg-muted p-2 text-center">Concepto</th>
                       <th className="sticky top-0 bg-muted w-16 p-2 text-center">Unidad</th>
-                      <th className="sticky top-0 bg-muted w-20 p-2 text-center">Cantidad</th>
                       <th className="sticky top-0 bg-muted w-28 p-2 text-center" title="Cantidad estimada en semanas anteriores">Acum. previo</th>
-                      <th className="sticky top-0 bg-muted w-24 p-2 text-center">PU</th>
+                      <th className="sticky top-0 bg-muted w-24 p-2 text-center">Cantidad</th>
+                      <th className="sticky top-0 bg-muted w-28 p-2 text-center">PU</th>
                       <th className="sticky top-0 bg-muted w-28 p-2 text-center">Importe</th>
-                      <th className="sticky top-0 bg-muted w-28 p-2 text-center">Acciones</th>
+                      <th className="sticky top-0 bg-muted w-32 p-2 text-center">Acciones</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -527,8 +605,9 @@ export function CapturaOrdenCambioSheet({
                       const eliminado = dels.some((x) => r.clave === x.clave || r.clave.startsWith(`${x.clave}.`));
                       const eliminadoPorAncestro = dels.some((x) => r.clave.startsWith(`${x.clave}.`));
                       const estimado = clavesConEstimaciones.has(r.clave);
-                      const habilitado = !yaAutorizado && r.origen !== "eliminada";
+                      const habilitado = !bloqueada && r.origen !== "eliminada";
                       const editable = habilitado && !eliminado;
+                      const enEdicion = editable && !r.es_grupo && clavesEnEdicion.has(r.clave);
                       const precioActual = modificacion ? modificacion.precio_unitario : r.precio_unitario;
                       const cantidadActual = modificacion ? modificacion.cantidad : r.cantidad;
                       const importeActual = modificacion
@@ -537,7 +616,11 @@ export function CapturaOrdenCambioSheet({
                       return (
                       <tr
                         key={r.clave}
-                        className={`border-t border-border transition-colors ${claseFilaPresupuesto(r.nivel, r.es_grupo)} ${r.es_grupo ? "" : "hover:brightness-[0.99]"}`}
+                        className={`border-t border-border transition-colors ${
+                          eliminado
+                            ? "bg-red-50 text-red-900 dark:bg-red-950/40 dark:text-red-200"
+                            : claseFilaPresupuesto(r.nivel, r.es_grupo)
+                        } ${r.es_grupo ? "" : "hover:brightness-[0.99]"}`}
                       >
                           <td className="p-2 text-center tabular-nums whitespace-nowrap">
                             <span className="flex items-center justify-center gap-2">
@@ -567,20 +650,47 @@ export function CapturaOrdenCambioSheet({
                             </Tooltip>
                           </td>
                           <td className="p-2 text-center text-muted-foreground">{r.unidad ?? "—"}</td>
-                          <td className="p-2 text-center tabular-nums">
-                            {r.es_grupo ? "—" : formatDecimal(cantidadActual) || "—"}
+                          <td className="p-2 text-center tabular-nums whitespace-nowrap">
+                            {r.es_grupo || Number(acumuladoEstimadoPrevio[r.clave] ?? 0) <= 0 ? (
+                              <span className="text-muted-foreground">—</span>
+                            ) : (
+                              <span className="font-medium text-destructive">
+                                {Number(acumuladoEstimadoPrevio[r.clave]).toLocaleString("es-MX", {
+                                  maximumFractionDigits: 2,
+                                })}
+                              </span>
+                            )}
                           </td>
-                          <td className="p-2 text-center tabular-nums text-muted-foreground whitespace-nowrap">
-                            {r.es_grupo
-                              ? "—"
-                              : Number(acumuladoEstimadoPrevio[r.clave] ?? 0) > 0
-                                ? Number(acumuladoEstimadoPrevio[r.clave]).toLocaleString("es-MX", {
-                                    maximumFractionDigits: 2,
-                                  })
-                                : "—"}
+                          <td className={`${enEdicion ? "p-1" : "p-2"} text-center tabular-nums`}>
+                            {r.es_grupo ? "—" : enEdicion ? (
+                              <Input
+                                type="text"
+                                inputMode="decimal"
+                                aria-label={`Cantidad de ${r.clave}`}
+                                value={cantidadTablaDrafts[r.clave] ?? formatDecimal(cantidadActual)}
+                                onFocus={() => setCantidadTablaDrafts((drafts) => ({
+                                  ...drafts,
+                                  [r.clave]: cantidadActual != null ? String(Number(cantidadActual)) : "",
+                                }))}
+                                onChange={(e) => {
+                                  const valor = normalizarNumeroEntrada(e.target.value);
+                                  setCantidadTablaDrafts((drafts) => ({ ...drafts, [r.clave]: valor }));
+                                  actualizarValorDirecto(r, "cantidad", valor);
+                                }}
+                                onBlur={() => setCantidadTablaDrafts((drafts) => {
+                                  const { [r.clave]: _draft, ...rest } = drafts;
+                                  return rest;
+                                })}
+                                className={`h-8 min-w-0 px-1 text-right tabular-nums ${modificado ? "text-sky-700 dark:text-sky-300" : ""}`}
+                              />
+                            ) : (
+                              <span className={modificado ? "text-sky-700 dark:text-sky-300" : ""}>
+                                {formatDecimal(cantidadActual) || "—"}
+                              </span>
+                            )}
                           </td>
-                          <td className="p-1 text-center tabular-nums">
-                            {r.es_grupo ? "—" : (
+                          <td className={`${enEdicion ? "p-1" : "p-2"} text-center tabular-nums`}>
+                            {r.es_grupo ? "—" : enEdicion ? (
                               <div className="relative">
                                 <span aria-hidden="true" className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground">$</span>
                                 <Input
@@ -588,7 +698,6 @@ export function CapturaOrdenCambioSheet({
                                   inputMode="decimal"
                                   aria-label={`Precio unitario de ${r.clave}`}
                                   value={precioTablaDrafts[r.clave] ?? formatDecimal(precioActual)}
-                                  disabled={!editable}
                                   onFocus={() => setPrecioTablaDrafts((drafts) => ({
                                     ...drafts,
                                     [r.clave]: precioActual != null ? String(Number(precioActual)) : "",
@@ -605,39 +714,33 @@ export function CapturaOrdenCambioSheet({
                                   className={`h-8 min-w-0 pl-5 pr-1 text-right tabular-nums ${modificado ? "text-sky-700 dark:text-sky-300" : ""}`}
                                 />
                               </div>
+                            ) : (
+                              <span className={`block text-right ${modificado ? "text-sky-700 dark:text-sky-300" : ""}`}>
+                                {precioActual != null ? `$${formatDecimal(precioActual)}` : "—"}
+                              </span>
                             )}
                           </td>
-                          <td className="p-1 text-center tabular-nums">
+                          <td className="p-2 text-center tabular-nums">
                             {r.es_grupo ? "—" : (
-                              <div className="relative">
-                                <span aria-hidden="true" className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground">$</span>
-                                <Input
-                                  type="text"
-                                  inputMode="decimal"
-                                  aria-label={`Importe de ${r.clave}; al cambiarlo se recalcula la cantidad al PU actual`}
-                                  title={Number(precioActual ?? 0) === 0 ? "Captura un PU distinto de cero para editar el importe" : "Al editar el importe, se recalcula la cantidad usando el PU actual"}
-                                  value={importeTablaDrafts[r.clave] ?? formatDecimal(importeActual)}
-                                  disabled={!editable || Number(precioActual ?? 0) === 0}
-                                  onFocus={() => setImporteTablaDrafts((drafts) => ({
-                                    ...drafts,
-                                    [r.clave]: String(importeActual),
-                                  }))}
-                                  onChange={(e) => {
-                                    const valor = normalizarNumeroEntrada(e.target.value);
-                                    setImporteTablaDrafts((drafts) => ({ ...drafts, [r.clave]: valor }));
-                                    actualizarValorDirecto(r, "importe", valor);
-                                  }}
-                                  onBlur={() => setImporteTablaDrafts((drafts) => {
-                                    const { [r.clave]: _draft, ...rest } = drafts;
-                                    return rest;
-                                  })}
-                                  className={`h-8 min-w-0 pl-5 pr-1 text-right tabular-nums ${modificado ? "text-sky-700 dark:text-sky-300" : ""}`}
-                                />
-                              </div>
+                              <span className={`block text-right ${modificado ? "text-sky-700 dark:text-sky-300" : ""}`}>
+                                ${formatDecimal(importeActual)}
+                              </span>
                             )}
                           </td>
                           <td className="p-1 text-center">
                             <div className="flex justify-center gap-1">
+                              <Button
+                                size="icon"
+                                variant={enEdicion ? "secondary" : "ghost"}
+                                className={`size-8 ${r.es_grupo ? "invisible" : ""}`}
+                                aria-label={enEdicion ? `Terminar edición de ${r.clave}` : `Editar cantidad y PU de ${r.clave}`}
+                                aria-pressed={enEdicion}
+                                title={enEdicion ? "Terminar edición" : "Editar cantidad y PU"}
+                                disabled={!editable || r.es_grupo}
+                                onClick={() => alternarEdicion(r.clave, !enEdicion)}
+                              >
+                                {enEdicion ? <Check className="size-4" /> : <Pencil className="size-4" />}
+                              </Button>
                               {modificado ? (
                                 <Button
                                   size="icon"
@@ -646,7 +749,10 @@ export function CapturaOrdenCambioSheet({
                                   aria-label={`Descartar cambios de ${r.clave}`}
                                   title="Descartar cambios"
                                   disabled={!habilitado || eliminado}
-                                  onClick={() => setMods((rs) => rs.filter((x) => x.clave !== r.clave))}
+                                  onClick={() => {
+                                    setMods((rs) => rs.filter((x) => x.clave !== r.clave));
+                                    alternarEdicion(r.clave, false);
+                                  }}
                                 >
                                   <RotateCcw className="size-4" />
                                 </Button>

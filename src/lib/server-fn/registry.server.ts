@@ -241,6 +241,7 @@ export const registry: Record<string, { __execute: (input?: { data?: unknown }) 
   "api/presupuestos.functions.parsearExcelPresupuesto": m_api_presupuestos_functions.parsearExcelPresupuesto,
   "api/presupuestos.functions.parsearPdfPresupuesto": m_api_presupuestos_functions.parsearPdfPresupuesto,
   "api/presupuestos.functions.descargarPlantillaPresupuesto": m_api_presupuestos_functions.descargarPlantillaPresupuesto,
+  "api/presupuestos.functions.getComparativoOC": m_api_presupuestos_functions.getComparativoOC,
   "api/presupuestos.functions.getVigente": m_api_presupuestos_functions.getVigente,
   "api/presupuestos.functions.guardarRenglonesOC": m_api_presupuestos_functions.guardarRenglonesOC,
   "api/rentas.functions.listRentas": m_api_rentas_functions.listRentas,
