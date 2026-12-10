@@ -101,6 +101,17 @@ export function parentDeClave(clave: string): string | null {
  * padre (es decir, que tienen al menos una clave hija). Útil para la UI
  * que necesita marcar las partidas y deshabilitar sus inputs.
  */
+/**
+ * Padre jerárquico de una clave. Los conceptos agregados en una OC a partir de un
+ * concepto original se numeran colgando de él (1.5.0 → 1.5.0.0, 1.5.0.1), pero
+ * no lo convierten en partida: se agrupan en la misma partida que el concepto original.
+ */
+export function padreJerarquico(clave: string, esConceptoOriginal: (c: string) => boolean): string | null {
+  let p = parentDeClave(clave);
+  while (p && esConceptoOriginal(p)) p = parentDeClave(p);
+  return p;
+}
+
 export function calcularClavesPadre(claves: string[]): Set<string> {
   const set = new Set<string>();
   for (const c of claves) {
@@ -339,19 +350,25 @@ export function reconstruirVigente(
 
   // Construir nodos: incluir TODAS las hojas (vivas y eliminadas) para mostrarlas
   const todasHojas = [...hojas.values()];
+  // Un concepto del presupuesto original (no agregado) nunca se vuelve partida.
+  const esConceptoOriginal = (c: string) => {
+    const h = hojas.get(c);
+    return Boolean(h && h.origen !== "agregada");
+  };
+  const padreDe = (c: string) => padreJerarquico(c, esConceptoOriginal);
   const todasClaves = new Set<string>();
   for (const h of todasHojas) {
     let c: string | null = h.clave;
     while (c) {
       todasClaves.add(c);
-      c = parentDeClave(c);
+      c = padreDe(c);
     }
   }
 
   // detectar grupos (cualquier clave con hijos directos)
   const hijosPorPadre = new Map<string, string[]>();
   for (const c of todasClaves) {
-    const p = parentDeClave(c);
+    const p = padreDe(c);
     if (p) {
       const arr = hijosPorPadre.get(p) ?? [];
       arr.push(c);
@@ -411,7 +428,7 @@ export function reconstruirVigente(
         importe: importes.get(clave) ?? 0,
         es_grupo: true,
         nivel: nivelDeClave(clave),
-        parent_clave: parentDeClave(clave),
+        parent_clave: padreDe(clave),
         origen: origenGrupo.get(clave) ?? "base",
       };
     }
@@ -426,7 +443,7 @@ export function reconstruirVigente(
         importe: 0,
         es_grupo: false,
         nivel: nivelDeClave(clave),
-        parent_clave: parentDeClave(clave),
+        parent_clave: padreDe(clave),
         origen: "eliminada",
       };
     }
@@ -439,7 +456,7 @@ export function reconstruirVigente(
       importe: importes.get(clave) ?? 0,
       es_grupo: false,
       nivel: nivelDeClave(clave),
-      parent_clave: parentDeClave(clave),
+      parent_clave: padreDe(clave),
       origen: h.origen,
       cantidad_base: h.cantidad_base,
       pu_base: h.pu_base,
@@ -557,7 +574,10 @@ export function procesarOrdenCambio(
       cantidad,
       precio_unitario: pu,
       nivel: nivelDeClave(m.clave),
-      parent_clave: parentDeClave(m.clave),
+      parent_clave: padreJerarquico(m.clave, (c) => {
+        const n = porClaveVig.get(c);
+        return Boolean(n && !n.es_grupo && n.origen !== "agregada");
+      }),
       orden: i,
     };
   });

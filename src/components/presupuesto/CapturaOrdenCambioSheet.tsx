@@ -13,9 +13,9 @@ import {
   procesarOrdenCambio,
   calcularClavesPadre,
   claseFilaPresupuesto,
-  esClavePresupuesto,
-  nivelDeClave,
   normalizarEntradaDecimal,
+  ordenSort,
+  parentDeClave,
   type OCInput,
   type VigenteNode,
 } from "@/lib/presupuesto-utils";
@@ -265,13 +265,6 @@ export function CapturaOrdenCambioSheet({
     }
     return map;
   }, [calc.errores]);
-  const deltaPorClave = useMemo(() => {
-    const m = new Map<string, number>();
-    if (calc.errores.length === 0) {
-      for (const r of calc.renglones) m.set(r.clave, r.importe_delta);
-    }
-    return m;
-  }, [calc]);
 
   // Claves padre dentro de las adiciones (al combinar vigente + adiciones, una adición
   // puede convertirse en partida si otra adición la usa como prefijo).
@@ -392,7 +385,39 @@ export function CapturaOrdenCambioSheet({
     setEliminacionPendiente(null);
   };
 
+  // Agregar desde un concepto: 1.5.0 → 1.5.0.0, luego 1.5.0.1… El cuarto número indica
+  // que el concepto se agregó. Desde un concepto ya agregado (1.5.0.0) sigue la misma serie.
+  const agregarDesdeConcepto = (prefijo: string) => {
+    const claves = [...vigente.map((r) => r.clave), ...adds.map((r) => r.clave.trim())];
+    const usados = claves
+      .filter((clave) => parentDeClave(clave) === prefijo)
+      .map((clave) => Number(clave.slice(prefijo.length + 1)))
+      .filter(Number.isFinite);
+    const siguiente = usados.length === 0 ? 0 : Math.max(...usados) + 1;
+    setAdds((rs) => [...rs, {
+      _id: nextId(),
+      clave: `${prefijo}.${siguiente}`,
+      concepto: "",
+      unidad: "",
+      cantidad: null,
+      precio_unitario: null,
+    }]);
+  };
+
   const agregarHermano = (n: VigenteNode) => {
+    if (!n.es_grupo) {
+      const padreTextual = parentDeClave(n.clave);
+      const padreNodo = padreTextual ? vigenteMap.get(padreTextual) : undefined;
+      // Concepto agregado colgado de un concepto original: sigue la serie de su origen.
+      if (n.origen === "agregada" && padreNodo && !padreNodo.es_grupo) {
+        agregarDesdeConcepto(padreTextual!);
+        return;
+      }
+      if (n.origen !== "agregada") {
+        agregarDesdeConcepto(n.clave);
+        return;
+      }
+    }
     const parent = n.parent_clave;
     const claves = [...vigente.map((r) => r.clave), ...adds.map((r) => r.clave)];
     const max = claves
@@ -412,6 +437,153 @@ export function CapturaOrdenCambioSheet({
       cantidad: null,
       precio_unitario: null,
     }]);
+  };
+
+  // Los renglones agregados se muestran dentro de la tabla, justo debajo de su renglón
+  // de origen (por orden de clave: 1.5.0 → 1.5.0.0 → 1.5.0.1 → 1.5.1).
+  type FilaTabla = { tipo: "vigente"; r: VigenteNode } | { tipo: "adicion"; a: AddRow };
+  const filasTabla = useMemo<FilaTabla[]>(() => {
+    const adicionesOrdenadas = [...adds].sort((x, y) => ordenSort(x.clave.trim(), y.clave.trim()));
+    const filas: FilaTabla[] = [];
+    let i = 0;
+    for (const r of vigenteFiltrado) {
+      while (i < adicionesOrdenadas.length && ordenSort(adicionesOrdenadas[i].clave.trim(), r.clave) < 0) {
+        filas.push({ tipo: "adicion", a: adicionesOrdenadas[i++] });
+      }
+      filas.push({ tipo: "vigente", r });
+    }
+    while (i < adicionesOrdenadas.length) filas.push({ tipo: "adicion", a: adicionesOrdenadas[i++] });
+    return filas;
+  }, [vigenteFiltrado, adds]);
+
+  const actualizarAdicion = (id: string, cambios: Partial<AddRow>) =>
+    setAdds((rs) => rs.map((x) => (x._id === id ? { ...x, ...cambios } : x)));
+
+  const renderFilaAdicion = (a: AddRow) => {
+    const claveTrim = a.clave.trim();
+    const errs = erroresPorClave.get(claveTrim) ?? [];
+    const esPadre = claveTrim !== "" && clavesPadreAdds.has(claveTrim);
+    const importe = Number(a.cantidad ?? 0) * Number(a.precio_unitario ?? 0);
+    return (
+      <tr
+        key={a._id}
+        className={`border-t border-border ${errs.length ? "bg-destructive/5" : "bg-emerald-50 dark:bg-emerald-950/30"}`}
+      >
+        <td className="p-2 text-center tabular-nums whitespace-nowrap">
+          <span className="flex items-center justify-center gap-2">
+            <Circle aria-hidden="true" className="size-2.5 shrink-0 fill-current text-emerald-700 dark:text-emerald-300" />
+            <span className="sr-only">Agregado</span>
+            {claveTrim || "—"}
+          </span>
+        </td>
+        <td className="p-1">
+          <Input
+            value={a.concepto}
+            placeholder="Concepto"
+            aria-label={`Concepto de ${claveTrim}`}
+            className="h-8"
+            autoFocus={a.concepto === ""}
+            disabled={bloqueada}
+            onChange={(e) => actualizarAdicion(a._id, { concepto: e.target.value })}
+          />
+          {errs.length > 0 && <p className="mt-1 text-xs text-destructive">{errs.join(" · ")}</p>}
+        </td>
+        <td className="p-1">
+          {esPadre ? (
+            <span className="block text-center text-muted-foreground">—</span>
+          ) : (
+            <Input
+              value={a.unidad}
+              placeholder="m2"
+              aria-label={`Unidad de ${claveTrim}`}
+              className="h-8 px-1 text-center"
+              disabled={bloqueada}
+              onChange={(e) => actualizarAdicion(a._id, { unidad: e.target.value })}
+            />
+          )}
+        </td>
+        <td className="p-2 text-center text-muted-foreground">—</td>
+        <td className="p-1">
+          {esPadre ? (
+            <span className="block text-center text-muted-foreground">—</span>
+          ) : (
+            <Input
+              type="text"
+              inputMode="decimal"
+              aria-label={`Cantidad de ${claveTrim}`}
+              value={cantidadDrafts[a._id] ?? formatDecimal(a.cantidad)}
+              className="h-8 min-w-0 px-1 text-right tabular-nums"
+              disabled={bloqueada}
+              onFocus={() =>
+                setCantidadDrafts((d) => ({ ...d, [a._id]: a.cantidad != null ? String(a.cantidad) : "" }))
+              }
+              onChange={(e) => {
+                const texto = normalizarNumeroEntrada(e.target.value);
+                const valor = texto === "" ? null : Number(texto);
+                setCantidadDrafts((d) => ({ ...d, [a._id]: texto }));
+                actualizarAdicion(a._id, { cantidad: valor == null || Number.isFinite(valor) ? valor : null });
+              }}
+              onBlur={() =>
+                setCantidadDrafts((d) => {
+                  const { [a._id]: _draft, ...rest } = d;
+                  return rest;
+                })
+              }
+            />
+          )}
+        </td>
+        <td className="p-1">
+          {esPadre ? (
+            <span className="block text-center text-muted-foreground">—</span>
+          ) : (
+            <div className="relative">
+              <span aria-hidden="true" className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground">$</span>
+              <Input
+                type="text"
+                inputMode="decimal"
+                aria-label={`Precio unitario de ${claveTrim}`}
+                value={precioDrafts[a._id] ?? formatDecimal(a.precio_unitario)}
+                className="h-8 min-w-0 pl-5 pr-1 text-right tabular-nums"
+                disabled={bloqueada}
+                onFocus={() =>
+                  setPrecioDrafts((d) => ({ ...d, [a._id]: a.precio_unitario != null ? String(a.precio_unitario) : "" }))
+                }
+                onChange={(e) => {
+                  const texto = normalizarNumeroEntrada(e.target.value);
+                  const valor = texto === "" ? null : Number(texto);
+                  setPrecioDrafts((d) => ({ ...d, [a._id]: texto }));
+                  actualizarAdicion(a._id, { precio_unitario: valor == null || Number.isFinite(valor) ? valor : null });
+                }}
+                onBlur={() =>
+                  setPrecioDrafts((d) => {
+                    const { [a._id]: _draft, ...rest } = d;
+                    return rest;
+                  })
+                }
+              />
+            </div>
+          )}
+        </td>
+        <td className="p-2 text-center tabular-nums">
+          {esPadre ? "—" : (
+            <span className="block text-right text-emerald-800 dark:text-emerald-200">${formatDecimal(importe)}</span>
+          )}
+        </td>
+        <td className="p-1 text-center">
+          <Button
+            size="icon"
+            variant="ghost"
+            className="size-8"
+            aria-label={`Quitar renglón agregado ${claveTrim}`}
+            title="Quitar renglón agregado"
+            disabled={bloqueada}
+            onClick={() => setAdds((rs) => rs.filter((x) => x._id !== a._id))}
+          >
+            <Trash2 className="size-4" />
+          </Button>
+        </td>
+      </tr>
+    );
   };
 
   const loading = presQ.isLoading || vigQ.isLoading;
@@ -593,13 +765,15 @@ export function CapturaOrdenCambioSheet({
                     </tr>
                   </thead>
                   <tbody>
-                    {vigenteFiltrado.length === 0 ? (
+                    {filasTabla.length === 0 ? (
                       <tr>
                         <td colSpan={8} className="p-6 text-center text-sm text-muted-foreground">
                           No hay renglones que coincidan con la búsqueda.
                         </td>
                       </tr>
-                    ) : vigenteFiltrado.map((r) => {
+                    ) : filasTabla.map((fila) => {
+                      if (fila.tipo === "adicion") return renderFilaAdicion(fila.a);
+                      const r = fila.r;
                       const modificacion = mods.find((x) => x.clave === r.clave);
                       const modificado = Boolean(modificacion);
                       const eliminado = dels.some((x) => r.clave === x.clave || r.clave.startsWith(`${x.clave}.`));
@@ -778,202 +952,6 @@ export function CapturaOrdenCambioSheet({
                 <span className="inline-flex items-center gap-1.5"><Circle aria-hidden="true" className="size-2.5 fill-current text-destructive" /> Eliminado</span>
               </div>
 
-              {adds.length > 0 && (
-                    <section className="space-y-2">
-                      <h3 className="text-sm font-medium text-primary-ink">Adiciones ({formatoEntero.format(adds.length)})</h3>
-                {adds.length === 0 ? (
-                  <Card className="border-dashed p-6 text-center text-sm text-muted-foreground">
-                    Sin adiciones.
-                  </Card>
-                ) : (
-                  <Card className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead className="bg-muted text-xs uppercase tracking-wider text-muted-foreground">
-                        <tr>
-                          <th className="text-center p-2 w-24">Clave</th>
-                          <th className="text-center p-2">Concepto</th>
-                          <th className="text-center p-2 w-20">Unidad</th>
-                          <th className="text-center p-2 w-24">Cantidad</th>
-                          <th className="text-center p-2 w-24">PU</th>
-                          <th className="text-center p-2 w-28">Δ Importe</th>
-                          <th className="w-10"></th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {adds.map((r) => {
-                          const claveTrim = r.clave.trim();
-                          const errs = erroresPorClave.get(claveTrim) ?? [];
-                          const delta = deltaPorClave.get(claveTrim) ?? 0;
-                          const claveValida = esClavePresupuesto(claveTrim);
-                          const esPadre = claveTrim !== "" && clavesPadreAdds.has(claveTrim);
-                          return (
-                            <tr
-                              key={r._id}
-                              className={`border-t border-border transition-colors ${
-                                errs.length
-                                  ? "bg-destructive/5"
-                                  : claseFilaPresupuesto(claveValida ? nivelDeClave(claveTrim) : 3, esPadre && claveValida)
-                              } ${esPadre ? "" : "hover:brightness-[0.99]"}`}
-                            >
-                              <td className="p-1">
-                                <div className="flex items-center gap-2">
-                                  <Circle aria-hidden="true" className="size-2.5 shrink-0 fill-current text-emerald-700 dark:text-emerald-300" />
-                                  <span className="sr-only">Agregado</span>
-                                  <Input
-                                  value={r.clave}
-                                  placeholder="3.1"
-                                  className="h-8"
-                                  onChange={(e) =>
-                                    setAdds((rs) =>
-                                      rs.map((x) =>
-                                        x._id === r._id ? { ...x, clave: e.target.value } : x,
-                                      ),
-                                    )
-                                  }
-                                  />
-                                </div>
-                              </td>
-                              <td className="p-1">
-                                <Input
-                                  value={r.concepto}
-                                  placeholder="Concepto"
-                                  className="h-8"
-                                  onChange={(e) =>
-                                    setAdds((rs) =>
-                                      rs.map((x) =>
-                                        x._id === r._id ? { ...x, concepto: e.target.value } : x,
-                                      ),
-                                    )
-                                  }
-                                />
-                                {errs.length > 0 && (
-                                  <p className="text-xs text-destructive mt-1">
-                                    {errs.join(" · ")}
-                                  </p>
-                                )}
-                              </td>
-                              {esPadre ? (
-                                <>
-                                  <td className="p-2 text-center text-muted-foreground">—</td>
-                                  <td className="p-2 text-center text-muted-foreground">—</td>
-                                  <td className="p-2 text-center text-muted-foreground">—</td>
-                                </>
-                              ) : (
-                                <>
-                                  <td className="p-1">
-                                    <Input
-                                      value={r.unidad}
-                                      placeholder="m2"
-                                      className="h-8"
-                                      onChange={(e) =>
-                                        setAdds((rs) =>
-                                          rs.map((x) =>
-                                            x._id === r._id ? { ...x, unidad: e.target.value } : x,
-                                          ),
-                                        )
-                                      }
-                                    />
-                                  </td>
-                                  <td className="p-1">
-                                    <Input
-                                      type="text"
-                                      inputMode="decimal"
-                                      value={cantidadDrafts[r._id] ?? formatDecimal(r.cantidad)}
-                                      className="h-8 text-right"
-                                      onFocus={(e) => {
-                                        const value = e.currentTarget.value;
-                                        setCantidadDrafts((drafts) => ({ ...drafts, [r._id]: value.replace(/,/g, "") }));
-                                      }}
-                                      onChange={(e) => {
-                                        const cantidadTexto = normalizarNumeroEntrada(e.target.value);
-                                        const cantidad = cantidadTexto === "" ? null : Number(cantidadTexto);
-                                        setCantidadDrafts((drafts) => ({ ...drafts, [r._id]: cantidadTexto }));
-                                        setAdds((rs) =>
-                                          rs.map((x) =>
-                                            x._id === r._id
-                                              ? {
-                                                  ...x,
-                                                  cantidad:
-                                                    cantidad == null || Number.isFinite(cantidad)
-                                                      ? cantidad
-                                                      : null,
-                                                }
-                                              : x,
-                                          ),
-                                        );
-                                      }}
-                                      onBlur={() =>
-                                        setCantidadDrafts((drafts) => {
-                                          const { [r._id]: _draft, ...rest } = drafts;
-                                          return rest;
-                                        })
-                                      }
-                                    />
-                                  </td>
-                                  <td className="p-1">
-                                    <div className="relative">
-                                      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
-                                        $
-                                      </span>
-                                      <Input
-                                        type="text"
-                                        inputMode="decimal"
-                                        value={precioDrafts[r._id] ?? formatDecimal(r.precio_unitario)}
-                                        className="h-8 pl-6"
-                                        onFocus={(e) => {
-                                          const value = e.currentTarget.value;
-                                          setPrecioDrafts((drafts) => ({ ...drafts, [r._id]: value.replace(/,/g, "") }));
-                                        }}
-                                        onChange={(e) => {
-                                          const normalized = normalizarNumeroEntrada(e.target.value);
-                                          const precio = normalized === "" ? null : Number(normalized);
-                                          setPrecioDrafts((drafts) => ({ ...drafts, [r._id]: normalized }));
-                                          setAdds((rs) =>
-                                            rs.map((x) =>
-                                              x._id === r._id
-                                                ? {
-                                                    ...x,
-                                                    precio_unitario:
-                                                      precio == null || Number.isFinite(precio)
-                                                        ? precio
-                                                        : null,
-                                                  }
-                                                : x,
-                                            ),
-                                          );
-                                        }}
-                                        onBlur={() =>
-                                          setPrecioDrafts((drafts) => {
-                                            const { [r._id]: _draft, ...rest } = drafts;
-                                            return rest;
-                                          })
-                                        }
-                                      />
-                                    </div>
-                                  </td>
-                                </>
-                              )}
-                              <td className="p-2 text-right tabular-nums">{formatMXN(delta)}</td>
-                              <td className="p-1 text-right">
-                                <Button
-                                  size="icon"
-                                  variant="ghost"
-                                  className="h-8 w-8"
-                                  aria-label="Quitar renglón"
-                                  onClick={() => setAdds((rs) => rs.filter((x) => x._id !== r._id))}
-                                >
-                                  <Trash2 className="size-3.5" />
-                                </Button>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </Card>
-                )}
-                    </section>
-                  )}
             </div>
 
           </div>
