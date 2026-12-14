@@ -22,7 +22,9 @@ import {
   estatusTarea,
   etiquetaRecurrencia,
   fechaTarea,
+  hecha,
   selloEstatus,
+  subtareasSinTerminar,
   tiposEvidenciaTarea,
 } from "@/lib/tareas";
 import { useConfirm } from "@/hooks/useConfirm";
@@ -87,8 +89,14 @@ export function DetalleTarea({
   const puedeAdministrar = director || tarea.creado_por === userId;
   // El responsable también puede dividir su tarea en subtareas para otras personas.
   const puedeAgregarSubtareas = puedeAdministrar || tarea.asignado_a === userId;
-  // Solo la cancelación pide captura (motivo); iniciar y completar ya no se hacen aquí.
-  const [cancelando, setCancelando] = useState(false);
+  // Las tareas que exigen documentos las envía su responsable a validación y
+  // las aprueba o rechaza quien las creó (o Dirección).
+  const esResponsable = tarea.asignado_a === userId;
+  const puedeValidar = director || tarea.creado_por === userId;
+  const puedeEnviar = (director || esResponsable) && tarea.requiere_evidencia;
+  const pendientesSubtareas = subtareasSinTerminar(subtareas);
+  // Cancelar y rechazar piden un motivo opcional; iniciar y completar ya no se hacen aquí.
+  const [motivo, setMotivo] = useState<"cancelar" | "rechazar" | null>(null);
   const [nota, setNota] = useState("");
   // El historial empieza comprimido y solo se consulta al desplegarlo.
   const [verHistorial, setVerHistorial] = useState(false);
@@ -105,12 +113,19 @@ export function DetalleTarea({
         data: {
           ...datos,
           estatus: destino,
-          nota: cancelando ? nota.trim() || undefined : undefined,
+          nota: motivo ? nota.trim() || undefined : undefined,
         },
       });
     },
     onSuccess: (_, destino) => {
-      toast.success(destino === "eliminar" ? "Tarea eliminada" : "Estatus actualizado");
+      const mensajes: Partial<Record<TareaEstatus | "eliminar", string>> = {
+        eliminar: "Tarea eliminada",
+        en_validacion: "Tarea enviada a validación",
+        cerrada: "Tarea aprobada y cerrada",
+        en_progreso:
+          tarea.estatus === "en_validacion" ? "Tarea rechazada: vuelve a En progreso" : undefined,
+      };
+      toast.success(mensajes[destino] ?? "Estatus actualizado");
       cerrar();
     },
     onError: (e) => toast.error(e.message),
@@ -165,21 +180,37 @@ export function DetalleTarea({
           {tarea.requiere_evidencia && (
             <p className="text-amber-700 dark:text-amber-400">
               {tarea.evidencia_tipos?.length
-                ? `Para completarse requiere archivos: ${tiposEvidenciaTarea
+                ? `Para enviarse a validación requiere archivos: ${tiposEvidenciaTarea
                     .filter((t) => tarea.evidencia_tipos?.includes(t.id))
                     .map((t) => t.label)
                     .join(", ")}`
-                : "Requiere archivo de evidencia para completarse"}
+                : "Requiere documentos para enviarse a validación"}
             </p>
           )}
-          {tarea.completada_at && <p>Completada el {formatDateTime(tarea.completada_at)}</p>}
+          {tarea.estatus === "en_validacion" && (
+            <p className="text-muted-foreground">
+              {puedeValidar
+                ? "Revisa los documentos y aprueba o rechaza la tarea."
+                : `En espera de la validación de ${tarea.creado_por_nombre ?? "quien creó la tarea"}.`}
+            </p>
+          )}
+          {tarea.completada_at && (
+            <p>
+              {tarea.estatus === "cerrada" ? "Cerrada" : "Completada"} el{" "}
+              {formatDateTime(tarea.completada_at)}
+            </p>
+          )}
         </div>
         {!soloConsulta && (
           <fieldset disabled={cambio.isPending} className="space-y-3">
-            {cancelando ? (
+            {motivo ? (
               <>
                 <div>
-                  <Label htmlFor="tarea-nota">Motivo de cancelación (opcional)</Label>
+                  <Label htmlFor="tarea-nota">
+                    {motivo === "rechazar"
+                      ? "Motivo del rechazo (opcional, se envía al responsable)"
+                      : "Motivo de cancelación (opcional)"}
+                  </Label>
                   <Textarea
                     id="tarea-nota"
                     maxLength={2000}
@@ -191,26 +222,52 @@ export function DetalleTarea({
                   <Button
                     variant="outline"
                     onClick={() => {
-                      setCancelando(false);
+                      setMotivo(null);
                       setNota("");
                     }}
                   >
                     Volver
                   </Button>
-                  <Button onClick={() => cambio.mutate("cancelada")}>
-                    {cambio.isPending ? "Guardando…" : "Confirmar cancelación"}
+                  <Button
+                    onClick={() =>
+                      cambio.mutate(motivo === "rechazar" ? "en_progreso" : "cancelada")
+                    }
+                  >
+                    {cambio.isPending
+                      ? "Guardando…"
+                      : motivo === "rechazar"
+                        ? "Confirmar rechazo"
+                        : "Confirmar cancelación"}
                   </Button>
                 </div>
               </>
             ) : (
-              <div className="flex flex-nowrap gap-2 *:min-w-0 *:flex-1 sm:*:flex-none">
-                {abierta(tarea.estatus)
+              <div className="flex flex-wrap gap-2 *:min-w-0 *:flex-1 sm:*:flex-none">
+                {abierta(tarea.estatus) && puedeEnviar && (
+                  <Button
+                    onClick={() => cambio.mutate("en_validacion")}
+                    disabled={pendientesSubtareas > 0}
+                  >
+                    {cambio.isPending ? "Enviando…" : "Enviar"}
+                  </Button>
+                )}
+                {tarea.estatus === "en_validacion" && puedeValidar && (
+                  <>
+                    <Button onClick={() => cambio.mutate("cerrada")}>Aprobar y cerrar</Button>
+                    <Button variant="outline" onClick={() => setMotivo("rechazar")}>
+                      Rechazar
+                    </Button>
+                  </>
+                )}
+                {abierta(tarea.estatus) || tarea.estatus === "en_validacion"
                   ? director && (
-                      <Button variant="outline" onClick={() => setCancelando(true)}>
+                      <Button variant="outline" onClick={() => setMotivo("cancelar")}>
                         Cancelar tarea
                       </Button>
                     )
-                  : (director || tarea.estatus !== "cancelada") && (
+                  : (tarea.estatus === "cerrada"
+                      ? puedeValidar
+                      : director || (tarea.estatus === "completada" && esResponsable)) && (
                       <Button onClick={() => cambio.mutate("pendiente")}>Reabrir tarea</Button>
                     )}
                 {puedeAdministrar && (
@@ -257,7 +314,7 @@ export function DetalleTarea({
                         aria-hidden
                       />
                       <span
-                        className={`break-words ${s.estatus === "completada" ? "line-through text-muted-foreground" : ""}`}
+                        className={`break-words ${hecha(s.estatus) ? "line-through text-muted-foreground" : ""}`}
                       >
                         {s.titulo}
                       </span>
@@ -285,9 +342,7 @@ export function DetalleTarea({
         </section>
         <section className="border-t pt-3">
           <h2 className="font-semibold">Comentarios</h2>
-          <p className="text-xs text-muted-foreground">
-            Conversación entre quien asignó la tarea y el responsable.
-          </p>
+          
           <ComentariosTarea
             tareaId={tarea.id}
             asignadoA={tarea.asignado_a}

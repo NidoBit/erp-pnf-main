@@ -441,6 +441,7 @@ function PanelTareas({
     fecha_limite: string | null;
     estatus: string;
     updated_at: string;
+    requiere_evidencia?: boolean;
   }>;
 }) {
   const [openNueva, setOpenNueva] = useState(false);
@@ -485,6 +486,7 @@ function PanelTareas({
             {tareas.map((t) => (
               <TareaRow
                 key={t.id}
+                obraId={obraId}
                 tarea={t}
                 disabled={mEstatus.isPending}
                 onToggle={(checked) =>
@@ -512,12 +514,19 @@ function PanelTareas({
 }
 
 function TareaRow({
+  obraId,
   tarea,
   onToggle,
   disabled,
 }: {
+  obraId: string;
   disabled: boolean;
-  tarea: { id: string; titulo: string; fecha_limite: string | null };
+  tarea: {
+    id: string;
+    titulo: string;
+    fecha_limite: string | null;
+    requiere_evidencia?: boolean;
+  };
   onToggle: (checked: boolean) => void;
 }) {
   const vence = vencimientoTarea(tarea.fecha_limite);
@@ -526,11 +535,14 @@ function TareaRow({
     vence === "Vencida" ? "text-destructive" : urgente ? "text-amber-800" : "text-muted-foreground";
   return (
     <li data-fila-tarea className="py-2 flex items-center gap-3">
-      <Checkbox
-        disabled={disabled}
-        aria-label={`Completar ${tarea.titulo}`}
-        onCheckedChange={(v) => onToggle(Boolean(v))}
-      />
+      {/* Las tareas que exigen documentos no se palomean: se adjuntan y se envían a validación. */}
+      {!tarea.requiere_evidencia && (
+        <Checkbox
+          disabled={disabled}
+          aria-label={`Completar ${tarea.titulo}`}
+          onCheckedChange={(v) => onToggle(Boolean(v))}
+        />
+      )}
       <div className="flex-1 min-w-0">
         <p className="text-sm truncate">{tarea.titulo}</p>
         {tarea.fecha_limite && (
@@ -539,6 +551,17 @@ function TareaRow({
           </p>
         )}
       </div>
+      {tarea.requiere_evidencia && (
+        <Button asChild size="sm" variant="outline" className="shrink-0">
+          <Link
+            to="/app/obras/$obraId/$"
+            params={{ obraId, _splat: "tareas" }}
+            search={{ tarea: tarea.id }}
+          >
+            Adjuntar y enviar
+          </Link>
+        </Button>
+      )}
     </li>
   );
 }

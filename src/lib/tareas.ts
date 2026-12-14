@@ -133,19 +133,36 @@ export function tamanoArchivo(bytes: number) {
 export const estatusTarea = {
   pendiente: "Pendiente",
   en_progreso: "En progreso",
+  en_validacion: "En validación",
   completada: "Completada",
+  cerrada: "Cerrada",
   cancelada: "Cancelada",
 } satisfies Record<TareaEstatus, string>;
 
 export const selloEstatus = {
   pendiente: "bg-slate-100 text-slate-800",
   en_progreso: "bg-blue-100 text-blue-800",
+  en_validacion: "bg-amber-100 text-amber-900",
   completada: "bg-green-100 text-green-800",
+  cerrada: "bg-emerald-100 text-emerald-900",
   cancelada: "bg-rose-100 text-rose-800",
 } satisfies Record<TareaEstatus, string>;
 
 export const abierta = (estatus: TareaEstatus) =>
   estatus === "pendiente" || estatus === "en_progreso";
+
+/**
+ * Tarea terminada con éxito: completada directamente o, si exigía documentos,
+ * aprobada y cerrada por quien la creó.
+ */
+export const hecha = (estatus: TareaEstatus) => estatus === "completada" || estatus === "cerrada";
+
+/**
+ * Subtareas que todavía impiden terminar la tarea principal. Una subtarea
+ * cancelada no la detiene. Debe coincidir con `tarea_cambiar_estatus`.
+ */
+export const subtareasSinTerminar = (subtareas: readonly { estatus: TareaEstatus }[]) =>
+  subtareas.filter((s) => !hecha(s.estatus) && s.estatus !== "cancelada").length;
 
 export function vencimientoTarea(fecha: string | null, ahora = new Date()) {
   if (!fecha) return "Sin fecha";

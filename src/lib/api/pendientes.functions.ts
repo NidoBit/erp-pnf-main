@@ -320,8 +320,10 @@ export const getPendientes = createServerFn({ method: "GET" })
                 .from("obra_tareas")
                 .select("id", { count: "exact", head: true })
                 .eq("obra_id", obraId)
-                .eq("asignado_a", userId)
-                .in("estatus", ["pendiente", "en_progreso"]),
+                // Lo asignado por hacer y lo que espera mi validación como creador.
+                .or(
+                  `and(asignado_a.eq.${userId},estatus.in.(pendiente,en_progreso)),and(creado_por.eq.${userId},estatus.eq.en_validacion)`,
+                ),
             );
           })(),
         );

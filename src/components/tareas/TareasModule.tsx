@@ -9,7 +9,14 @@ import {
   listTareasAdministracion,
   type Tarea,
 } from "@/lib/api-client/tareas.functions";
-import { abierta, estatusTarea, fechaTarea, selloEstatus, vencimientoTarea } from "@/lib/tareas";
+import {
+  abierta,
+  estatusTarea,
+  fechaTarea,
+  hecha,
+  selloEstatus,
+  vencimientoTarea,
+} from "@/lib/tareas";
 import { useAuthStore, useEffectiveIsDirector } from "@/stores/auth";
 import { useNavigate } from "@/lib/navigation";
 import { Card } from "@/components/ui/card";
@@ -154,7 +161,7 @@ export function TareasModule({ obraId }: { obraId?: string }) {
       grupo: hijasVisibles.length
         ? {
             total: hijasVisibles.length,
-            completadas: hijasVisibles.filter((h) => h.estatus === "completada").length,
+            completadas: hijasVisibles.filter((h) => hecha(h.estatus)).length,
             abierto,
           }
         : undefined,
@@ -205,7 +212,8 @@ export function TareasModule({ obraId }: { obraId?: string }) {
             opciones={[
               ["todos", "Todos los estatus"],
               ...Object.entries(estatusTarea).filter(
-                ([id]) => !soloAbiertas || id === "pendiente" || id === "en_progreso",
+                ([id]) =>
+                  !soloAbiertas || ["pendiente", "en_progreso", "en_validacion"].includes(id),
               ),
             ]}
           />
@@ -274,8 +282,14 @@ export function TareasModule({ obraId }: { obraId?: string }) {
                   </span>
                 );
                 return (
-                  <TableRow key={t.id} className={esSubtarea ? "bg-muted/30" : undefined}>
-                    <TableCell className="whitespace-normal">
+                  <TableRow
+                    key={t.id}
+                    className={esSubtarea ? "bg-muted/60 hover:bg-muted/80" : undefined}
+                  >
+                    {/* Las subtareas llevan una franja naranja de marca a la izquierda. */}
+                    <TableCell
+                      className={`whitespace-normal ${esSubtarea ? "shadow-[inset_3px_0_0_var(--primary)]" : ""}`}
+                    >
                       <div className="flex items-start gap-1">
                         {grupo ? (
                           <button
@@ -296,7 +310,7 @@ export function TareasModule({ obraId }: { obraId?: string }) {
                         )}
                         <div className={`min-w-0 ${esSubtarea && hayGrupos ? "pl-7" : ""}`}>
                           <button
-                            className={`text-left font-medium underline-offset-2 hover:underline focus-visible:underline ${t.estatus === "completada" ? "line-through text-muted-foreground" : ""}`}
+                            className={`text-left font-medium underline-offset-2 hover:underline focus-visible:underline ${hecha(t.estatus) ? "line-through text-muted-foreground" : ""}`}
                             onClick={() => setDetalleId(t.id)}
                           >
                             {esSubtarea && (
@@ -314,7 +328,16 @@ export function TareasModule({ obraId }: { obraId?: string }) {
                             <span className="ml-2 text-xs text-muted-foreground">Subtarea</span>
                           )}
                           {grupo && (
-                            <span className="ml-2 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+                            <span className="ml-2 inline-flex items-center gap-1.5 align-middle text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+                              <span
+                                className="h-1.5 w-12 overflow-hidden rounded-full bg-muted"
+                                aria-hidden
+                              >
+                                <span
+                                  className="block h-full rounded-full bg-primary transition-[width]"
+                                  style={{ width: `${(grupo.completadas / grupo.total) * 100}%` }}
+                                />
+                              </span>
                               {grupo.completadas}/{grupo.total}{" "}
                               {grupo.total === 1 ? "subtarea" : "subtareas"}
                             </span>

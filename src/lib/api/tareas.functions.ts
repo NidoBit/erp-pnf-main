@@ -13,7 +13,14 @@ import {
   type TipoEvidenciaTarea,
 } from "@/lib/tareas";
 
-const estados = ["pendiente", "en_progreso", "completada", "cancelada"] as const;
+const estados = [
+  "pendiente",
+  "en_progreso",
+  "en_validacion",
+  "completada",
+  "cerrada",
+  "cancelada",
+] as const;
 export type TareaEstatus = (typeof estados)[number];
 export type AdjuntoTarea = Tables<"obra_tarea_adjuntos">;
 export type ComentarioTarea = Pick<
@@ -66,9 +73,14 @@ const comentario = registro.extend({
 
 async function listar(
   { supabase }: ServerFnContext,
-  filtros: { obraId?: string; asignadoA?: string; soloAbiertas?: boolean; empresaId?: string },
+  filtros: {
+    obraId?: string;
+    asignadoA?: string;
+    soloEstatus?: TareaEstatus[];
+    empresaId?: string;
+  },
 ) {
-  const { obraId, asignadoA, soloAbiertas, empresaId } = filtros;
+  const { obraId, asignadoA, soloEstatus, empresaId } = filtros;
   const tareas: Tarea[] = [];
   // Páginas pequeñas también limitan el tamaño de los filtros de nombres de PostgREST.
   const tamano = 80;
@@ -77,7 +89,7 @@ async function listar(
     if (obraId) query = query.eq("obra_id", obraId);
     if (empresaId) query = query.eq("company_id", empresaId);
     if (asignadoA) query = query.eq("asignado_a", asignadoA);
-    if (soloAbiertas) query = query.in("estatus", ["pendiente", "en_progreso"]);
+    if (soloEstatus) query = query.in("estatus", soloEstatus);
     const { data, error } = await query
       .order("fecha_limite", { nullsFirst: false })
       .order("created_at")
@@ -116,7 +128,12 @@ export const listMisTareasObra = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(obra)
   .handler(({ context, data }) =>
-    listar(context, { obraId: data.obraId, asignadoA: context.userId, soloAbiertas: true }),
+    // Lo que el responsable aún puede trabajar; lo enviado a validación espera a otra persona.
+    listar(context, {
+      obraId: data.obraId,
+      asignadoA: context.userId,
+      soloEstatus: ["pendiente", "en_progreso"],
+    }),
   );
 
 export const listTareasObra = createServerFn({ method: "POST" })
@@ -139,7 +156,9 @@ export const listTareasAdministracion = createServerFn({ method: "POST" })
     if (!data?.length) throw new Error("Sin acceso a la vista de Administración");
     return listar(context, {
       empresaId: empresa.data,
-      soloAbiertas: !data.some(({ role }) => role === "director"),
+      soloEstatus: data.some(({ role }) => role === "director")
+        ? undefined
+        : ["pendiente", "en_progreso", "en_validacion"],
     });
   });
 

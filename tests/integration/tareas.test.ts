@@ -67,9 +67,11 @@ it("la lista de responsables corresponde al equipo de la obra y el consolidado r
         (t) => t.asignado_a === supervisor.userId || t.creado_por === supervisor.userId,
       ),
     ).toBe(true);
-    expect(consolidado.data?.every((t) => ["pendiente", "en_progreso"].includes(t.estatus))).toBe(
-      true,
-    );
+    expect(
+      consolidado.data?.every((t) =>
+        ["pendiente", "en_progreso", "en_validacion"].includes(t.estatus),
+      ),
+    ).toBe(true);
     expect(campo.error).toContain("Sin acceso");
   } finally {
     await Promise.all([signOut(residente), signOut(supervisor)]);
