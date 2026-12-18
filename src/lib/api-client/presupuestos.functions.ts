@@ -22,4 +22,6 @@ export const parsearPdfPresupuesto = clientFn<typeof Impl.parsearPdfPresupuesto>
 export const descargarPlantillaPresupuesto = clientFn<typeof Impl.descargarPlantillaPresupuesto>("api/presupuestos.functions.descargarPlantillaPresupuesto");
 export const getComparativoOC = clientFn<typeof Impl.getComparativoOC>("api/presupuestos.functions.getComparativoOC");
 export const getVigente = clientFn<typeof Impl.getVigente>("api/presupuestos.functions.getVigente");
+export const getVersionesPresupuestoBase = clientFn<typeof Impl.getVersionesPresupuestoBase>("api/presupuestos.functions.getVersionesPresupuestoBase");
+export const getVersionPresupuestoBase = clientFn<typeof Impl.getVersionPresupuestoBase>("api/presupuestos.functions.getVersionPresupuestoBase");
 export const guardarRenglonesOC = clientFn<typeof Impl.guardarRenglonesOC>("api/presupuestos.functions.guardarRenglonesOC");

@@ -470,6 +470,23 @@ export function reconstruirVigente(
 }
 
 /**
+ * Montos de cada versión del presupuesto base. La versión 0 es el base
+ * autorizado original; la versión k es el resultado de aplicar, en orden, las
+ * primeras k órdenes de cambio autorizadas. Cada orden autorizada genera una
+ * versión nueva que pasa a ser el presupuesto base vigente.
+ */
+export function montosVersionesBase(
+  baseRenglones: RenglonBase[],
+  ocsAutorizadas: RenglonOC[][],
+): number[] {
+  const montos: number[] = [];
+  for (let k = 0; k <= ocsAutorizadas.length; k++) {
+    montos.push(reconstruirVigente(baseRenglones, ocsAutorizadas.slice(0, k)).montoTotal);
+  }
+  return montos;
+}
+
+/**
  * Valida y calcula los renglones de una orden de cambio sobre un vigente previo.
  */
 export function procesarOrdenCambio(
@@ -505,6 +522,7 @@ export function procesarOrdenCambio(
     if (m.tipo_movimiento === "modificacion") {
       if (!existe) errs.push("El concepto no existe en el vigente");
       else if (existe.es_grupo) errs.push("No se puede modificar un grupo, solo hojas");
+      else if (existe.origen === "eliminada") errs.push("El concepto ya fue eliminado");
       const cant = Number(m.cantidad ?? 0);
       const pu = Number(m.precio_unitario ?? 0);
       if (!Number.isFinite(cant) || !Number.isFinite(pu)) errs.push("Cantidad y PU son requeridos");
@@ -556,7 +574,9 @@ export function procesarOrdenCambio(
     } else {
       // eliminacion
       const prev = porClaveVig.get(m.clave)!;
-      delta = -Number(prev.importe);
+      // Una partida no tiene importe propio: su importe es la suma de sus conceptos,
+      // que se eliminan por separado. Restarla también lo contaría dos veces.
+      delta = prev.es_grupo ? 0 : -Number(prev.importe);
       concepto = prev.concepto;
       unidad = prev.unidad;
       cantidad = null;

@@ -243,6 +243,8 @@ export const registry: Record<string, { __execute: (input?: { data?: unknown }) 
   "api/presupuestos.functions.descargarPlantillaPresupuesto": m_api_presupuestos_functions.descargarPlantillaPresupuesto,
   "api/presupuestos.functions.getComparativoOC": m_api_presupuestos_functions.getComparativoOC,
   "api/presupuestos.functions.getVigente": m_api_presupuestos_functions.getVigente,
+  "api/presupuestos.functions.getVersionesPresupuestoBase": m_api_presupuestos_functions.getVersionesPresupuestoBase,
+  "api/presupuestos.functions.getVersionPresupuestoBase": m_api_presupuestos_functions.getVersionPresupuestoBase,
   "api/presupuestos.functions.guardarRenglonesOC": m_api_presupuestos_functions.guardarRenglonesOC,
   "api/rentas.functions.listRentas": m_api_rentas_functions.listRentas,
   "api/rentas.functions.getRenta": m_api_rentas_functions.getRenta,

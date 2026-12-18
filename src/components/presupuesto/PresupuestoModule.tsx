@@ -13,6 +13,7 @@ import {
   autorizarPresupuesto,
   rechazarPresupuesto,
   reabrirPresupuesto,
+  getVersionesPresupuestoBase,
 } from "@/lib/api-client/presupuestos.functions";
 import { usePermisos } from "@/hooks/usePermisos";
 import { useAuthStore } from "@/stores/auth";
@@ -42,12 +43,12 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Plus, FileText, Trash2, Eye, Send, Check, X, RotateCcw } from "lucide-react";
+import { Plus, FileText, Trash2, Send, Check, X, RotateCcw } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { CapturaPresupuestoSheet } from "./CapturaPresupuestoSheet";
 import { CapturaOrdenCambioSheet } from "./CapturaOrdenCambioSheet";
 import { VerPresupuestoSheet } from "./VerPresupuestoSheet";
-import { VerVigenteSheet } from "./VerVigenteSheet";
+import { PresupuestoBaseVigente } from "./PresupuestoBaseVigente";
 import { formatMXN } from "@/lib/format";
 const formatCurrency = formatMXN;
 
@@ -118,7 +119,6 @@ export function PresupuestoModule({ obraId }: { obraId: string }) {
   const crearOrdenRef = useRef<HTMLButtonElement>(null);
   const [editing, setEditing] = useState<{ id: string; tipo: "base" | "adenda" } | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
-  const [verVigente, setVerVigente] = useState(false);
   const [toDelete, setToDelete] = useState<Presupuesto | null>(null);
   const [rechazando, setRechazando] = useState<Presupuesto | null>(null);
   const [tab, setTab] = useState<string>(search.tab === "adendas" ? "adendas" : "base");
@@ -159,6 +159,12 @@ export function PresupuestoModule({ obraId }: { obraId: string }) {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  // Al autorizar una orden de cambio se genera una versión nueva del presupuesto base.
+  const invalidarVersionesBase = () => {
+    qc.invalidateQueries({ queryKey: ["presupuesto-base-versiones", obraId] });
+    qc.invalidateQueries({ queryKey: ["presupuesto-base-version", obraId] });
+  };
+
   const autorizar = useServerFn(autorizarPresupuesto);
   const autorizarM = useMutation({
     mutationFn: autorizar,
@@ -166,6 +172,7 @@ export function PresupuestoModule({ obraId }: { obraId: string }) {
       toast.success("Presupuesto autorizado");
       qc.invalidateQueries({ queryKey: ["presupuestos", obraId] });
       qc.invalidateQueries({ queryKey: ["presupuesto-vigente", obraId] });
+      invalidarVersionesBase();
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -196,11 +203,32 @@ export function PresupuestoModule({ obraId }: { obraId: string }) {
   const adendas = presupuestos.filter((p) => p.tipo === "adenda");
   // Solo una orden de cambio abierta a la vez (borrador o en autorización).
   const ocAbierta = adendas.find((a) => a.estatus === "borrador" || a.estatus === "solicitada");
-  const totalBase = base?.estatus === "autorizado" ? base.monto_total : 0;
-  const totalAdendas = adendas
-    .filter((a) => a.estatus === "autorizado")
-    .reduce((s, a) => s + Number(a.monto_total), 0);
-  const totalVigente = totalBase + totalAdendas;
+  const baseAutorizada = base?.estatus === "autorizado";
+
+  // Los totales salen de las versiones reconstruidas renglón por renglón, la misma
+  // fuente que la tabla, para que tarjetas y tabla siempre coincidan.
+  const fetchVersiones = useServerFn(getVersionesPresupuestoBase);
+  const versionesQ = useQuery({
+    queryKey: ["presupuesto-base-versiones", obraId],
+    queryFn: () => fetchVersiones({ data: { obraId } }),
+    enabled: baseAutorizada,
+  });
+  const versiones = versionesQ.data?.versiones ?? [];
+  const versionOriginal = versiones[0];
+  const versionVigente = versiones[versiones.length - 1];
+  const ocsAutorizadas = adendas.filter((a) => a.estatus === "autorizado").length;
+
+  const totalBase = !baseAutorizada
+    ? 0
+    : (versionOriginal?.montoTotal ?? Number(base.monto_total));
+  const totalVigente = !baseAutorizada
+    ? 0
+    : (versionVigente?.montoTotal ??
+      totalBase +
+        adendas
+          .filter((a) => a.estatus === "autorizado")
+          .reduce((s, a) => s + Number(a.monto_total), 0));
+  const totalAdendas = totalVigente - totalBase;
 
   const puedeCrearBase = can("presupuestos.crear_base");
   const puedeCrearOC = can("presupuestos.crear_oc");
@@ -227,11 +255,6 @@ export function PresupuestoModule({ obraId }: { obraId: string }) {
 
         </div>
         <div className="flex gap-2 flex-wrap">
-          {base?.estatus === "autorizado" && (
-            <Button variant="outline" onClick={() => setVerVigente(true)}>
-              <Eye className="size-4 mr-1" /> Ver vigente
-            </Button>
-          )}
           {puedeCrearBase && !base && (
             <Button
               disabled={crearBaseM.isPending}
@@ -259,7 +282,7 @@ export function PresupuestoModule({ obraId }: { obraId: string }) {
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Card className="p-4">
-          <p className="text-xs uppercase tracking-wider text-muted-foreground">Base autorizada</p>
+          <p className="text-xs uppercase tracking-wider text-muted-foreground">Base original</p>
           <p className="mt-2 text-xl font-semibold">{formatCurrency(totalBase)}</p>
         </Card>
         <Card className="p-4">
@@ -270,12 +293,19 @@ export function PresupuestoModule({ obraId }: { obraId: string }) {
             {formatCurrency(totalAdendas)}
           </p>
           <p className="text-xs text-muted-foreground mt-1">
-            {adendas.filter((a) => a.estatus === "autorizado").length} de {adendas.length}
+            {ocsAutorizadas} autorizadas de {adendas.length}
           </p>
         </Card>
         <Card className="p-4 border-primary/30 bg-primary/5">
-          <p className="text-xs uppercase tracking-wider text-muted-foreground">Total vigente</p>
+          <p className="text-xs uppercase tracking-wider text-muted-foreground">
+            Presupuesto base vigente
+          </p>
           <p className="mt-2 text-xl font-semibold">{formatCurrency(totalVigente)}</p>
+          {baseAutorizada && (
+            <p className="text-xs text-muted-foreground mt-1">
+              Versión {versionVigente?.version ?? ocsAutorizadas}
+            </p>
+          )}
         </Card>
       </div>
 
@@ -292,6 +322,8 @@ export function PresupuestoModule({ obraId }: { obraId: string }) {
             <Card className="border-dashed p-8 text-center text-sm text-muted-foreground">
               Aún no hay presupuesto base. {puedeCrearBase && "Crea uno para empezar."}
             </Card>
+          ) : base.estatus === "autorizado" ? (
+            <PresupuestoBaseVigente obraId={obraId} onVerOriginal={() => setViewing(base.id)} />
           ) : (
             <PresupuestoCard
               p={base}
@@ -373,8 +405,6 @@ export function PresupuestoModule({ obraId }: { obraId: string }) {
           }}
         />
       )}
-
-      {verVigente && <VerVigenteSheet obraId={obraId} onClose={() => setVerVigente(false)} />}
 
       {viewing && <VerPresupuestoSheet presupuestoId={viewing} onClose={() => setViewing(null)} />}
 

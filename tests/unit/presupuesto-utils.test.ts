@@ -7,6 +7,7 @@ import {
   procesarOrdenCambio,
   procesarRenglones,
   reconstruirVigente,
+  montosVersionesBase,
   type RenglonBase,
   type VigenteNode,
 } from "@/lib/presupuesto-utils";
@@ -382,6 +383,41 @@ describe("procesarOrdenCambio", () => {
     expect(r.montoDelta).toBe(0);
   });
 
+  it("al eliminar una partida con sus conceptos no cuenta el importe dos veces", () => {
+    const r = procesarOrdenCambio(vigente, [
+      { clave: "1", tipo_movimiento: "eliminacion" },
+      { clave: "1.1", tipo_movimiento: "eliminacion" },
+      { clave: "1.2", tipo_movimiento: "eliminacion" },
+    ]);
+    expect(r.errores).toEqual([]);
+    expect(r.montoDelta).toBe(-2000);
+    const despues = reconstruirVigente(
+      base,
+      [r.renglones.map((x) => ({ ...x, tipo_movimiento: x.tipo_movimiento }))],
+    );
+    expect(despues.montoTotal).toBe(reconstruirVigente(base, []).montoTotal + r.montoDelta);
+  });
+
+  it("rechaza modificar un concepto ya eliminado", () => {
+    const tras = reconstruirVigente(base, [
+      [
+        {
+          clave: "1.2",
+          tipo_movimiento: "eliminacion",
+          importe_delta: -1000,
+          concepto: "Estructura",
+          unidad: "m2",
+          cantidad: null,
+          precio_unitario: null,
+        },
+      ],
+    ]).vigente;
+    const r = procesarOrdenCambio(tras, [
+      { clave: "1.2", tipo_movimiento: "modificacion", cantidad: 1, precio_unitario: 1 },
+    ]);
+    expect(r.errores[0].errores).toContain("El concepto ya fue eliminado");
+  });
+
   it("rechaza claves duplicadas dentro de la misma OC", () => {
     const r = procesarOrdenCambio(vigente, [
       { clave: "1.1", tipo_movimiento: "modificacion", cantidad: 1, precio_unitario: 1 },
@@ -398,5 +434,41 @@ describe("procesarOrdenCambio", () => {
     ]);
     expect(r.renglones.map((x) => x.clave)).toEqual(["1.1", "1.2"]);
     expect(r.renglones.map((x) => x.orden)).toEqual([0, 1]);
+  });
+});
+
+describe("montosVersionesBase", () => {
+  it("genera una versión por cada orden de cambio autorizada", () => {
+    const oc1 = [
+      {
+        clave: "1.1",
+        tipo_movimiento: "modificacion" as const,
+        importe_delta: 200,
+        concepto: "Cimentación",
+        unidad: "m2",
+        cantidad: 12,
+        precio_unitario: 100,
+      },
+    ];
+    const oc2 = [
+      {
+        clave: "1.3",
+        tipo_movimiento: "adicion" as const,
+        importe_delta: 100,
+        concepto: "Relleno",
+        unidad: "m3",
+        cantidad: 2,
+        precio_unitario: 50,
+      },
+    ];
+    const montos = montosVersionesBase(base, [oc1, oc2]);
+    expect(montos).toHaveLength(3);
+    expect(montos[0]).toBe(reconstruirVigente(base, []).montoTotal);
+    expect(montos[1]).toBe(montos[0] + 200);
+    expect(montos[2]).toBe(montos[1] + 100);
+  });
+
+  it("sin órdenes de cambio solo existe la versión original", () => {
+    expect(montosVersionesBase(base, [])).toEqual([reconstruirVigente(base, []).montoTotal]);
   });
 });

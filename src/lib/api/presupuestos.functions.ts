@@ -12,6 +12,7 @@ import {
   procesarRenglones,
   procesarOrdenCambio,
   reconstruirVigente,
+  montosVersionesBase,
   type RenglonInput,
   type RenglonBase,
   type RenglonOC,
@@ -780,7 +781,7 @@ export const descargarPlantillaPresupuesto = createServerFn({ method: "GET" })
 async function loadBaseYOcs(supabase: any, obraId: string, opciones?: { antesDeNumero?: number }) {
   const { data: presupuestos, error } = await supabase
     .from("obra_presupuestos")
-    .select("id, tipo, numero, nombre, estatus")
+    .select("id, tipo, numero, nombre, descripcion, estatus, autorizado_at, autorizado_por")
     .eq("obra_id", obraId);
   if (error) throw new Error(error.message);
 
@@ -988,6 +989,82 @@ export const getVigente = createServerFn({ method: "POST" })
     }
 
     return { vigente, montoTotal, hasBase: true, acumuladoEstimadoPrevio, clavesEstimadas };
+  });
+
+// ============================================================
+// Versiones del presupuesto base
+// ============================================================
+// Cada orden de cambio autorizada produce una versión nueva del presupuesto
+// base. La versión 0 es el base autorizado original y la versión k resulta de
+// aplicar las primeras k órdenes autorizadas (por número). Las versiones se
+// reconstruyen a partir de los renglones, que ya no cambian una vez autorizados.
+
+export type VersionPresupuestoBase = {
+  version: number;
+  presupuestoId: string;
+  ordenCambioNumero: number | null;
+  nombre: string;
+  descripcion: string | null;
+  autorizadoAt: string | null;
+  autorizadoPor: string | null;
+  montoTotal: number;
+  delta: number;
+};
+
+export const getVersionesPresupuestoBase = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ obraId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase } = context;
+    const { base, ocs, baseRenglones, ocsRenglones } = await loadBaseYOcs(supabase, data.obraId);
+    if (!base) return { versiones: [] as VersionPresupuestoBase[], versionActual: null };
+
+    const montos = montosVersionesBase(baseRenglones, ocsRenglones);
+    const fuentes = [base, ...ocs];
+
+    const autorIds = [...new Set(fuentes.map((p: any) => p.autorizado_por).filter(Boolean))];
+    const nombres = new Map<string, string>();
+    if (autorIds.length) {
+      const { data: perfiles } = await supabase
+        .from("profiles")
+        .select("id, nombre_completo")
+        .in("id", autorIds);
+      for (const pf of perfiles ?? []) nombres.set(pf.id, pf.nombre_completo);
+    }
+
+    const versiones: VersionPresupuestoBase[] = fuentes.map((p: any, i: number) => ({
+      version: i,
+      presupuestoId: p.id,
+      ordenCambioNumero: p.tipo === "adenda" ? p.numero : null,
+      nombre: p.nombre,
+      descripcion: p.descripcion ?? null,
+      autorizadoAt: p.autorizado_at ?? null,
+      autorizadoPor: p.autorizado_por ? (nombres.get(p.autorizado_por) ?? null) : null,
+      montoTotal: montos[i],
+      delta: i === 0 ? 0 : montos[i] - montos[i - 1],
+    }));
+
+    return { versiones, versionActual: versiones.length - 1 };
+  });
+
+export const getVersionPresupuestoBase = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({ obraId: z.string().uuid(), version: z.number().int().min(0).optional() })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase } = context;
+    const { base, baseRenglones, ocsRenglones } = await loadBaseYOcs(supabase, data.obraId);
+    if (!base) return { vigente: [], montoTotal: 0, hasBase: false, version: null };
+    const ultima = ocsRenglones.length;
+    const version = Math.min(data.version ?? ultima, ultima);
+    const { vigente, montoTotal } = reconstruirVigente(
+      baseRenglones,
+      ocsRenglones.slice(0, version),
+    );
+    return { vigente, montoTotal, hasBase: true, version, esActual: version === ultima };
   });
 
 const ocInputSchema = z.object({
