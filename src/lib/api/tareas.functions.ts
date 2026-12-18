@@ -32,6 +32,8 @@ export type Tarea = Omit<Tables<"obra_tareas">, "estatus"> & {
   asignado_nombre: string | null;
   creado_por_nombre: string | null;
   obra_nombre: string | null;
+  /** Recurrentes abiertas: próxima vez que toca ejecutarla. */
+  proxima_ejecucion?: string | null;
   requiere_evidencia?: boolean;
   evidencia_tipos?: TipoEvidenciaTarea[] | null;
   es_recurrente?: boolean;
@@ -85,7 +87,9 @@ async function listar(
   // Páginas pequeñas también limitan el tamaño de los filtros de nombres de PostgREST.
   const tamano = 80;
   for (let inicio = 0; ; inicio += tamano) {
-    let query = supabase.from("obra_tareas").select("*");
+    // proxima_ejecucion es un campo calculado en la base (migración 20261214140000);
+    // los tipos generados no lo conocen, por eso se declara aparte en Tarea.
+    let query = supabase.from("obra_tareas").select("*, proxima_ejecucion" as "*");
     if (obraId) query = query.eq("obra_id", obraId);
     if (empresaId) query = query.eq("company_id", empresaId);
     if (asignadoA) query = query.eq("asignado_a", asignadoA);
@@ -113,6 +117,8 @@ async function listar(
     tareas.push(
       ...data.map((t) => ({
         ...t,
+        proxima_ejecucion:
+          (t as typeof t & { proxima_ejecucion?: string | null }).proxima_ejecucion ?? null,
         estatus: t.estatus as TareaEstatus,
         asignado_nombre: nombres.get(t.asignado_a) ?? null,
         creado_por_nombre: nombres.get(t.creado_por) ?? null,

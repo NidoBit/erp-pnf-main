@@ -89,11 +89,11 @@ export function DetalleTarea({
   const puedeAdministrar = director || tarea.creado_por === userId;
   // El responsable también puede dividir su tarea en subtareas para otras personas.
   const puedeAgregarSubtareas = puedeAdministrar || tarea.asignado_a === userId;
-  // Las tareas que exigen documentos las envía su responsable a validación y
-  // las aprueba o rechaza quien las creó (o Dirección).
+  // Toda tarea la envía su responsable a validación y la aprueba o rechaza
+  // quien la creó (o Dirección). Si quien la creó es quien la envía, se cierra.
   const esResponsable = tarea.asignado_a === userId;
   const puedeValidar = director || tarea.creado_por === userId;
-  const puedeEnviar = (director || esResponsable) && tarea.requiere_evidencia;
+  const puedeEnviar = director || esResponsable;
   const pendientesSubtareas = subtareasSinTerminar(subtareas);
   // Cancelar y rechazar piden un motivo opcional; iniciar y completar ya no se hacen aquí.
   const [motivo, setMotivo] = useState<"cancelar" | "rechazar" | null>(null);
@@ -120,7 +120,8 @@ export function DetalleTarea({
     onSuccess: (_, destino) => {
       const mensajes: Partial<Record<TareaEstatus | "eliminar", string>> = {
         eliminar: "Tarea eliminada",
-        en_validacion: "Tarea enviada a validación",
+        en_validacion:
+          tarea.creado_por === userId ? "Tarea enviada y cerrada" : "Tarea enviada a validación",
         cerrada: "Tarea aprobada y cerrada",
         en_progreso:
           tarea.estatus === "en_validacion" ? "Tarea rechazada: vuelve a En progreso" : undefined,
@@ -175,6 +176,9 @@ export function DetalleTarea({
                 tarea.recurrencia_dia,
                 tarea.recurrencia_hora,
               ) ?? "Activa"}
+              {tarea.proxima_ejecucion && (
+                <> · Próxima ejecución: {fechaTarea(tarea.proxima_ejecucion)}</>
+              )}
             </p>
           )}
           {tarea.requiere_evidencia && (
@@ -342,7 +346,7 @@ export function DetalleTarea({
         </section>
         <section className="border-t pt-3">
           <h2 className="font-semibold">Comentarios</h2>
-          
+
           <ComentariosTarea
             tareaId={tarea.id}
             asignadoA={tarea.asignado_a}

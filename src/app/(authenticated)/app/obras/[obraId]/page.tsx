@@ -16,7 +16,6 @@ import { listMisTareasObra, actualizarTareaEstatus } from "@/lib/api-client/tare
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Calendar,
@@ -449,8 +448,9 @@ function PanelTareas({
   const actualizar = useServerFn(actualizarTareaEstatus);
 
   const mEstatus = useMutation({
-    mutationFn: (vars: { id: string; version: string; estatus: "completada" | "pendiente" }) =>
-      actualizar({ data: vars }),
+    mutationFn: (vars: { id: string; version: string }) =>
+      actualizar({ data: { ...vars, estatus: "en_validacion" } }),
+    onSuccess: () => toast.success("Tarea enviada"),
     onSettled: () => refrescarTareas(qc, obraId),
     onError: (e) => toast.error(e instanceof Error ? e.message : "Error"),
   });
@@ -489,13 +489,7 @@ function PanelTareas({
                 obraId={obraId}
                 tarea={t}
                 disabled={mEstatus.isPending}
-                onToggle={(checked) =>
-                  mEstatus.mutate({
-                    id: t.id,
-                    version: t.updated_at,
-                    estatus: checked ? "completada" : "pendiente",
-                  })
-                }
+                onEnviar={() => mEstatus.mutate({ id: t.id, version: t.updated_at })}
               />
             ))}
           </ul>
@@ -516,7 +510,7 @@ function PanelTareas({
 function TareaRow({
   obraId,
   tarea,
-  onToggle,
+  onEnviar,
   disabled,
 }: {
   obraId: string;
@@ -527,7 +521,7 @@ function TareaRow({
     fecha_limite: string | null;
     requiere_evidencia?: boolean;
   };
-  onToggle: (checked: boolean) => void;
+  onEnviar: () => void;
 }) {
   const vence = vencimientoTarea(tarea.fecha_limite);
   const urgente = ["Vencida", "Vence hoy", "Próxima"].includes(vence);
@@ -535,14 +529,6 @@ function TareaRow({
     vence === "Vencida" ? "text-destructive" : urgente ? "text-amber-800" : "text-muted-foreground";
   return (
     <li data-fila-tarea className="py-2 flex items-center gap-3">
-      {/* Las tareas que exigen documentos no se palomean: se adjuntan y se envían a validación. */}
-      {!tarea.requiere_evidencia && (
-        <Checkbox
-          disabled={disabled}
-          aria-label={`Completar ${tarea.titulo}`}
-          onCheckedChange={(v) => onToggle(Boolean(v))}
-        />
-      )}
       <div className="flex-1 min-w-0">
         <p className="text-sm truncate">{tarea.titulo}</p>
         {tarea.fecha_limite && (
@@ -551,7 +537,8 @@ function TareaRow({
           </p>
         )}
       </div>
-      {tarea.requiere_evidencia && (
+      {/* Toda tarea se envía a validación; si exige documentos, antes se adjuntan en su detalle. */}
+      {tarea.requiere_evidencia ? (
         <Button asChild size="sm" variant="outline" className="shrink-0">
           <Link
             to="/app/obras/$obraId/$"
@@ -560,6 +547,17 @@ function TareaRow({
           >
             Adjuntar y enviar
           </Link>
+        </Button>
+      ) : (
+        <Button
+          size="sm"
+          variant="outline"
+          className="shrink-0"
+          disabled={disabled}
+          aria-label={`Enviar ${tarea.titulo}`}
+          onClick={onEnviar}
+        >
+          Enviar
         </Button>
       )}
     </li>

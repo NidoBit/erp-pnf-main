@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight, CornerDownRight, Plus } from "lucide-react";
+import { ChevronRight, CornerDownRight, Plus, Repeat } from "lucide-react";
 import {
   listTareasObra,
   listTareasAdministracion,
@@ -67,6 +67,9 @@ function Filtro({
   );
 }
 
+/** Las recurrentes abiertas muestran su próxima ejecución en lugar de la fecha límite. */
+const fechaVisible = (t: Tarea) => t.proxima_ejecucion ?? t.fecha_limite;
+
 export function TareasModule({ obraId }: { obraId?: string }) {
   const userId = useAuthStore((s) => s.userId);
   const director = useEffectiveIsDirector();
@@ -124,7 +127,7 @@ export function TareasModule({ obraId }: { obraId?: string }) {
     )
       return false;
     if (fecha === "todas") return true;
-    const vence = vencimientoTarea(t.fecha_limite);
+    const vence = vencimientoTarea(fechaVisible(t));
     if (fecha === "Sin fecha") return vence === fecha;
     return (
       abierta(t.estatus) &&
@@ -266,12 +269,18 @@ export function TareasModule({ obraId }: { obraId?: string }) {
             </TableHeader>
             <TableBody>
               {filas.map(({ tarea: t, esSubtarea, grupo }) => {
-                const vence = abierta(t.estatus) ? vencimientoTarea(t.fecha_limite) : null;
+                const vence = abierta(t.estatus) ? vencimientoTarea(fechaVisible(t)) : null;
                 const etiqueta =
                   vence && ["Vencida", "Vence hoy", "Próxima"].includes(vence) ? vence : null;
                 const plazo = (
                   <span className="tabular-nums">
-                    {fechaTarea(t.fecha_limite)}{" "}
+                    {t.proxima_ejecucion && (
+                      <Repeat
+                        className="mr-1 inline size-3.5 text-muted-foreground"
+                        aria-label="Próxima ejecución"
+                      />
+                    )}
+                    {fechaTarea(fechaVisible(t))}{" "}
                     {etiqueta && (
                       <strong
                         className={vence === "Vencida" ? "text-destructive" : "text-amber-800"}

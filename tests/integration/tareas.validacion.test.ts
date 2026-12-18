@@ -14,7 +14,7 @@ const version = async (id: string) => {
   return data;
 };
 
-it("una tarea principal no se completa con subtareas sin terminar", async () => {
+it("una tarea principal no se envía con subtareas sin terminar", async () => {
   const residente = await signInDemo(DEMO_USERS.residente);
   const obraId = DEMO_OBRAS.residencial;
   const titulo = "Padre con subtareas " + randomUUID();
@@ -43,7 +43,7 @@ it("una tarea principal no se completa con subtareas sin terminar", async () => 
 
     const prematuro = await rpc(
       "api/tareas.functions.actualizarTareaEstatus",
-      { id: padreId, version: (await version(padreId)).updated_at, estatus: "completada" },
+      { id: padreId, version: (await version(padreId)).updated_at, estatus: "en_validacion" },
       residente.token,
     );
     expect(prematuro.ok).toBe(false);
@@ -54,7 +54,7 @@ it("una tarea principal no se completa con subtareas sin terminar", async () => 
       {
         id: hija.data!.id,
         version: (await version(hija.data!.id)).updated_at,
-        estatus: "completada",
+        estatus: "en_validacion",
       },
       residente.token,
     );
@@ -62,10 +62,12 @@ it("una tarea principal no se completa con subtareas sin terminar", async () => 
 
     const padreListo = await rpc(
       "api/tareas.functions.actualizarTareaEstatus",
-      { id: padreId, version: (await version(padreId)).updated_at, estatus: "completada" },
+      { id: padreId, version: (await version(padreId)).updated_at, estatus: "en_validacion" },
       residente.token,
     );
     expect(padreListo.ok, padreListo.error ?? undefined).toBe(true);
+    // Quien creó la tarea y la envía no se valida a sí mismo: queda cerrada.
+    expect((await version(padreId)).estatus).toBe("cerrada");
   } finally {
     if (padreId) await adminClient().from("obra_tareas").delete().eq("id", padreId);
     await signOut(residente);

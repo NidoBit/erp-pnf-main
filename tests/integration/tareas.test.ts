@@ -121,7 +121,7 @@ it("la visibilidad sigue al responsable y al creador al crear y reasignar una ta
     const cierre = {
       id,
       version: tarea.updated_at,
-      estatus: "completada",
+      estatus: "en_validacion",
       nota: "Entrega verificada",
       foto: "data:image/jpeg;base64,/9j/2Q==",
     };

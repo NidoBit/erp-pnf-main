@@ -437,10 +437,7 @@ export function NuevaTareaDialog({
                   </div>
                 ))}
               </div>
-              <p className="text-xs text-muted-foreground">
-                El responsable deberá adjuntar al menos un archivo de cada tipo marcado. Si no
-                marcas ninguno, cualquier archivo sirve.
-              </p>
+              
             </fieldset>
           )}
           <SelectorArchivosTarea archivos={archivos} onCambio={setArchivos} />
