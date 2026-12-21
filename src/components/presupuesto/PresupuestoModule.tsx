@@ -677,7 +677,7 @@ function RechazarOCDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
+      <DialogContent className="!h-auto !max-w-lg">
         <DialogHeader>
           <DialogTitle>Rechazar orden de cambio</DialogTitle>
           <DialogDescription>

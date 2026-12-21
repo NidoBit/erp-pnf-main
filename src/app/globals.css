@@ -160,6 +160,13 @@
   overflow: auto;
 }
 
+/* Contenedor que ya desplaza la tabla por su cuenta (p. ej. ocupa el alto de un
+   diálogo): su envoltorio interno deja de desplazar para no duplicar la barra. */
+[data-table-scroll] > div:has(> table) {
+  max-height: none;
+  overflow: visible;
+}
+
 :where(table thead th) {
   position: sticky;
   top: 0;

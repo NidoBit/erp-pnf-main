@@ -413,7 +413,7 @@ export function ImportarInsumosDialog({
         )}
 
         {step === "errors" && (
-          <div className="flex-1 overflow-hidden flex flex-col gap-3">
+          <div className="flex-1 min-h-0 overflow-hidden flex flex-col gap-3">
             <Card className="p-3 border-destructive bg-destructive/5 flex items-center gap-2">
               <AlertCircle className="size-5 text-destructive shrink-0" />
               <p className="text-sm font-medium text-destructive">
@@ -421,7 +421,7 @@ export function ImportarInsumosDialog({
                 — corrige el archivo y vuelve a subirlo
               </p>
             </Card>
-            <div className="overflow-auto border rounded-md max-h-[50vh]">
+            <div data-table-scroll className="flex-1 min-h-0 overflow-auto border rounded-md">
               <Table className="min-w-2xl">
                 <TableHeader className="sticky top-0 bg-background">
                   <TableRow>
@@ -557,7 +557,7 @@ export function ImportarInsumosDialog({
         )}
 
         {step === "preview" && (
-          <div className="flex-1 overflow-hidden flex flex-col gap-3">
+          <div className="flex-1 min-h-0 overflow-hidden flex flex-col gap-3">
             <Card className="p-3 border-emerald-300 bg-emerald-50 flex items-center gap-2">
               <CheckCircle2 className="size-5 text-emerald-600 shrink-0" />
               <p className="text-sm font-medium text-emerald-900">
@@ -572,7 +572,7 @@ export function ImportarInsumosDialog({
                 )}
               </p>
             </Card>
-            <div className="overflow-auto border rounded-md max-h-[50vh]">
+            <div data-table-scroll className="flex-1 min-h-0 overflow-auto border rounded-md">
               <Table>
                 <TableHeader className="sticky top-0 bg-background">
                   <TableRow>
