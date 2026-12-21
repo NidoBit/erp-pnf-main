@@ -4282,6 +4282,7 @@ export type Database = {
       }
       profiles: {
         Row: {
+          avatar_url: string | null
           company_id: string | null
           created_at: string
           email: string
@@ -4291,6 +4292,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          avatar_url?: string | null
           company_id?: string | null
           created_at?: string
           email?: string
@@ -4299,6 +4301,7 @@ export type Database = {
           nombre_completo?: string
         }
         Update: {
+          avatar_url?: string | null
           company_id?: string | null
           created_at?: string
           email?: string

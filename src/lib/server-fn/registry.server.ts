@@ -55,6 +55,7 @@ export const registry: Record<string, { __execute: (input?: { data?: unknown }) 
   "api/auth.functions.getSessionContext": m_api_auth_functions.getSessionContext,
   "api/auth.functions.completeOnboarding": m_api_auth_functions.completeOnboarding,
   "api/auth.functions.updateMyProfile": m_api_auth_functions.updateMyProfile,
+  "api/auth.functions.updateMyAvatar": m_api_auth_functions.updateMyAvatar,
   "api/caja-chica.functions.listAsignacionesCajaChica": m_api_caja_chica_functions.listAsignacionesCajaChica,
   "api/caja-chica.functions.setMontoBaseCajaChica": m_api_caja_chica_functions.setMontoBaseCajaChica,
   "api/caja-chica.functions.listFondosCajaChica": m_api_caja_chica_functions.listFondosCajaChica,

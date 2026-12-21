@@ -11,3 +11,4 @@ export type * from "@/lib/api/auth.functions";
 export const getSessionContext = clientFn<typeof Impl.getSessionContext>("api/auth.functions.getSessionContext");
 export const completeOnboarding = clientFn<typeof Impl.completeOnboarding>("api/auth.functions.completeOnboarding");
 export const updateMyProfile = clientFn<typeof Impl.updateMyProfile>("api/auth.functions.updateMyProfile");
+export const updateMyAvatar = clientFn<typeof Impl.updateMyAvatar>("api/auth.functions.updateMyAvatar");

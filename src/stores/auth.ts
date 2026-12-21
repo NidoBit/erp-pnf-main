@@ -10,6 +10,10 @@ export interface AuthProfile {
   email: string;
   nombre_completo: string;
   company_id: string | null;
+  /** Ruta de la foto de perfil en el bucket de avatares. */
+  avatar_url?: string | null;
+  /** Color del rol (hex) para el avatar sin foto. */
+  color?: string | null;
 }
 
 interface AuthState {

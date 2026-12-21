@@ -36,7 +36,7 @@ import {
 import { useAuthStore, useEffectiveRoles, useEffectiveIsDirector } from "@/stores/auth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { PerfilAvatar } from "@/components/PerfilAvatar";
 import { ADMIN_GROUPS } from "@/lib/modules";
 import {
   DropdownMenu,
@@ -266,14 +266,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     reset();
     navigate({ to: "/login" });
   };
-
-  const initials =
-    profile?.nombre_completo
-      ?.split(" ")
-      .map((p) => p[0])
-      .slice(0, 2)
-      .join("")
-      .toUpperCase() ?? "U";
 
   const sidebarBranding = (
     <div className="flex items-center gap-2 px-6 py-5 border-b border-sidebar-border">
@@ -617,9 +609,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         visible ("Cuenta de", las iniciales y el nombre), así que
                         también coincide con lo que se ve (WCAG 2.5.3). */}
                     <span className="sr-only">Cuenta de </span>
-                    <Avatar className="size-7">
-                      <AvatarFallback className="text-xs">{initials}</AvatarFallback>
-                    </Avatar>
+                    <PerfilAvatar
+                      color={profile?.color}
+                      nombre={profile?.nombre_completo}
+                      avatarUrl={profile?.avatar_url}
+                      className="size-7"
+                      tooltip={false}
+                    />
                     <span className="hidden max-w-[160px] truncate text-sm sm:inline">
                       {profile?.nombre_completo}
                     </span>

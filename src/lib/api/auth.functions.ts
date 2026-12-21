@@ -2,6 +2,8 @@ import { createServerFn } from "@/lib/server-fn";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { bucketAvatares } from "@/lib/avatar";
+import { coloresPerfil } from "@/lib/roles/colores-perfil.server";
 
 export const getSessionContext = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -10,7 +12,7 @@ export const getSessionContext = createServerFn({ method: "GET" })
 
     const { data: profile, error: profileError } = await supabase
       .from("profiles")
-      .select("id, email, nombre_completo, company_id")
+      .select("id, email, nombre_completo, company_id, avatar_url")
       .eq("id", userId)
       .maybeSingle();
 
@@ -23,9 +25,16 @@ export const getSessionContext = createServerFn({ method: "GET" })
 
     if (rolesError) throw new Error(rolesError.message);
 
+    // Color del rol para el avatar sin foto; si falla, el avatar usa el gris base.
+    const color = profile
+      ? await coloresPerfil(supabase, [userId])
+          .then((c) => c.general(userId))
+          .catch(() => null)
+      : null;
+
     return {
       userId,
-      profile: profile ?? null,
+      profile: profile ? { ...profile, color } : null,
       roles: (roleRows ?? []).map((r) => r.role),
     };
   });
@@ -108,8 +117,46 @@ export const updateMyProfile = createServerFn({ method: "POST" })
       .from("profiles")
       .update({ nombre_completo: data.nombre_completo })
       .eq("id", userId)
-      .select("id, email, nombre_completo, company_id")
+      .select("id, email, nombre_completo, company_id, avatar_url")
       .single();
     if (error) throw new Error(error.message);
+    return profile;
+  });
+
+const avatarSchema = z.object({
+  // null quita la foto; si no, la ruta recién subida al bucket de avatares.
+  path: z
+    .string()
+    .trim()
+    .max(500)
+    .regex(/^[0-9a-f-]{36}\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(png|jpg|jpeg|webp)$/)
+    .nullable(),
+});
+
+export const updateMyAvatar = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => avatarSchema.parse(data))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: actual, error: actualError } = await supabase
+      .from("profiles")
+      .select("company_id, avatar_url")
+      .eq("id", userId)
+      .single();
+    if (actualError) throw new Error(actualError.message);
+    if (data.path && !data.path.startsWith(`${actual.company_id}/${userId}/`)) {
+      throw new Error("Ruta de foto no válida");
+    }
+    const { data: profile, error } = await supabase
+      .from("profiles")
+      .update({ avatar_url: data.path })
+      .eq("id", userId)
+      .select("id, email, nombre_completo, company_id, avatar_url")
+      .single();
+    if (error) throw new Error(error.message);
+    // La foto anterior ya no se usa; si no se puede borrar, sólo queda huérfana.
+    if (actual.avatar_url && actual.avatar_url !== data.path) {
+      await supabase.storage.from(bucketAvatares).remove([actual.avatar_url]);
+    }
     return profile;
   });
