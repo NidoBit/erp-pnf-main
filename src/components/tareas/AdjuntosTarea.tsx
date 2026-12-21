@@ -28,7 +28,6 @@ import {
   archivoTareaPermitido,
   extensionArchivoTarea,
   maxAdjuntoTarea,
-  tamanoArchivo,
   tipoEvidenciaDeArchivo,
   tiposEvidenciaTarea,
   type TipoEvidenciaTarea,
@@ -81,6 +80,9 @@ export function AdjuntosTarea({
 
   function invalidar() {
     qc.invalidateQueries({ queryKey: ["adjuntos-tarea", tareaId] });
+    // La tabla de tareas muestra cuántos adjuntos tiene cada una.
+    qc.invalidateQueries({ queryKey: ["tareas-obra"] });
+    qc.invalidateQueries({ queryKey: ["tareas-administracion"] });
   }
 
   // Los archivos se suben en cuanto se eligen o se sueltan: no hay botón de confirmar.
@@ -198,34 +200,30 @@ export function AdjuntosTarea({
           {lista.error.message}
         </p>
       ) : (
-        // El botón para adjuntar queda fijo a la izquierda; los archivos forman
-        // un carrusel horizontal a su derecha.
-        <div className="flex items-stretch gap-2">
+        // El botón para adjuntar (solo el clip) queda fijo a la izquierda; los
+        // archivos forman un carrusel horizontal a su derecha.
+        <div className="flex items-center gap-2">
           {editable && (
-            <div className="w-44 shrink-0">
+            <div className="shrink-0">
               <label
                 htmlFor={inputId}
+                title="Adjuntar archivos (hasta 25 MB)"
+                aria-label={subir.isPending ? "Subiendo archivos" : "Adjuntar archivos"}
                 onDragOver={(e) => {
                   e.preventDefault();
                   setArrastrando(true);
                 }}
                 onDragLeave={() => setArrastrando(false)}
                 onDrop={soltar}
-                className={`flex h-full min-h-[3.25rem] cursor-pointer items-center gap-2 rounded-md border border-dashed px-2.5 py-2 text-sm text-muted-foreground transition-colors hover:border-primary hover:text-foreground ${
-                  arrastrando ? "border-primary bg-primary/5 text-foreground" : ""
+                className={`inline-flex size-9 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground has-[+input:focus-visible]:outline-2 has-[+input:focus-visible]:outline-ring ${
+                  arrastrando ? "bg-primary/10 text-foreground" : ""
                 } ${subir.isPending ? "pointer-events-none opacity-70" : ""}`}
               >
                 {subir.isPending ? (
-                  <Loader2 className="size-5 shrink-0 animate-spin" aria-hidden />
+                  <Loader2 className="size-5 animate-spin" aria-hidden />
                 ) : (
-                  <Paperclip className="size-5 shrink-0" aria-hidden />
+                  <Paperclip className="size-5" aria-hidden />
                 )}
-                <span className="min-w-0">
-                  <span className="block font-medium">
-                    {subir.isPending ? "Subiendo…" : "Adjuntar archivos"}
-                  </span>
-                  <span className="block text-xs">Arrastra o haz clic · hasta 25 MB</span>
-                </span>
               </label>
               <input
                 id={inputId}
@@ -274,7 +272,7 @@ export function AdjuntosTarea({
                         {adjunto.nombre}
                       </span>
                       <span className="block text-xs text-muted-foreground tabular-nums">
-                        {tamanoArchivo(adjunto.tamano)} · {formatDateTime(adjunto.created_at)}
+                        {formatDateTime(adjunto.created_at)}
                       </span>
                     </button>
                     {(director || adjunto.creado_por === userId) && (
@@ -303,7 +301,7 @@ export function AdjuntosTarea({
               )}
             </div>
           ) : (
-            <p className="self-center text-sm text-muted-foreground">Sin archivos adjuntos.</p>
+            <p className="text-sm text-muted-foreground">Sin archivos adjuntos.</p>
           )}
         </div>
       )}

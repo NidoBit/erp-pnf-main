@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight, CornerDownRight, Plus, Repeat } from "lucide-react";
+import { ChevronRight, CornerDownRight, Paperclip, Plus, Repeat } from "lucide-react";
 import {
   listTareasObra,
   listTareasAdministracion,
@@ -39,6 +39,7 @@ import {
 } from "@/components/ui/select";
 import { DetalleTarea } from "./DetalleTarea";
 import { NuevaTareaDialog } from "./NuevaTareaDialog";
+import { PerfilAvatar } from "@/components/PerfilAvatar";
 
 function Filtro({
   nombre,
@@ -261,8 +262,10 @@ export function TareasModule({ obraId }: { obraId?: string }) {
               <TableRow>
                 <TableHead>Tarea</TableHead>
                 {!obraId && <TableHead>Obra</TableHead>}
-                <TableHead className="hidden md:table-cell">Responsable</TableHead>
+                <TableHead className="hidden text-center md:table-cell">Creada por</TableHead>
+                <TableHead className="hidden text-center md:table-cell">Responsable</TableHead>
                 <TableHead className="hidden sm:table-cell">Fecha límite</TableHead>
+                <TableHead className="text-center">Adjuntos</TableHead>
                 <TableHead scope="col">Prioridad</TableHead>
                 <TableHead>Estatus</TableHead>
               </TableRow>
@@ -319,14 +322,14 @@ export function TareasModule({ obraId }: { obraId?: string }) {
                         )}
                         <div className={`min-w-0 ${esSubtarea && hayGrupos ? "pl-7" : ""}`}>
                           <button
-                            className={`text-left font-medium underline-offset-2 hover:underline focus-visible:underline ${hecha(t.estatus) ? "line-through text-muted-foreground" : ""}`}
+                            className={`text-left font-medium underline-offset-2 hover:underline focus-visible:underline ${esSubtarea ? "text-[0.8125rem]" : ""} ${hecha(t.estatus) ? "line-through text-muted-foreground" : ""}`}
                             onClick={() => setDetalleId(t.id)}
                           >
                             {esSubtarea && (
                               <>
                                 <span className="sr-only">Subtarea: </span>
                                 <CornerDownRight
-                                  className="mr-1 inline size-4 text-muted-foreground"
+                                  className="mr-1 inline size-3.5 text-muted-foreground"
                                   aria-hidden
                                 />
                               </>
@@ -359,10 +362,39 @@ export function TareasModule({ obraId }: { obraId?: string }) {
                     {!obraId && (
                       <TableCell className="whitespace-normal">{t.obra_nombre}</TableCell>
                     )}
-                    <TableCell className="hidden md:table-cell">
-                      {t.asignado_nombre ?? "—"}
+                    <TableCell className="hidden text-center md:table-cell">
+                      <PerfilAvatar
+                        color={t.creado_por_color}
+                        nombre={t.creado_por_nombre}
+                        avatarUrl={t.creado_por_avatar}
+                      />
+                    </TableCell>
+                    <TableCell className="hidden text-center md:table-cell">
+                      <PerfilAvatar
+                        color={t.asignado_color}
+                        nombre={t.asignado_nombre}
+                        avatarUrl={t.asignado_avatar}
+                      />
                     </TableCell>
                     <TableCell className="hidden sm:table-cell">{plazo}</TableCell>
+                    <TableCell className="text-center">
+                      {t.adjuntos ? (
+                        <span
+                          className="inline-flex items-center gap-1 text-xs tabular-nums"
+                          title={`${t.adjuntos} ${t.adjuntos === 1 ? "archivo adjunto" : "archivos adjuntos"}`}
+                        >
+                          <Paperclip className="size-4 text-muted-foreground" aria-hidden />
+                          {t.adjuntos}
+                          <span className="sr-only">
+                            {t.adjuntos === 1 ? "archivo adjunto" : "archivos adjuntos"}
+                          </span>
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground">
+                          —<span className="sr-only">Sin adjuntos</span>
+                        </span>
+                      )}
+                    </TableCell>
                     <TableCell className="whitespace-nowrap">
                       {t.prioridad ?? "Sin prioridad"}
                     </TableCell>

@@ -12,6 +12,7 @@ import {
   type FrecuenciaTarea,
   type TipoEvidenciaTarea,
 } from "@/lib/tareas";
+import { coloresPerfil } from "@/lib/roles/colores-perfil.server";
 
 const estados = [
   "pendiente",
@@ -31,7 +32,15 @@ export type Tarea = Omit<Tables<"obra_tareas">, "estatus"> & {
   estatus: TareaEstatus;
   asignado_nombre: string | null;
   creado_por_nombre: string | null;
+  /** Ruta de la foto de perfil en el bucket de avatares. */
+  asignado_avatar: string | null;
+  creado_por_avatar: string | null;
+  /** Color del rol de cada persona (hex), para el avatar sin foto. */
+  asignado_color: string | null;
+  creado_por_color: string | null;
   obra_nombre: string | null;
+  /** Número de archivos adjuntos a la tarea. */
+  adjuntos: number;
   /** Recurrentes abiertas: próxima vez que toca ejecutarla. */
   proxima_ejecucion?: string | null;
   requiere_evidencia?: boolean;
@@ -102,17 +111,34 @@ async function listar(
     if (error) throw new Error(error.message);
     if (!data.length) break;
     const ids = [...new Set(data.flatMap((t) => [t.asignado_a, t.creado_por]))];
-    const [personas, obras] = await Promise.all([
-      supabase.from("profiles").select("id,nombre_completo").in("id", ids),
+    const [personas, obras, colores, adjuntos] = await Promise.all([
+      supabase.from("profiles").select("id,nombre_completo,avatar_url").in("id", ids),
       obraId
         ? Promise.resolve({ data: [], error: null })
         : supabase
             .from("obras")
             .select("id,nombre")
             .in("id", [...new Set(data.map((t) => t.obra_id))]),
+      coloresPerfil(
+        supabase,
+        ids,
+        data.map((t) => t.obra_id),
+      ),
+      supabase
+        .from("obra_tarea_adjuntos")
+        .select("tarea_id")
+        .in(
+          "tarea_id",
+          data.map((t) => t.id),
+        ),
     ]);
-    if (personas.error || obras.error) throw new Error((personas.error ?? obras.error)?.message);
+    const fallo = personas.error ?? obras.error ?? adjuntos.error;
+    if (fallo) throw new Error(fallo.message);
+    const adjuntosPorTarea = new Map<string, number>();
+    for (const a of adjuntos.data ?? [])
+      adjuntosPorTarea.set(a.tarea_id, (adjuntosPorTarea.get(a.tarea_id) ?? 0) + 1);
     const nombres = new Map(personas.data?.map((p) => [p.id, p.nombre_completo]));
+    const avatares = new Map(personas.data?.map((p) => [p.id, p.avatar_url]));
     const obrasPorId = new Map(obras.data?.map((o) => [o.id, o.nombre]));
     tareas.push(
       ...data.map((t) => ({
@@ -122,7 +148,12 @@ async function listar(
         estatus: t.estatus as TareaEstatus,
         asignado_nombre: nombres.get(t.asignado_a) ?? null,
         creado_por_nombre: nombres.get(t.creado_por) ?? null,
+        asignado_avatar: avatares.get(t.asignado_a) ?? null,
+        creado_por_avatar: avatares.get(t.creado_por) ?? null,
+        asignado_color: colores.enObra(t.asignado_a, t.obra_id),
+        creado_por_color: colores.enObra(t.creado_por, t.obra_id),
         obra_nombre: obrasPorId.get(t.obra_id) ?? null,
+        adjuntos: adjuntosPorTarea.get(t.id) ?? 0,
       })),
     );
     if (data.length < tamano) break;
