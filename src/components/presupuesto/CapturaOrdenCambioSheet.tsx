@@ -148,13 +148,24 @@ export function CapturaOrdenCambioSheet({
     clave: string;
     cantidadDescendientes: number;
   } | null>(null);
+  // Lo eliminado en órdenes de cambio anteriores ya no forma parte del presupuesto:
+  // no se muestra al capturar una orden nueva, ni las partidas que se quedaron sin conceptos.
+  const vigenteActivo = useMemo(() => {
+    const vivos = vigente.filter((r) => !r.es_grupo && r.origen !== "eliminada");
+    return vigente.filter((r) => {
+      if (r.origen === "eliminada") return false;
+      if (!r.es_grupo) return true;
+      return vivos.some((h) => h.clave.startsWith(`${r.clave}.`));
+    });
+  }, [vigente]);
+
   const vigenteFiltrado = useMemo(() => {
     const termino = busqueda.trim().toLocaleLowerCase("es-MX");
-    if (!termino) return vigente;
+    if (!termino) return vigenteActivo;
 
-    const porClave = new Map(vigente.map((r) => [r.clave, r]));
+    const porClave = new Map(vigenteActivo.map((r) => [r.clave, r]));
     const coincidencias = new Set(
-      vigente
+      vigenteActivo
         .filter(
           (r) =>
             r.clave.toLocaleLowerCase("es-MX").includes(termino) ||
@@ -170,7 +181,7 @@ export function CapturaOrdenCambioSheet({
         padre = porClave.get(padre)?.parent_clave ?? null;
       }
     }
-    return vigente.filter((r) => {
+    return vigenteActivo.filter((r) => {
       if (visibles.has(r.clave)) return true;
       let padre = r.parent_clave;
       while (padre) {
@@ -179,7 +190,7 @@ export function CapturaOrdenCambioSheet({
       }
       return false;
     });
-  }, [vigente, busqueda]);
+  }, [vigenteActivo, busqueda]);
 
   // Cargar renglones existentes de la OC (si la estamos editando)
   useEffect(() => {
@@ -247,7 +258,7 @@ export function CapturaOrdenCambioSheet({
     for (const r of dels) {
       const raiz = r.clave.trim();
       clavesEliminadas.add(raiz);
-      for (const descendiente of vigente) {
+      for (const descendiente of vigenteActivo) {
         if (descendiente.clave.startsWith(`${raiz}.`)) clavesEliminadas.add(descendiente.clave);
       }
     }
@@ -255,7 +266,7 @@ export function CapturaOrdenCambioSheet({
       out.push({ clave, tipo_movimiento: "eliminacion" });
     }
     return out;
-  }, [mods, adds, dels, vigente]);
+  }, [mods, adds, dels, vigenteActivo]);
   const calc = useMemo(() => procesarOrdenCambio(vigente, input), [vigente, input]);
   const erroresPorClave = useMemo(() => {
     const map = new Map<string, string[]>();
@@ -317,7 +328,7 @@ export function CapturaOrdenCambioSheet({
   };
 
   const solicitarEliminacion = (n: VigenteNode) => {
-    const descendientes = vigente.filter((r) => r.clave.startsWith(`${n.clave}.`));
+    const descendientes = vigenteActivo.filter((r) => r.clave.startsWith(`${n.clave}.`));
     setEliminacionPendiente({ clave: n.clave, cantidadDescendientes: descendientes.length });
   };
 
@@ -351,7 +362,7 @@ export function CapturaOrdenCambioSheet({
   const detalleEliminacion = useMemo(() => {
     if (!eliminacionPendiente) return null;
     const raiz = eliminacionPendiente.clave;
-    const afectados = vigente
+    const afectados = vigenteActivo
       .filter((r) => r.clave === raiz || r.clave.startsWith(`${raiz}.`))
       .map((r) => {
         const mod = mods.find((m) => m.clave === r.clave);
@@ -367,7 +378,7 @@ export function CapturaOrdenCambioSheet({
     const adicionesDescartadas = adds.filter((a) => a.clave.trim().startsWith(`${raiz}.`));
     const total = afectados.reduce((suma, r) => suma + (r.importe ?? 0), 0);
     return { raiz, afectados, adicionesDescartadas, total };
-  }, [eliminacionPendiente, vigente, mods, adds]);
+  }, [eliminacionPendiente, vigenteActivo, mods, adds]);
 
   const confirmarEliminacion = () => {
     if (!eliminacionPendiente) return;
