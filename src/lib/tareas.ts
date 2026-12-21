@@ -189,6 +189,18 @@ export function fechaTarea(fecha: string | null) {
 }
 
 /** Valor compatible con `<input type="datetime-local">` en la hora local del usuario. */
+/**
+ * Fecha límite con la que nace una tarea o subtarea: el mismo día a las 12:00.
+ * Si ya pasó el mediodía, el día siguiente a las 12:00 (al crear, la fecha
+ * debe ser futura). Formato de <input type="datetime-local">.
+ */
+export function fechaPorDefectoTarea(ahora = new Date()) {
+  const mediodia = new Date(ahora);
+  mediodia.setHours(12, 0, 0, 0);
+  if (mediodia <= ahora) mediodia.setDate(mediodia.getDate() + 1);
+  return format(mediodia, "yyyy-MM-dd'T'HH:mm");
+}
+
 export function valorFechaHora(fecha: string | null) {
   if (!fecha) return "";
   const valor = new Date(fecha);

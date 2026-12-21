@@ -269,9 +269,8 @@ export function DetalleTarea({
                         Cancelar tarea
                       </Button>
                     )
-                  : (tarea.estatus === "cerrada"
-                      ? puedeValidar
-                      : director || (tarea.estatus === "completada" && esResponsable)) && (
+                  : // Solo Dirección reabre tareas terminadas, cerradas o canceladas.
+                    director && (
                       <Button onClick={() => cambio.mutate("pendiente")}>Reabrir tarea</Button>
                     )}
                 {puedeAdministrar && (

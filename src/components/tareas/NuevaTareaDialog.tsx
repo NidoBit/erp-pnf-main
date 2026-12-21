@@ -12,6 +12,7 @@ import {
   prioridadesTarea,
   tiposEvidenciaTarea,
   valorFechaHora,
+  fechaPorDefectoTarea,
   type FrecuenciaTarea,
   type TipoEvidenciaTarea,
 } from "@/lib/tareas";
@@ -94,7 +95,14 @@ export function NuevaTareaDialog({
   const [asignado, setAsignado] = useState(tarea?.asignado_a ?? defaultAsignado ?? "");
   const padreId = tarea?.padre_id ?? padreIdInicial ?? "";
   const esSubtarea = Boolean(padreId);
-  const [fechaLimite, setFechaLimite] = useState(valorFechaHora(tarea?.fecha_limite ?? null));
+  const [fechaLimite, setFechaLimite] = useState(
+    tarea ? valorFechaHora(tarea.fecha_limite) : fechaPorDefectoTarea(),
+  );
+  // Cada vez que se abre para crear, la fecha vuelve al mediodía de hoy: el
+  // diálogo del panel de la obra queda montado y su valor inicial envejece.
+  useEffect(() => {
+    if (open && !tarea) setFechaLimite(fechaPorDefectoTarea());
+  }, [open, tarea]);
   const [prioridad, setPrioridad] = useState<Tarea["prioridad"]>(tarea?.prioridad ?? null);
   const [requiereEvidencia, setRequiereEvidencia] = useState(tarea?.requiere_evidencia ?? false);
   const [tiposEvidencia, setTiposEvidencia] = useState<TipoEvidenciaTarea[]>(
@@ -184,7 +192,7 @@ export function NuevaTareaDialog({
       refrescarTareas(qc, obraId);
       setTitulo("");
       setDescripcion("");
-      setFechaLimite("");
+      setFechaLimite(fechaPorDefectoTarea());
       setPrioridad(null);
       setRequiereEvidencia(false);
       setTiposEvidencia([]);
@@ -437,7 +445,6 @@ export function NuevaTareaDialog({
                   </div>
                 ))}
               </div>
-              
             </fieldset>
           )}
           <SelectorArchivosTarea archivos={archivos} onCambio={setArchivos} />
