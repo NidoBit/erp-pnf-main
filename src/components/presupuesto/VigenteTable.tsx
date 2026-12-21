@@ -81,10 +81,7 @@ export function VigenteTable({
   const totalCambios = conteo.modificada + conteo.agregada + conteo.eliminada;
 
   const total = useMemo(
-    () =>
-      rows
-        .filter((r) => (r.nivel ?? 1) === 1)
-        .reduce((s, r) => s + Number(r.importe ?? 0), 0),
+    () => rows.filter((r) => (r.nivel ?? 1) === 1).reduce((s, r) => s + Number(r.importe ?? 0), 0),
     [rows],
   );
 
@@ -166,13 +163,27 @@ export function VigenteTable({
             </colgroup>
             <thead className="sticky top-0 z-10 bg-muted text-[11px] uppercase tracking-wider text-muted-foreground">
               <tr>
-                <th scope="col" className="text-left px-2 py-1.5 border-b border-border">Clave</th>
-                <th scope="col" className="text-left px-2 py-1.5 border-b border-border">Concepto</th>
-                <th scope="col" className="text-left px-2 py-1.5 border-b border-border">Cambio</th>
-                <th scope="col" className="text-left px-2 py-1.5 border-b border-border">Unidad</th>
-                <th scope="col" className="text-right px-2 py-1.5 border-b border-border">Cantidad</th>
-                <th scope="col" className="text-right px-2 py-1.5 border-b border-border">PU</th>
-                <th scope="col" className="text-right px-2 py-1.5 border-b border-border">Importe</th>
+                <th scope="col" className="text-left px-2 py-1.5 border-b border-border">
+                  Clave
+                </th>
+                <th scope="col" className="text-left px-2 py-1.5 border-b border-border">
+                  Concepto
+                </th>
+                <th scope="col" className="text-left px-2 py-1.5 border-b border-border">
+                  Cambio
+                </th>
+                <th scope="col" className="text-left px-2 py-1.5 border-b border-border">
+                  Unidad
+                </th>
+                <th scope="col" className="text-right px-2 py-1.5 border-b border-border">
+                  Cantidad
+                </th>
+                <th scope="col" className="text-right px-2 py-1.5 border-b border-border">
+                  PU
+                </th>
+                <th scope="col" className="text-right px-2 py-1.5 border-b border-border">
+                  Importe
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -217,104 +228,104 @@ export function VigenteTable({
                 );
 
                 return (
-                    <tr key={r.clave} className={rowClass}>
-                      <td
-                        className="px-2 py-1 tabular-nums whitespace-nowrap border-t border-border"
-                        style={{ paddingLeft: `${0.5 + ((r.nivel ?? 1) - 1) * 0.75}rem` }}
-                        title={r.clave}
-                      >
-                        {r.clave}
-                      </td>
-                      <td className="px-2 py-1 border-t border-border">
-                        {r.concepto ? (
-                          <button
-                            type="button"
-                            onClick={() => toggle(r.clave)}
-                            aria-expanded={expandida}
-                            className="flex w-full min-w-0 items-start gap-1 text-left hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
-                          >
-                            <ChevronRight
-                              aria-hidden
-                              className={cn(
-                                "mt-0.5 size-3 shrink-0 text-muted-foreground transition-transform",
-                                expandida && "rotate-90",
-                              )}
-                            />
-                            <span
-                              className={cn(
-                                "min-w-0",
-                                expandida ? "whitespace-normal break-words" : "truncate",
-                                eliminada && "line-through",
-                              )}
-                            >
-                              {r.concepto}
-                            </span>
-                          </button>
-                        ) : (
-                          "—"
-                        )}
-                      </td>
-                      <td className="px-2 py-1 border-t border-border">
-                        {sello && (
+                  <tr key={r.clave} className={rowClass}>
+                    <td
+                      className="px-2 py-1 tabular-nums whitespace-nowrap border-t border-border"
+                      style={{ paddingLeft: `${0.5 + ((r.nivel ?? 1) - 1) * 0.75}rem` }}
+                      title={r.clave}
+                    >
+                      {r.clave}
+                    </td>
+                    <td className="px-2 py-1 border-t border-border">
+                      {r.concepto ? (
+                        <button
+                          type="button"
+                          onClick={() => toggle(r.clave)}
+                          aria-expanded={expandida}
+                          className="flex w-full min-w-0 items-start gap-1 text-left hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+                        >
+                          <ChevronRight
+                            aria-hidden
+                            className={cn(
+                              "mt-0.5 size-3 shrink-0 text-muted-foreground transition-transform",
+                              expandida && "rotate-90",
+                            )}
+                          />
                           <span
                             className={cn(
-                              "inline-flex h-5 items-center rounded px-1.5 text-[11px] font-medium",
-                              sello.className,
+                              "min-w-0",
+                              expandida ? "whitespace-normal break-words" : "truncate",
+                              eliminada && "line-through",
                             )}
                           >
-                            {sello.label}
+                            {r.concepto}
                           </span>
-                        )}
-                      </td>
-                      <td className="px-2 py-1 text-muted-foreground whitespace-nowrap overflow-hidden text-ellipsis border-t border-border">
-                        {r.es_grupo ? "—" : (r.unidad ?? "—")}
-                      </td>
-                      <td className="px-2 py-1 text-right tabular-nums whitespace-nowrap border-t border-border">
-                        {r.es_grupo ? (
-                          "—"
-                        ) : eliminada ? (
-                          <span>0</span>
-                        ) : modCant ? (
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <span tabIndex={0} className={highlightClass}>
-                                {fmtNum(r.cantidad)}
-                              </span>
-                            </TooltipTrigger>
-                            {detalleCambio("cantidad")}
-                          </Tooltip>
-                        ) : (
-                          fmtNum(r.cantidad)
-                        )}
-                      </td>
-                      <td className="px-2 py-1 text-right tabular-nums whitespace-nowrap border-t border-border">
-                        {r.es_grupo ? (
-                          "—"
-                        ) : modPU ? (
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <span tabIndex={0} className={highlightClass}>
-                                {r.precio_unitario != null
-                                  ? formatMXN(Number(r.precio_unitario))
-                                  : "—"}
-                              </span>
-                            </TooltipTrigger>
-                            {detalleCambio("pu")}
-                          </Tooltip>
-                        ) : r.precio_unitario != null ? (
-                          formatMXN(Number(r.precio_unitario))
-                        ) : (
-                          "—"
-                        )}
-                      </td>
-                      <td className="px-2 py-1 text-right tabular-nums whitespace-nowrap border-t border-border">
-                        {eliminada
-                          ? formatMXN(0)
-                          : r.importe != null
-                            ? formatMXN(Number(r.importe))
-                            : "—"}
-                      </td>
-                    </tr>
+                        </button>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                    <td className="px-2 py-1 border-t border-border">
+                      {sello && (
+                        <span
+                          className={cn(
+                            "inline-flex h-5 items-center rounded px-1.5 text-[11px] font-medium",
+                            sello.className,
+                          )}
+                        >
+                          {sello.label}
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-2 py-1 text-muted-foreground whitespace-nowrap overflow-hidden text-ellipsis border-t border-border">
+                      {r.es_grupo ? "—" : (r.unidad ?? "—")}
+                    </td>
+                    <td className="px-2 py-1 text-right tabular-nums whitespace-nowrap border-t border-border">
+                      {r.es_grupo ? (
+                        "—"
+                      ) : eliminada ? (
+                        <span>0</span>
+                      ) : modCant ? (
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <span tabIndex={0} className={highlightClass}>
+                              {fmtNum(r.cantidad)}
+                            </span>
+                          </TooltipTrigger>
+                          {detalleCambio("cantidad")}
+                        </Tooltip>
+                      ) : (
+                        fmtNum(r.cantidad)
+                      )}
+                    </td>
+                    <td className="px-2 py-1 text-right tabular-nums whitespace-nowrap border-t border-border">
+                      {r.es_grupo ? (
+                        "—"
+                      ) : modPU ? (
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <span tabIndex={0} className={highlightClass}>
+                              {r.precio_unitario != null
+                                ? formatMXN(Number(r.precio_unitario))
+                                : "—"}
+                            </span>
+                          </TooltipTrigger>
+                          {detalleCambio("pu")}
+                        </Tooltip>
+                      ) : r.precio_unitario != null ? (
+                        formatMXN(Number(r.precio_unitario))
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                    <td className="px-2 py-1 text-right tabular-nums whitespace-nowrap border-t border-border">
+                      {eliminada
+                        ? formatMXN(0)
+                        : r.importe != null
+                          ? formatMXN(Number(r.importe))
+                          : "—"}
+                    </td>
+                  </tr>
                 );
               })}
             </tbody>

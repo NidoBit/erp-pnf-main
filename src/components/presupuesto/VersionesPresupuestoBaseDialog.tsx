@@ -84,10 +84,7 @@ export function VersionesPresupuestoBaseDialog({
                       <span className="truncate">{origenLabel(v)}</span>
                       {v.version > 0 && (
                         <span
-                          className={cn(
-                            "ml-auto tabular-nums",
-                            v.delta < 0 && "text-destructive",
-                          )}
+                          className={cn("ml-auto tabular-nums", v.delta < 0 && "text-destructive")}
                         >
                           Δ {formatMXN(v.delta)}
                         </span>
