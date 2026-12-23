@@ -7,6 +7,17 @@ export function formatMXN(n: number | null | undefined): string {
   }).format(Number(n));
 }
 
+const formatoCantidad = new Intl.NumberFormat("es-MX", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+/** Cantidad con dos decimales siempre (1 → "1.00", 1234.5 → "1,234.50"). */
+export function formatCantidad(n: number | null | undefined): string {
+  if (n == null || isNaN(Number(n))) return "—";
+  return formatoCantidad.format(Number(n));
+}
+
 export function formatDate(d: string | null | undefined): string {
   if (!d) return "—";
   try {

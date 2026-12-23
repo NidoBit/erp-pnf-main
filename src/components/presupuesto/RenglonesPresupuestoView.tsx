@@ -2,7 +2,7 @@
 import { useMemo } from "react";
 import { procesarRenglones, type RenglonInput } from "@/lib/presupuesto-utils";
 import { Card } from "@/components/ui/card";
-import { formatMXN } from "@/lib/format";
+import { formatCantidad, formatMXN } from "@/lib/format";
 
 export function RenglonesPresupuestoView({
   renglones,
@@ -64,7 +64,7 @@ export function RenglonesPresupuestoView({
               ) : (
                 <>
                   <td className="p-2">{r.unidad ?? "—"}</td>
-                  <td className="p-2 text-right tabular-nums">{r.cantidad ?? "—"}</td>
+                  <td className="p-2 text-right tabular-nums">{formatCantidad(r.cantidad)}</td>
                   <td className="p-2 text-right tabular-nums">
                     {r.precio_unitario != null ? formatMXN(r.precio_unitario) : "—"}
                   </td>

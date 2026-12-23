@@ -29,7 +29,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -40,7 +39,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Plus, Trash2, AlertCircle, Check, CheckCircle2, Circle, Pencil, RotateCcw, Search, X } from "lucide-react";
+import { Plus, Trash2, AlertCircle, Check, CheckCircle2, ChevronRight, Circle, Pencil, RotateCcw, Search, X } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { useSacudir } from "@/components/anim/useSacudir";
 import { formatMXN } from "@/lib/format";
@@ -131,6 +130,15 @@ export function CapturaOrdenCambioSheet({
   const [adds, setAdds] = useState<AddRow[]>([]);
   const [dels, setDels] = useState<DelRow[]>([]);
   const [busqueda, setBusqueda] = useState("");
+  // Conceptos desplegados (texto completo en varias líneas) en la tabla principal.
+  const [conceptosExpandidos, setConceptosExpandidos] = useState<Set<string>>(() => new Set());
+  const alternarConcepto = (clave: string) =>
+    setConceptosExpandidos((prev) => {
+      const next = new Set(prev);
+      if (next.has(clave)) next.delete(clave);
+      else next.add(clave);
+      return next;
+    });
   const [cantidadDrafts, setCantidadDrafts] = useState<Record<string, string>>({});
   const [precioDrafts, setPrecioDrafts] = useState<Record<string, string>>({});
   const [precioTablaDrafts, setPrecioTablaDrafts] = useState<Record<string, string>>({});
@@ -819,20 +827,30 @@ export function CapturaOrdenCambioSheet({
                             </span>
                           </td>
                           <td className="p-2 max-w-0">
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <div className="truncate whitespace-nowrap overflow-hidden text-ellipsis cursor-default">
-                                  {r.concepto}
-                                </div>
-                              </TooltipTrigger>
-                              <TooltipContent
-                                side="top"
-                                align="start"
-                                className="max-w-md whitespace-normal"
+                            {r.concepto ? (
+                              <button
+                                type="button"
+                                onClick={() => alternarConcepto(r.clave)}
+                                aria-expanded={conceptosExpandidos.has(r.clave)}
+                                className="flex w-full min-w-0 items-start gap-1 rounded-sm text-left hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                               >
-                                {r.concepto}
-                              </TooltipContent>
-                            </Tooltip>
+                                <ChevronRight
+                                  aria-hidden="true"
+                                  className={`mt-0.5 size-3 shrink-0 text-muted-foreground transition-transform ${
+                                    conceptosExpandidos.has(r.clave) ? "rotate-90" : ""
+                                  }`}
+                                />
+                                <span
+                                  className={`min-w-0 ${
+                                    conceptosExpandidos.has(r.clave) ? "whitespace-normal break-words" : "truncate"
+                                  }`}
+                                >
+                                  {r.concepto}
+                                </span>
+                              </button>
+                            ) : (
+                              "—"
+                            )}
                           </td>
                           <td className="p-2 text-center text-muted-foreground">{r.unidad ?? "—"}</td>
                           <td className="p-2 text-center tabular-nums whitespace-nowrap">

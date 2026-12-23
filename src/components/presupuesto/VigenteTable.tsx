@@ -5,8 +5,8 @@ import { ChevronRight } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { formatMXN } from "@/lib/format";
-import { claseFilaPresupuesto } from "@/lib/presupuesto-utils";
+import { formatCantidad, formatMXN } from "@/lib/format";
+import { anchoColumnaClave, claseFilaPresupuesto } from "@/lib/presupuesto-utils";
 import { cn } from "@/lib/utils";
 
 export type VigenteRow = {
@@ -27,8 +27,7 @@ export type VigenteRow = {
 
 type Filtro = "todos" | "cambios" | "sin-eliminados";
 
-const fmtNum = (v: number | null | undefined) =>
-  v != null ? Number(v).toLocaleString("es-MX") : "—";
+const fmtNum = formatCantidad;
 
 const fmtDelta = (v: number) => `${v > 0 ? "+" : ""}${formatMXN(v)}`;
 
@@ -82,6 +81,12 @@ export function VigenteTable({
 
   const total = useMemo(
     () => rows.filter((r) => (r.nivel ?? 1) === 1).reduce((s, r) => s + Number(r.importe ?? 0), 0),
+    [rows],
+  );
+
+  // Se calcula sobre todas las filas para que el ancho no salte al filtrar.
+  const anchoClave = useMemo(
+    () => anchoColumnaClave(rows, { sangriaRem: 0.75, extraRem: 1 }),
     [rows],
   );
 
@@ -153,7 +158,7 @@ export function VigenteTable({
         <Card className={cn("overflow-auto", llenar ? "min-h-0 flex-1" : "max-h-[70vh]")}>
           <table className="w-full min-w-[760px] text-xs table-fixed border-separate border-spacing-0">
             <colgroup>
-              <col className="w-36" />
+              <col style={{ width: anchoClave }} />
               <col />
               <col className="w-24" />
               <col className="w-16" />

@@ -165,6 +165,12 @@ export function CapturaPresupuestoSheet({
 
   // Claves padre (partidas que tienen al menos un hijo)
   const clavesPadre = useMemo(() => calcularClavesPadre(rows.map((r) => r.clave)), [rows]);
+  // Todas las celdas Clave miden lo mismo: lo justo para la clave más larga
+  // (mín. 4 caracteres) más el padding y borde del Input.
+  const anchoInputClave = useMemo(() => {
+    const largo = Math.max(4, ...rows.map((r) => r.clave.trim().length));
+    return `calc(${largo}ch + 1.75rem)`;
+  }, [rows]);
 
   const guardar = useServerFn(guardarRenglones);
   const guardarM = useMutation({
@@ -472,7 +478,7 @@ export function CapturaPresupuestoSheet({
                 <table className="w-full min-w-[960px] text-sm">
                   <thead className="sticky top-0 z-20 bg-muted text-xs uppercase tracking-wider text-muted-foreground">
                     <tr>
-                      <th className="sticky top-0 z-20 text-center p-2 w-24 bg-muted">Clave</th>
+                      <th className="sticky top-0 z-20 text-center p-2 w-px bg-muted">Clave</th>
                       <th className="sticky top-0 z-20 text-center p-2 bg-muted">Concepto</th>
                       <th className="sticky top-0 z-20 text-center p-2 w-20 bg-muted">Unidad</th>
                       <th className="sticky top-0 z-20 text-center p-2 w-15 bg-muted">Cantidad</th>
@@ -505,7 +511,8 @@ export function CapturaPresupuestoSheet({
                               value={r.clave}
                               onChange={(e) => updateRow(r._id, { clave: e.target.value })}
                               placeholder="1.1"
-                              className="h-8"
+                              className="h-8 tabular-nums"
+                              style={{ width: anchoInputClave }}
                               disabled={importing}
                             />
                           </td>

@@ -1,14 +1,19 @@
 "use client";
 
+import { useState } from "react";
+import { ChevronRight } from "lucide-react";
 import { useServerFn } from "@/lib/server-fn/client";
 import { useQuery } from "@tanstack/react-query";
 import { getComparativoOC } from "@/lib/api-client/presupuestos.functions";
 import type { RenglonComparativoOC, ValoresComparativo } from "@/lib/api/presupuestos.functions";
 import { Card } from "@/components/ui/card";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { formatMXN } from "@/lib/format";
 
-const formatoCantidad = new Intl.NumberFormat("es-MX", { maximumFractionDigits: 4 });
+const formatoCantidad = new Intl.NumberFormat("es-MX", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
 
 // Rojo = eliminado, amarillo = modificado, verde = agregado.
 const ESTILO_MOV: Record<
@@ -59,6 +64,15 @@ export function ComparativoOrdenCambio({ presupuestoId }: { presupuestoId: strin
     queryKey: ["presupuesto", presupuestoId, "comparativo"],
     queryFn: () => fetchComparativo({ data: { id: presupuestoId } }),
   });
+  // Conceptos desplegados (texto completo en varias líneas), por renglón.
+  const [expandidos, setExpandidos] = useState<Set<string>>(() => new Set());
+  const alternar = (id: string) =>
+    setExpandidos((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
 
   if (isLoading) return <p className="text-sm text-muted-foreground">Cargando comparativo…</p>;
   if (error) return <p className="text-sm text-destructive">{(error as Error).message}</p>;
@@ -130,16 +144,30 @@ export function ComparativoOrdenCambio({ presupuestoId }: { presupuestoId: strin
                       </div>
                     </td>
                     <td className="px-2 py-1 max-w-0">
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <div className={`truncate cursor-default ${eliminado ? "line-through decoration-red-600/60" : ""}`}>
-                            {r.concepto}
-                          </div>
-                        </TooltipTrigger>
-                        <TooltipContent side="top" align="start" className="max-w-md whitespace-normal">
-                          {r.concepto}
-                        </TooltipContent>
-                      </Tooltip>
+                      {(() => {
+                        const id = `${r.tipo_movimiento}-${r.clave}`;
+                        const abierto = expandidos.has(id);
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => alternar(id)}
+                            aria-expanded={abierto}
+                            className="flex w-full min-w-0 items-start gap-1 rounded-sm text-left hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            <ChevronRight
+                              aria-hidden="true"
+                              className={`mt-0.5 size-3 shrink-0 text-muted-foreground transition-transform ${abierto ? "rotate-90" : ""}`}
+                            />
+                            <span
+                              className={`min-w-0 ${abierto ? "whitespace-normal break-words" : "truncate"} ${
+                                eliminado ? "line-through decoration-red-600/60" : ""
+                              }`}
+                            >
+                              {r.concepto}
+                            </span>
+                          </button>
+                        );
+                      })()}
                     </td>
                     <td className="px-2 py-1 text-muted-foreground whitespace-nowrap">{r.unidad ?? "—"}</td>
                     <td className={`${celda} border-l border-border`}>{cantidad(r.antes?.cantidad)}</td>

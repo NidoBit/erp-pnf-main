@@ -51,6 +51,27 @@ export function claseFilaPresupuesto(nivel: number, esGrupo = nivel < 3): string
   return "bg-card";
 }
 
+/**
+ * Ancho CSS justo para la columna Clave: la clave más larga de cada nivel más
+ * su sangría. Las claves son dígitos y puntos con `tabular-nums`, así que `ch`
+ * (ancho del "0") cubre cada carácter sin que se corte ni se envuelva.
+ */
+export function anchoColumnaClave(
+  renglones: { clave: string; nivel?: number | null }[],
+  { sangriaRem = 0, extraRem = 1, minimoRem = 3.5 } = {},
+): string {
+  const maxPorNivel = new Map<number, number>();
+  for (const r of renglones) {
+    const nivel = r.nivel ?? 1;
+    const largo = r.clave.trim().length;
+    if (largo > (maxPorNivel.get(nivel) ?? 0)) maxPorNivel.set(nivel, largo);
+  }
+  const candidatos = [...maxPorNivel].map(
+    ([nivel, largo]) => `calc(${largo}ch + ${(nivel - 1) * sangriaRem + extraRem}rem)`,
+  );
+  return `max(${[`${minimoRem}rem`, ...candidatos].join(", ")})`;
+}
+
 export function esGrupoPresupuesto(renglon: RenglonInput, tieneHijos: boolean): boolean {
   const nivel = nivelDeClave(renglon.clave);
   if (nivel === 1 || tieneHijos) return true;

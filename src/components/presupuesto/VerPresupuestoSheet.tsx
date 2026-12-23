@@ -7,8 +7,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { formatMXN } from "@/lib/format";
-import { claseFilaPresupuesto } from "@/lib/presupuesto-utils";
+import { formatCantidad, formatMXN } from "@/lib/format";
+import { anchoColumnaClave, claseFilaPresupuesto } from "@/lib/presupuesto-utils";
 import { ComparativoOrdenCambio } from "./ComparativoOrdenCambio";
 
 type Renglon = {
@@ -50,6 +50,13 @@ export function VerPresupuestoSheet({
 
   const presupuesto = data?.presupuesto;
   const renglones = (data?.renglones ?? []) as Renglon[];
+  // Si hay movimientos de OC, la clave lleva al lado su badge (~4rem con el espacio).
+  const anchoClave = anchoColumnaClave(renglones, {
+    sangriaRem: 1,
+    extraRem: renglones.some((r) => r.tipo_movimiento && MOV_LABEL[r.tipo_movimiento])
+      ? 5
+      : 1,
+  });
   const esOC = presupuesto?.tipo === "adenda";
 
   return (
@@ -123,7 +130,7 @@ export function VerPresupuestoSheet({
               <Card className="h-full overflow-auto">
                 <table className="w-full min-w-[640px] text-xs table-fixed">
                   <colgroup>
-                    <col className="w-28" />
+                    <col style={{ width: anchoClave }} />
                     <col />
                     <col className="w-16" />
                     <col className="w-20" />
@@ -154,7 +161,7 @@ export function VerPresupuestoSheet({
                             style={{ paddingLeft: `${0.5 + (r.nivel - 1) * 1}rem` }}
                           >
                             <div className="flex items-center gap-1.5">
-                              <span className="truncate">{r.clave}</span>
+                              <span className="shrink-0">{r.clave}</span>
                               {mov && (
                                 <Badge
                                   variant={mov.variant}
@@ -185,7 +192,7 @@ export function VerPresupuestoSheet({
                             {r.unidad ?? "—"}
                           </td>
                           <td className="px-2 py-1 text-right tabular-nums whitespace-nowrap">
-                            {r.cantidad != null ? Number(r.cantidad).toLocaleString("es-MX") : "—"}
+                            {formatCantidad(r.cantidad)}
                           </td>
                           <td className="px-2 py-1 text-right tabular-nums whitespace-nowrap">
                             {r.precio_unitario != null ? formatMXN(Number(r.precio_unitario)) : "—"}
