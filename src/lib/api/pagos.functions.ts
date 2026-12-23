@@ -2,6 +2,7 @@ import { requirePermission } from "@/lib/permisos/require";
 import { createServerFn } from "@/lib/server-fn";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { facturasSchema, type ComplementoFactura, type OrigenPago } from "@/lib/facturas-pago";
 
 async function getCtx(supabase: any, userId: string) {
   const { data: profile } = await supabase
@@ -27,6 +28,29 @@ function assertPayer(roles: Set<string>) {
 
 const metodoEnum = z.enum(["efectivo", "transferencia", "cheque"]);
 
+const SELECT_FACTURAS =
+  "facturas:pago_facturas(id, uuid_fiscal, serie_folio, nombre_emisor, total, metodo_pago, pdf_path, pdf_nombre, xml_path, xml_nombre)";
+
+/** Pone en cada factura de los pagos sus complementos de pago. */
+async function agregarComplementos<P extends { facturas: { uuid_fiscal: string }[] }>(
+  companyId: string,
+  pagos: P[],
+) {
+  type Factura = P["facturas"][number] & { complementos: ComplementoFactura[] };
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { conComplementos } = await import("@/lib/facturas-pago.server");
+  const facturas: Factura[] = await conComplementos(
+    supabaseAdmin,
+    companyId,
+    pagos.flatMap((p): P["facturas"][number][] => p.facturas),
+  );
+  let i = 0;
+  return pagos.map(({ facturas: propias, ...p }) => ({
+    ...p,
+    facturas: propias.map(() => facturas[i++]),
+  }));
+}
+
 const registrarOCSchema = z.object({
   ocId: z.string().uuid(),
   cuentaId: z.string().uuid(),
@@ -35,6 +59,9 @@ const registrarOCSchema = z.object({
   fecha: z.string().min(10).max(10),
   referencia: z.string().trim().max(120).optional().nullable(),
   notas: z.string().trim().max(500).optional().nullable(),
+  facturas: facturasSchema.default([]),
+  /** Registra el pago sin facturas y activa los recordatorios cada hora. */
+  urgenteSinFactura: z.boolean().default(false),
 });
 
 export const registrarPagoOC = createServerFn({ method: "POST" })
@@ -93,6 +120,18 @@ export const registrarPagoOC = createServerFn({ method: "POST" })
       (oc.proveedor as { razon_social?: string } | null)?.razon_social ?? "Proveedor";
     const concepto = `Pago OC ${oc.folio} · ${proveedorNombre}`;
 
+    const { prepararFacturas, guardarFacturas, completarPagosCubiertos } =
+      await import("@/lib/facturas-pago.server");
+    const origen = { tipo: "oc" as const, id: data.ocId };
+    const preparadas = await prepararFacturas(supabaseAdmin, {
+      companyId,
+      userId,
+      origen,
+      monto: data.monto,
+      facturas: data.facturas,
+      urgente: data.urgenteSinFactura,
+    });
+
     // 1. Insert pago
     const { data: pago, error: pErr } = await supabaseAdmin
       .from("pagos")
@@ -108,10 +147,25 @@ export const registrarPagoOC = createServerFn({ method: "POST" })
         origen_tipo: "oc",
         origen_id: data.ocId,
         creado_por: userId,
+        factura_estatus: preparadas.estatus,
       })
       .select("id")
       .single();
     if (pErr) throw new Error(pErr.message);
+
+    // 1b. Facturas (si el pago se revierte, se borran en cascada)
+    try {
+      await guardarFacturas(supabaseAdmin, {
+        companyId,
+        userId,
+        origen,
+        pagoId: pago.id,
+        facturas: preparadas.facturas,
+      });
+    } catch (e) {
+      await supabaseAdmin.from("pagos").delete().eq("id", pago.id);
+      throw e;
+    }
 
     // 2. Insert movimiento
     const { data: mov, error: mErr } = await supabaseAdmin
@@ -178,6 +232,11 @@ export const registrarPagoOC = createServerFn({ method: "POST" })
       throw new Error(ocUpdErr.message);
     }
 
+    // El pago ya quedó: un fallo aquí no debe reportarse como pago fallido.
+    if (preparadas.facturas.length) {
+      await completarPagosCubiertos(supabaseAdmin, companyId, origen).catch(console.error);
+    }
+
     return { id: pago.id };
   });
 
@@ -194,7 +253,7 @@ export const listPagosOC = createServerFn({ method: "POST" })
     const { data: rows, error } = await supabase
       .from("pagos")
       .select(
-        "id, fecha, monto, metodo, referencia, concepto, notas, cancelado_at, created_at, cuenta:cuentas(id, nombre, tipo)",
+        `id, fecha, monto, metodo, referencia, concepto, notas, cancelado_at, created_at, factura_estatus, cuenta:cuentas(id, nombre, tipo), ${SELECT_FACTURAS}`,
       )
       .eq("company_id", companyId)
       .eq("origen_tipo", "oc")
@@ -203,7 +262,7 @@ export const listPagosOC = createServerFn({ method: "POST" })
       .order("fecha", { ascending: false })
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
-    return rows ?? [];
+    return agregarComplementos(companyId, rows ?? []);
   });
 
 export const cancelarPagoOC = createServerFn({ method: "POST" })
@@ -463,6 +522,9 @@ const registrarCxPSchema = z.object({
   fecha: z.string().min(10).max(10),
   referencia: z.string().trim().max(120).optional().nullable(),
   notas: z.string().trim().max(500).optional().nullable(),
+  facturas: facturasSchema.default([]),
+  /** Registra el pago sin facturas y activa los recordatorios cada hora. */
+  urgenteSinFactura: z.boolean().default(false),
 });
 
 export const registrarPagoCxP = createServerFn({ method: "POST" })
@@ -533,6 +595,18 @@ export const registrarPagoCxP = createServerFn({ method: "POST" })
 
     const concepto = `Pago CxP ${cxp.folio} · ${cxp.beneficiario_nombre}`;
 
+    const { prepararFacturas, guardarFacturas, completarPagosCubiertos } =
+      await import("@/lib/facturas-pago.server");
+    const origen = { tipo: "cxp" as const, id: data.cxpId };
+    const preparadas = await prepararFacturas(supabaseAdmin, {
+      companyId,
+      userId,
+      origen,
+      monto: data.monto,
+      facturas: data.facturas,
+      urgente: data.urgenteSinFactura,
+    });
+
     // 1. Insert pago
     const { data: pago, error: pErr } = await supabaseAdmin
       .from("pagos")
@@ -548,10 +622,25 @@ export const registrarPagoCxP = createServerFn({ method: "POST" })
         origen_tipo: "cxp",
         origen_id: data.cxpId,
         creado_por: userId,
+        factura_estatus: preparadas.estatus,
       })
       .select("id")
       .single();
     if (pErr) throw new Error(pErr.message);
+
+    // 1b. Facturas (si el pago se revierte, se borran en cascada)
+    try {
+      await guardarFacturas(supabaseAdmin, {
+        companyId,
+        userId,
+        origen,
+        pagoId: pago.id,
+        facturas: preparadas.facturas,
+      });
+    } catch (e) {
+      await supabaseAdmin.from("pagos").delete().eq("id", pago.id);
+      throw e;
+    }
 
     // 2. Insert movimiento
     const { data: mov, error: mErr } = await supabaseAdmin
@@ -710,7 +799,113 @@ export const registrarPagoCxP = createServerFn({ method: "POST" })
       }
     }
 
+    // El pago ya quedó: un fallo aquí no debe reportarse como pago fallido.
+    if (preparadas.facturas.length) {
+      await completarPagosCubiertos(supabaseAdmin, companyId, origen).catch(console.error);
+    }
+
     return { id: pago.id };
+  });
+
+// ============================================================
+// Facturas de los pagos (PDF y XML)
+// ============================================================
+
+/** Lo que la ventana de pago necesita para saber si debe pedir facturas. */
+export const getFacturasOrigen = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ origenTipo: z.enum(["oc", "cxp"]), origenId: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { companyId, roles } = await getCtx(supabase, userId);
+    assertPayer(roles);
+    await requirePermission(supabase, userId, "cxp.registrar_pago", {
+      table: data.origenTipo === "oc" ? "ordenes_compra" : "cuentas_por_pagar",
+      id: data.origenId,
+    });
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { estadoFacturas } = await import("@/lib/facturas-pago.server");
+    return estadoFacturas(supabaseAdmin, companyId, { tipo: data.origenTipo, id: data.origenId });
+  });
+
+/** Pagos sin factura (todos) y los últimos que ya la tienen. */
+export const listPagosConFactura = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context;
+    const { companyId, roles } = await getCtx(supabase, userId);
+    assertPayer(roles);
+    await requirePermission(supabase, userId, "cxp.ver");
+
+    const porEstatus = (estatus: "pendiente" | "completa") =>
+      supabase
+        .from("pagos")
+        .select(`id, fecha, monto, concepto, factura_estatus, creado_por, ${SELECT_FACTURAS}`)
+        .eq("company_id", companyId)
+        .eq("factura_estatus", estatus)
+        .is("cancelado_at", null)
+        .order("created_at", { ascending: false });
+    const [pendientes, completos] = await Promise.all([
+      porEstatus("pendiente"),
+      porEstatus("completa").limit(100),
+    ]);
+    const error = pendientes.error ?? completos.error;
+    if (error) throw new Error(error.message);
+    return agregarComplementos(companyId, [...(pendientes.data ?? []), ...(completos.data ?? [])]);
+  });
+
+/** Sube las facturas de un pago urgente; con eso se apagan los recordatorios. */
+export const subirFacturasPago = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ pagoId: z.string().uuid(), facturas: facturasSchema.min(1) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { companyId, roles } = await getCtx(supabase, userId);
+    assertPayer(roles);
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: pago, error } = await supabaseAdmin
+      .from("pagos")
+      .select("id, company_id, origen_tipo, origen_id, factura_estatus, cancelado_at")
+      .eq("id", data.pagoId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!pago || pago.company_id !== companyId) throw new Error("Pago no encontrado");
+    if (pago.cancelado_at) throw new Error("El pago está cancelado");
+    if (pago.factura_estatus !== "pendiente") {
+      throw new Error("Este pago no tiene facturas pendientes");
+    }
+    const origen = { tipo: pago.origen_tipo as OrigenPago, id: pago.origen_id };
+    await requirePermission(supabase, userId, "cxp.registrar_pago", {
+      table: origen.tipo === "oc" ? "ordenes_compra" : "cuentas_por_pagar",
+      id: origen.id,
+    });
+
+    const { validarFacturas, guardarFacturas, completarPagosCubiertos } =
+      await import("@/lib/facturas-pago.server");
+    const facturas = await validarFacturas(supabaseAdmin, companyId, userId, data.facturas);
+    await guardarFacturas(supabaseAdmin, {
+      companyId,
+      userId,
+      origen,
+      pagoId: pago.id,
+      facturas,
+    });
+    const { error: uErr } = await supabaseAdmin
+      .from("pagos")
+      .update({ factura_estatus: "completa" })
+      .eq("id", pago.id);
+    if (uErr) {
+      // Sin esto, el reintento chocaría con las facturas ya guardadas.
+      await supabaseAdmin.from("pago_facturas").delete().eq("pago_id", pago.id);
+      throw new Error(uErr.message);
+    }
+    await completarPagosCubiertos(supabaseAdmin, companyId, origen).catch(console.error);
+    return { ok: true };
   });
 
 // ============================================================

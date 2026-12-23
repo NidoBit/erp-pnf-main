@@ -15,6 +15,7 @@ import * as m_api_destajos_functions from "@/lib/api/destajos.functions";
 import * as m_api_estado_resultados_functions from "@/lib/api/estado-resultados.functions";
 import * as m_api_estimaciones_functions from "@/lib/api/estimaciones.functions";
 import * as m_api_example_functions from "@/lib/api/example.functions";
+import * as m_api_facturas_functions from "@/lib/api/facturas.functions";
 import * as m_api_gastos_obra_functions from "@/lib/api/gastos-obra.functions";
 import * as m_api_gastos_oficina_functions from "@/lib/api/gastos-oficina.functions";
 import * as m_api_insumos_functions from "@/lib/api/insumos.functions";
@@ -154,6 +155,12 @@ export const registry: Record<string, { __execute: (input?: { data?: unknown }) 
   "api/estimaciones.functions.getEstimacion": m_api_estimaciones_functions.getEstimacion,
   "api/estimaciones.functions.eliminarEstimacion": m_api_estimaciones_functions.eliminarEstimacion,
   "api/example.functions.getGreeting": m_api_example_functions.getGreeting,
+  "api/facturas.functions.listFacturasOC": m_api_facturas_functions.listFacturasOC,
+  "api/facturas.functions.agregarFacturasOC": m_api_facturas_functions.agregarFacturasOC,
+  "api/facturas.functions.eliminarFacturaOC": m_api_facturas_functions.eliminarFacturaOC,
+  "api/facturas.functions.asignarConceptoFactura": m_api_facturas_functions.asignarConceptoFactura,
+  "api/facturas.functions.agregarComplementoPago": m_api_facturas_functions.agregarComplementoPago,
+  "api/facturas.functions.eliminarComplementoPago": m_api_facturas_functions.eliminarComplementoPago,
   "api/gastos-obra.functions.listGastosObra": m_api_gastos_obra_functions.listGastosObra,
   "api/gastos-obra.functions.getGastoObra": m_api_gastos_obra_functions.getGastoObra,
   "api/gastos-obra.functions.guardarGastoObra": m_api_gastos_obra_functions.guardarGastoObra,
@@ -224,6 +231,9 @@ export const registry: Record<string, { __execute: (input?: { data?: unknown }) 
   "api/pagos.functions.listCxPDestajoPendientes": m_api_pagos_functions.listCxPDestajoPendientes,
   "api/pagos.functions.listCxPSubcontratoPendientes": m_api_pagos_functions.listCxPSubcontratoPendientes,
   "api/pagos.functions.registrarPagoCxP": m_api_pagos_functions.registrarPagoCxP,
+  "api/pagos.functions.getFacturasOrigen": m_api_pagos_functions.getFacturasOrigen,
+  "api/pagos.functions.listPagosConFactura": m_api_pagos_functions.listPagosConFactura,
+  "api/pagos.functions.subirFacturasPago": m_api_pagos_functions.subirFacturasPago,
   "api/pagos.functions.listCxPCajaChicaFondoPendientes": m_api_pagos_functions.listCxPCajaChicaFondoPendientes,
   "api/pendientes.functions.getPendientes": m_api_pendientes_functions.getPendientes,
   "api/permisos.functions.listRolePermissions": m_api_permisos_functions.listRolePermissions,
@@ -280,6 +290,7 @@ export const registry: Record<string, { __execute: (input?: { data?: unknown }) 
   "api/solicitudes-cotizacion.functions.eliminarSolicitud": m_api_solicitudes_cotizacion_functions.eliminarSolicitud,
   "api/solicitudes-cotizacion.functions.marcarSCEnviada": m_api_solicitudes_cotizacion_functions.marcarSCEnviada,
   "api/solicitudes-cotizacion.functions.capturarRespuesta": m_api_solicitudes_cotizacion_functions.capturarRespuesta,
+  "api/solicitudes-cotizacion.functions.adjuntarPdfCotizacion": m_api_solicitudes_cotizacion_functions.adjuntarPdfCotizacion,
   "api/solicitudes-cotizacion.functions.descartarSolicitud": m_api_solicitudes_cotizacion_functions.descartarSolicitud,
   "api/solicitudes-cotizacion.functions.getDatosPDF": m_api_solicitudes_cotizacion_functions.getDatosPDF,
   "api/subcontratos.functions.listSubcontratos": m_api_subcontratos_functions.listSubcontratos,

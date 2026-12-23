@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useServerFn } from "@/lib/server-fn/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Building2, Search, HandCoins } from "lucide-react";
@@ -46,7 +47,10 @@ import { GasolinasPorPagarTab } from "./GasolinasPorPagarTab";
 import { CajaChicaPorPagarTab } from "./CajaChicaPorPagarTab";
 import { NominaPorPagarTab } from "./NominaPorPagarTab";
 import { listSemanasNominaPorPagar } from "@/lib/api-client/nominas.functions";
+import { listPagosConFactura } from "@/lib/api-client/pagos.functions";
 import { formatMXN, formatDate } from "@/lib/format";
+import { useNavigate } from "@/lib/navigation";
+import { FacturasPagosTab } from "./FacturasPagosTab";
 
 type Row = {
   proveedor_id: string;
@@ -120,6 +124,25 @@ export function CuentasPorPagarModule() {
     queryFn: () => fetchNominaCount(),
   });
 
+  const pagosFacturasQ = useQuery({
+    queryKey: ["pagos-facturas"],
+    queryFn: () => listPagosConFactura(),
+  });
+  const facturasPendientesCount = (pagosFacturasQ.data ?? []).filter(
+    (p) => p.factura_estatus === "pendiente",
+  ).length;
+
+  // El recordatorio de facturas enlaza a ?tab=facturas&pago=<id>.
+  const params = useSearchParams();
+  const pathname = usePathname();
+  const navigate = useNavigate();
+  const pagoEnUrl = params.get("pago");
+  const abrirFacturas = params.get("tab") === "facturas";
+  const [tab, setTab] = useState(abrirFacturas ? "facturas" : "proveedores");
+  useEffect(() => {
+    if (abrirFacturas) setTab("facturas");
+  }, [abrirFacturas, pagoEnUrl]);
+
   const rows: Row[] = ((saldosQ.data ?? []) as Row[]).filter((r) =>
     r.razon_social.toLowerCase().includes(q.toLowerCase()),
   );
@@ -150,7 +173,7 @@ export function CuentasPorPagarModule() {
 
         </header>
 
-        <Tabs defaultValue="proveedores">
+        <Tabs value={tab} onValueChange={setTab}>
           <TabsList>
             <TabsTrigger value="proveedores">
               Proveedores (OC)
@@ -205,6 +228,14 @@ export function CuentasPorPagarModule() {
               {nominaPendientesCount > 0 && (
                 <span className="ml-2 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-destructive text-destructive-foreground text-xs font-bold leading-none">
                   {nominaPendientesCount > 99 ? "99+" : nominaPendientesCount}
+                </span>
+              )}
+            </TabsTrigger>
+            <TabsTrigger value="facturas">
+              Facturas
+              {facturasPendientesCount > 0 && (
+                <span className="ml-2 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-destructive text-destructive-foreground text-xs font-bold leading-none">
+                  {facturasPendientesCount > 99 ? "99+" : facturasPendientesCount}
                 </span>
               )}
             </TabsTrigger>
@@ -312,6 +343,16 @@ export function CuentasPorPagarModule() {
 
           <TabsContent value="nomina" className="mt-4">
             <NominaPorPagarTab />
+          </TabsContent>
+
+          <TabsContent value="facturas" className="mt-4">
+            <FacturasPagosTab
+              pagoInicial={pagoEnUrl}
+              onCerrarPago={() => {
+                // Sin ?pago, otro clic en el mismo aviso vuelve a abrirlo.
+                if (pagoEnUrl) navigate({ to: pathname, replace: true });
+              }}
+            />
           </TabsContent>
         </Tabs>
 
@@ -616,10 +657,7 @@ function ProveedorDetalleSheet({
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="right" className="overflow-y-auto">
-        <SheetHeader>
-          <SheetTitle>{proveedor.razon_social}</SheetTitle>
-          <SheetDescription>Detalle de órdenes de compra y saldo</SheetDescription>
-        </SheetHeader>
+       
 
         <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-3">
           <Card className="p-3">

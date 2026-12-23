@@ -2,7 +2,7 @@
 
 import { useId, useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@/lib/server-fn/client";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/lib/toast";
 import {
   Dialog,
@@ -26,6 +26,14 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { listCuentas } from "@/lib/api-client/cuentas.functions";
 import { registrarPagoCxP } from "@/lib/api-client/pagos.functions";
 import { formatMXN } from "@/lib/format";
+import { useConfirm } from "@/hooks/useConfirm";
+import { FacturasPagoSection } from "./FacturasPagoFields";
+import {
+  avisoPagoUrgente,
+  conFacturasSubidas,
+  invalidarFacturas,
+  useFacturasPago,
+} from "./useFacturasPago";
 
 type Cuenta = {
   id: string;
@@ -111,21 +119,37 @@ export function RegistrarPagoCxPDialog({
   const excedeCuenta = cuentaSel ? montoNum > Number(cuentaSel.saldo_actual) + 0.001 : false;
   const disabled = !cuentaId || !montoNum || montoNum <= 0 || excedeCxP || excedeCuenta || !fecha;
 
+  const confirm = useConfirm();
+  const qc = useQueryClient();
+  const facturas = useFacturasPago({
+    origenTipo: "cxp",
+    origenId: cxpId,
+    monto: montoNum,
+    open,
+  });
+
   const m = useMutation({
-    mutationFn: () =>
-      registrarFn({
-        data: {
-          cxpId,
-          cuentaId,
-          monto: montoNum,
-          metodo,
-          fecha,
-          referencia: referencia.trim() || undefined,
-          notas: notas.trim() || undefined,
-        },
-      }),
-    onSuccess: () => {
-      toast.success("Pago registrado");
+    mutationFn: (urgente: boolean) =>
+      conFacturasSubidas(facturas.porSubir(urgente), (subidas) =>
+        registrarFn({
+          data: {
+            cxpId,
+            cuentaId,
+            monto: montoNum,
+            metodo,
+            fecha,
+            referencia: referencia.trim() || undefined,
+            notas: notas.trim() || undefined,
+            facturas: subidas,
+            urgenteSinFactura: urgente,
+          },
+        }),
+      ),
+    onSuccess: (_, urgente) => {
+      toast.success(
+        urgente ? "Pago urgente registrado. Recuerda subir las facturas" : "Pago registrado",
+      );
+      invalidarFacturas(qc);
       onSaved?.();
       onOpenChange(false);
       setCuentaId("");
@@ -136,6 +160,10 @@ export function RegistrarPagoCxPDialog({
     },
     onError: (e: Error) => toast.error(e.message),
   });
+
+  const registrarUrgente = async () => {
+    if (await confirm(avisoPagoUrgente)) m.mutate(true);
+  };
 
   const refLabel =
     metodo === "cheque"
@@ -259,13 +287,27 @@ export function RegistrarPagoCxPDialog({
             <Label htmlFor={`${fieldId}-campo-5`}>Notas (opcional)</Label>
             <Textarea id={`${fieldId}-campo-5`} value={notas} onChange={(e) => setNotas(e.target.value)} rows={2} />
           </div>
+
+          <FacturasPagoSection control={facturas} disabled={m.isPending} />
         </div>
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancelar
           </Button>
-          <Button disabled={disabled || m.isPending} onClick={() => m.mutate()}>
+          {facturas.permiteUrgente && (
+            <Button
+              variant="outline"
+              disabled={disabled || m.isPending}
+              onClick={() => void registrarUrgente()}
+            >
+              Es urgente, sin factura
+            </Button>
+          )}
+          <Button
+            disabled={disabled || !facturas.listo || m.isPending}
+            onClick={() => m.mutate(false)}
+          >
             {m.isPending ? "Guardando…" : "Registrar pago"}
           </Button>
         </DialogFooter>

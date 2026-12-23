@@ -16,4 +16,7 @@ export const getDetalleSaldoProveedor = clientFn<typeof Impl.getDetalleSaldoProv
 export const listCxPDestajoPendientes = clientFn<typeof Impl.listCxPDestajoPendientes>("api/pagos.functions.listCxPDestajoPendientes");
 export const listCxPSubcontratoPendientes = clientFn<typeof Impl.listCxPSubcontratoPendientes>("api/pagos.functions.listCxPSubcontratoPendientes");
 export const registrarPagoCxP = clientFn<typeof Impl.registrarPagoCxP>("api/pagos.functions.registrarPagoCxP");
+export const getFacturasOrigen = clientFn<typeof Impl.getFacturasOrigen>("api/pagos.functions.getFacturasOrigen");
+export const listPagosConFactura = clientFn<typeof Impl.listPagosConFactura>("api/pagos.functions.listPagosConFactura");
+export const subirFacturasPago = clientFn<typeof Impl.subirFacturasPago>("api/pagos.functions.subirFacturasPago");
 export const listCxPCajaChicaFondoPendientes = clientFn<typeof Impl.listCxPCajaChicaFondoPendientes>("api/pagos.functions.listCxPCajaChicaFondoPendientes");

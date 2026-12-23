@@ -1102,6 +1102,7 @@ export type Database = {
       }
       cotizacion_solicitudes: {
         Row: {
+          cargos: Json
           company_id: string
           creado_por: string
           created_at: string
@@ -1118,6 +1119,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          cargos?: Json
           company_id: string
           creado_por: string
           created_at?: string
@@ -1133,6 +1135,7 @@ export type Database = {
           requisicion_id: string
         }
         Update: {
+          cargos?: Json
           company_id?: string
           creado_por?: string
           created_at?: string
@@ -1382,6 +1385,171 @@ export type Database = {
             columns: ["obra_id"]
             isOneToOne: false
             referencedRelation: "obras"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      factura_complemento_documentos: {
+        Row: {
+          company_id: string
+          complemento_id: string
+          factura_uuid: string
+          id: string
+          importe_pagado: number
+          parcialidad: number | null
+          saldo_insoluto: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          company_id: string
+          complemento_id: string
+          factura_uuid: string
+          id?: string
+          importe_pagado: number
+          parcialidad?: number | null
+          saldo_insoluto?: number | null
+        }
+        Update: {
+          company_id?: string
+          complemento_id?: string
+          factura_uuid?: string
+          id?: string
+          importe_pagado?: number
+          parcialidad?: number | null
+          saldo_insoluto?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "factura_complemento_documentos_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "factura_complemento_documentos_complemento_id_fkey"
+            columns: ["complemento_id"]
+            isOneToOne: false
+            referencedRelation: "factura_complementos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      factura_complementos: {
+        Row: {
+          company_id: string
+          creado_por: string
+          created_at: string
+          fecha_pago: string
+          id: string
+          nombre_emisor: string | null
+          pdf_nombre: string | null
+          pdf_path: string | null
+          rfc_emisor: string
+          serie_folio: string | null
+          uuid_fiscal: string
+          xml_nombre: string
+          xml_path: string
+        }
+        ComputedFields: never
+        Insert: {
+          company_id: string
+          creado_por: string
+          created_at?: string
+          fecha_pago: string
+          id?: string
+          nombre_emisor?: string | null
+          pdf_nombre?: string | null
+          pdf_path?: string | null
+          rfc_emisor: string
+          serie_folio?: string | null
+          uuid_fiscal: string
+          xml_nombre: string
+          xml_path: string
+        }
+        Update: {
+          company_id?: string
+          creado_por?: string
+          created_at?: string
+          fecha_pago?: string
+          id?: string
+          nombre_emisor?: string | null
+          pdf_nombre?: string | null
+          pdf_path?: string | null
+          rfc_emisor?: string
+          serie_folio?: string | null
+          uuid_fiscal?: string
+          xml_nombre?: string
+          xml_path?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "factura_complementos_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      factura_conceptos: {
+        Row: {
+          cantidad: number
+          company_id: string
+          descripcion: string
+          factura_id: string
+          id: string
+          importe: number
+          insumo_id: string | null
+          orden: number
+          unidad: string | null
+          valor_unitario: number
+        }
+        ComputedFields: never
+        Insert: {
+          cantidad: number
+          company_id: string
+          descripcion: string
+          factura_id: string
+          id?: string
+          importe: number
+          insumo_id?: string | null
+          orden: number
+          unidad?: string | null
+          valor_unitario: number
+        }
+        Update: {
+          cantidad?: number
+          company_id?: string
+          descripcion?: string
+          factura_id?: string
+          id?: string
+          importe?: number
+          insumo_id?: string | null
+          orden?: number
+          unidad?: string | null
+          valor_unitario?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "factura_conceptos_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "factura_conceptos_factura_id_fkey"
+            columns: ["factura_id"]
+            isOneToOne: false
+            referencedRelation: "pago_facturas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "factura_conceptos_insumo_id_fkey"
+            columns: ["insumo_id"]
+            isOneToOne: false
+            referencedRelation: "insumos"
             referencedColumns: ["id"]
           },
         ]
@@ -4082,6 +4250,7 @@ export type Database = {
         Row: {
           autorizada_at: string | null
           autorizada_por: string | null
+          cargos: Json
           company_id: string
           creado_por: string
           created_at: string
@@ -4092,6 +4261,7 @@ export type Database = {
           estatus: Database["public"]["Enums"]["oc_estatus"]
           folio: string
           id: string
+          iva: number
           monto_pagado: number
           notas_supervisor: string | null
           obra_id: string
@@ -4107,6 +4277,7 @@ export type Database = {
         Insert: {
           autorizada_at?: string | null
           autorizada_por?: string | null
+          cargos?: Json
           company_id: string
           creado_por: string
           created_at?: string
@@ -4117,6 +4288,7 @@ export type Database = {
           estatus?: Database["public"]["Enums"]["oc_estatus"]
           folio: string
           id?: string
+          iva?: number
           monto_pagado?: number
           notas_supervisor?: string | null
           obra_id: string
@@ -4131,6 +4303,7 @@ export type Database = {
         Update: {
           autorizada_at?: string | null
           autorizada_por?: string | null
+          cargos?: Json
           company_id?: string
           creado_por?: string
           created_at?: string
@@ -4141,6 +4314,7 @@ export type Database = {
           estatus?: Database["public"]["Enums"]["oc_estatus"]
           folio?: string
           id?: string
+          iva?: number
           monto_pagado?: number
           notas_supervisor?: string | null
           obra_id?: string
@@ -4190,6 +4364,92 @@ export type Database = {
           },
         ]
       }
+      pago_facturas: {
+        Row: {
+          company_id: string
+          creado_por: string
+          created_at: string
+          id: string
+          metodo_pago: string | null
+          moneda: string
+          nombre_emisor: string | null
+          oc_id: string | null
+          pago_id: string | null
+          pdf_nombre: string
+          pdf_path: string
+          rfc_emisor: string
+          serie_folio: string | null
+          subtotal: number | null
+          total: number
+          uuid_fiscal: string
+          xml_nombre: string
+          xml_path: string
+        }
+        ComputedFields: never
+        Insert: {
+          company_id: string
+          creado_por: string
+          created_at?: string
+          id?: string
+          metodo_pago?: string | null
+          moneda?: string
+          nombre_emisor?: string | null
+          oc_id?: string | null
+          pago_id?: string | null
+          pdf_nombre: string
+          pdf_path: string
+          rfc_emisor: string
+          serie_folio?: string | null
+          subtotal?: number | null
+          total: number
+          uuid_fiscal: string
+          xml_nombre: string
+          xml_path: string
+        }
+        Update: {
+          company_id?: string
+          creado_por?: string
+          created_at?: string
+          id?: string
+          metodo_pago?: string | null
+          moneda?: string
+          nombre_emisor?: string | null
+          oc_id?: string | null
+          pago_id?: string | null
+          pdf_nombre?: string
+          pdf_path?: string
+          rfc_emisor?: string
+          serie_folio?: string | null
+          subtotal?: number | null
+          total?: number
+          uuid_fiscal?: string
+          xml_nombre?: string
+          xml_path?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pago_facturas_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pago_facturas_oc_id_fkey"
+            columns: ["oc_id"]
+            isOneToOne: false
+            referencedRelation: "ordenes_compra"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pago_facturas_pago_id_fkey"
+            columns: ["pago_id"]
+            isOneToOne: false
+            referencedRelation: "pagos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       pagos: {
         Row: {
           cancelado_at: string | null
@@ -4201,6 +4461,8 @@ export type Database = {
           cuenta_id: string
           cuenta_movimiento_id: string | null
           cxp_id: string | null
+          factura_estatus: string | null
+          factura_recordada_at: string | null
           fecha: string
           id: string
           metodo: string
@@ -4221,6 +4483,8 @@ export type Database = {
           cuenta_id: string
           cuenta_movimiento_id?: string | null
           cxp_id?: string | null
+          factura_estatus?: string | null
+          factura_recordada_at?: string | null
           fecha?: string
           id?: string
           metodo: string
@@ -4240,6 +4504,8 @@ export type Database = {
           cuenta_id?: string
           cuenta_movimiento_id?: string | null
           cxp_id?: string | null
+          factura_estatus?: string | null
+          factura_recordada_at?: string | null
           fecha?: string
           id?: string
           metodo?: string
