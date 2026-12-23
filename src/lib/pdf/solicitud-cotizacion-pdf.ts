@@ -13,6 +13,17 @@ const fmtDate = (d?: string | null) =>
 
 const mxn = (n: number) => n.toLocaleString("es-MX", { style: "currency", currency: "MXN" });
 
+/** "SC-2026-010 - Aceros del Bajío.pdf", sin caracteres que Windows no admite en un archivo. */
+export function nombreArchivoSolicitud(folio: string, proveedor?: string | null): string {
+  const nombre = [folio, proveedor?.trim()]
+    .filter(Boolean)
+    .join(" - ")
+    .replace(/[\\/:*?"<>|]+/g, " ")
+    .replace(/\s+/g, " ")
+    .replace(/[. ]+$/, "");
+  return `${nombre}.pdf`;
+}
+
 /**
  * `jspdf` y `jspdf-autotable` pesan cientos de KB. Se cargan solo cuando alguien
  * descarga el PDF, no al abrir el módulo de requisiciones.
@@ -179,7 +190,7 @@ export async function generarPDFSolicitudCotizacion(data: PDFData) {
   if (data.solicitante?.email) doc.text(data.solicitante.email, M, fy + 24);
   doc.text("Solicitante", M, fy + 36);
 
-  doc.save(`${data.sc.folio}.pdf`);
+  doc.save(nombreArchivoSolicitud(data.sc.folio, data.sc.proveedor?.razon_social));
 }
 
 export function calcularTotalSC(items: any[]): number {

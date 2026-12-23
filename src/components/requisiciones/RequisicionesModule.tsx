@@ -36,6 +36,7 @@ import { useEffectiveRoles } from "@/stores/auth";
 import { usePermisos } from "@/hooks/usePermisos";
 import { useConfirm } from "@/hooks/useConfirm";
 import { formatDate } from "@/lib/format";
+import { fechaCivil } from "@/lib/fecha-civil";
 
 interface Props {
   obraId: string;
@@ -89,7 +90,7 @@ export function RequisicionesModule({ obraId }: Props) {
   };
   const formatDateShort = (d: string | Date | null | undefined) => {
     if (!d) return "";
-    const date = typeof d === "string" ? new Date(d) : d;
+    const date = typeof d === "string" ? fechaCivil(d) : d;
     if (isNaN(date.getTime())) return "";
     const dd = String(date.getDate()).padStart(2, "0");
     const mm = String(date.getMonth() + 1).padStart(2, "0");
@@ -179,7 +180,7 @@ export function RequisicionesModule({ obraId }: Props) {
                       const fechas = items
                         .map((it: any) => it.fecha_requerida)
                         .filter(Boolean)
-                        .map((d: string) => new Date(d).getTime());
+                        .map((d: string) => fechaCivil(d).getTime());
                       const minF = fechas.length > 0 ? Math.min(...fechas) : null;
                       const daysLeft = minF !== null ? Math.ceil((minF - Date.now()) / 86400000) : null;
                       const urgent = daysLeft !== null && daysLeft <= 3;

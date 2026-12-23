@@ -25,8 +25,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { capturarRespuesta } from "@/lib/api-client/solicitudes-cotizacion.functions";
-import { formatMXN } from "@/lib/format";
-import { supabase } from "@/integrations/supabase/client";
+import { formatCantidad, formatMXN } from "@/lib/format";
+import { IVA_RATE } from "@/lib/caja-chica-utils";
+import { leerCargos } from "@/lib/cotizacion-cargos";
+import { conPdfCotizacion, errorPdfCotizacion } from "./pdf-cotizacion";
 
 interface Props {
   solicitud: any;
@@ -47,19 +49,56 @@ type DraftItem = {
 
 type ExtraCharge = { id: string; concepto: string; monto: number };
 
-const IVA_RATE = 0.16;
-const EXTRAS_MARKER = "[Cargos prorrateados]";
-const COTIZACIONES_PDF_BUCKET = "cotizaciones-proveedores";
-const noSpinner =
-  "[appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none";
-
 function newExtraId() {
   return Math.random().toString(36).slice(2, 10);
 }
 
-function createUploadId() {
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+/** Deja solo dígitos, comas de millares y un punto decimal. */
+const limpiarNumero = (texto: string) =>
+  texto
+    .replace(/[^\d.,]/g, "")
+    .replace(/\./g, (punto, i, todo) => (todo.indexOf(".") === i ? punto : ""));
+
+const aNumero = (texto: string) => Number(texto.replace(/,/g, "")) || 0;
+
+/**
+ * Número con comas de millares y dos decimales (1234.5 → 1,234.50). Es un campo
+ * de texto porque `type="number"` no admite comas. Mientras se escribe se
+ * respeta lo tecleado; al salir, lo capturado se redondea a centésimas
+ * para que el importe corresponda a lo que se ve. Vacío equivale a 0.
+ */
+function CampoDecimal({
+  valor,
+  onValor,
+  className = "",
+  ...props
+}: {
+  valor: number;
+  onValor: (valor: number) => void;
+  className?: string;
+  "aria-label": string;
+}) {
+  const [texto, setTexto] = useState<string | null>(null);
+  return (
+    <Input
+      {...props}
+      type="text"
+      inputMode="decimal"
+      autoComplete="off"
+      className={`${className} tabular-nums`}
+      value={texto ?? (valor ? formatCantidad(valor) : "")}
+      onChange={(e) => {
+        const limpio = limpiarNumero(e.target.value);
+        setTexto(limpio);
+        onValor(aNumero(limpio));
+      }}
+      onBlur={() => {
+        if (texto === null) return;
+        onValor(Math.round(aNumero(texto) * 100) / 100);
+        setTexto(null);
+      }}
+    />
+  );
 }
 
 export function CapturarRespuestaDialog({ solicitud, open, onOpenChange, requisicionId }: Props) {
@@ -83,7 +122,7 @@ export function CapturarRespuestaDialog({ solicitud, open, onOpenChange, requisi
         nota: it.nota ?? "",
       })),
     );
-    setExtras([]);
+    setExtras(leerCargos(solicitud.cargos).map((c) => ({ ...c, id: newExtraId() })));
     setPdfFile(null);
   }, [open, solicitud]);
 
@@ -109,66 +148,38 @@ export function CapturarRespuestaDialog({ solicitud, open, onOpenChange, requisi
   const removeExtra = (id: string) => setExtras((arr) => arr.filter((e) => e.id !== id));
 
   const validExtras = extras.filter((e) => e.concepto.trim() !== "" && Number(e.monto) > 0);
-  const validExtrasTotal = validExtras.reduce((s, e) => s + Number(e.monto), 0);
-  const canSave = items.length > 0 && (validExtras.length === 0 || subtotalBase > 0);
+  const cargoSinConcepto = extras.some((e) => e.concepto.trim() === "" && Number(e.monto) > 0);
+  const faltaPdf = !pdfFile && !solicitud.pdf_path;
+  const canSave =
+    items.length > 0 &&
+    !faltaPdf &&
+    !cargoSinConcepto &&
+    (validExtras.length === 0 || subtotalBase > 0);
 
   const mut = useMutation({
     mutationFn: async () => {
-      if (validExtras.length > 0 && subtotalBase <= 0) {
-        throw new Error("Captura primero los precios para poder prorratear los cargos");
-      }
+      const itemsOut = items.map((it) => ({
+        insumo_id: it.insumo_id,
+        cantidad: it.cantidad,
+        precio_unitario: it.precio_unitario,
+        disponible: it.precio_unitario > 0,
+        nota: it.nota || null,
+      }));
 
-      const itemsOut = items.map((it) => {
-        const importeBase = it.cantidad * it.precio_unitario;
-        let precioFinal = it.precio_unitario;
-        if (validExtrasTotal > 0 && subtotalBase > 0 && it.cantidad > 0) {
-          const peso = importeBase / subtotalBase;
-          const delta = (validExtrasTotal * peso) / it.cantidad;
-          precioFinal = it.precio_unitario + delta;
-        }
-        return {
-          insumo_id: it.insumo_id,
-          cantidad: it.cantidad,
-          precio_unitario: precioFinal,
-          disponible: precioFinal > 0,
-          nota: it.nota || null,
-        };
-      });
-
-      // Construir notas preservando lo previo (antes del marcador)
-      const prev: string = solicitud.notas ?? "";
-      const beforeMarker = prev.split(EXTRAS_MARKER)[0]?.trimEnd() ?? "";
-      let notasOut: string | null = beforeMarker || null;
-      if (validExtras.length > 0) {
-        const lines = validExtras
-          .map((e) => `${e.concepto.trim()}: ${formatMXN(Number(e.monto))}`)
-          .join("\n");
-        const block = `${EXTRAS_MARKER}\n${lines}`;
-        notasOut = beforeMarker ? `${beforeMarker}\n\n${block}` : block;
-      }
-
-      let pdfPath: string | undefined;
-      if (pdfFile) {
-        pdfPath = `${solicitud.company_id}/${solicitud.id}/${createUploadId()}.pdf`;
-        const { error } = await supabase.storage
-          .from(COTIZACIONES_PDF_BUCKET)
-          .upload(pdfPath, pdfFile, { contentType: "application/pdf", upsert: false });
-        if (error) throw new Error(`No se pudo cargar el PDF: ${error.message}`);
-      }
-
-      try {
-        return await fn({
+      const guardar = (pdf?: { pdfPath: string; pdfNombre: string }) =>
+        fn({
           data: {
             solicitudId: solicitud.id,
             items: itemsOut,
-            notas: notasOut,
-            ...(pdfPath ? { pdfPath, pdfNombre: pdfFile?.name } : {}),
+            notas: solicitud.notas ?? null,
+            cargos: validExtras.map((e) => ({
+              concepto: e.concepto.trim(),
+              monto: Number(e.monto),
+            })),
+            ...pdf,
           },
         });
-      } catch (error) {
-        if (pdfPath) await supabase.storage.from(COTIZACIONES_PDF_BUCKET).remove([pdfPath]);
-        throw error;
-      }
+      return pdfFile ? conPdfCotizacion(solicitud, pdfFile, guardar) : guardar();
     },
     onSuccess: () => {
       toast.success("Cotización registrada");
@@ -202,8 +213,8 @@ export function CapturarRespuestaDialog({ solicitud, open, onOpenChange, requisi
             <TableHeader>
               <TableRow>
                 <TableHead>Insumo</TableHead>
-                <TableHead className="w-24">Cantidad</TableHead>
-                <TableHead className="w-32">P. Unitario</TableHead>
+                <TableHead className="w-28">Cantidad</TableHead>
+                <TableHead className="w-40">P. Unitario</TableHead>
                 <TableHead className="w-28 text-right">Importe</TableHead>
                 <TableHead>Nota</TableHead>
               </TableRow>
@@ -220,13 +231,10 @@ export function CapturarRespuestaDialog({ solicitud, open, onOpenChange, requisi
                       )}
                     </TableCell>
                     <TableCell>
-                      <Input
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        className={noSpinner}
-                        value={it.cantidad || ""}
-                        onChange={(e) => update(idx, { cantidad: Number(e.target.value) || 0 })}
+                      <CampoDecimal
+                        aria-label={`Cantidad de ${it.nombre}`}
+                        valor={it.cantidad}
+                        onValor={(cantidad) => update(idx, { cantidad })}
                       />
                     </TableCell>
                     <TableCell>
@@ -234,15 +242,11 @@ export function CapturarRespuestaDialog({ solicitud, open, onOpenChange, requisi
                         <span className="absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground text-sm pointer-events-none">
                           $
                         </span>
-                        <Input
-                          type="number"
-                          min="0"
-                          step="0.01"
-                          className={`pl-6 ${noSpinner}`}
-                          value={it.precio_unitario || ""}
-                          onChange={(e) =>
-                            update(idx, { precio_unitario: Number(e.target.value) || 0 })
-                          }
+                        <CampoDecimal
+                          aria-label={`Precio unitario de ${it.nombre}`}
+                          className="pl-6"
+                          valor={it.precio_unitario}
+                          onValor={(precio_unitario) => update(idx, { precio_unitario })}
                         />
                       </div>
                     </TableCell>
@@ -265,7 +269,7 @@ export function CapturarRespuestaDialog({ solicitud, open, onOpenChange, requisi
 
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3">
           <div className="min-w-0">
-            <p className="text-sm font-medium">PDF de la cotización (opcional)</p>
+            <p className="text-sm font-medium">PDF con la respuesta del proveedor (obligatorio)</p>
             {pdfFile ? (
               <p className="truncate text-xs text-muted-foreground">{pdfFile.name}</p>
             ) : solicitud.pdf_url ? (
@@ -278,8 +282,8 @@ export function CapturarRespuestaDialog({ solicitud, open, onOpenChange, requisi
                 <FileText className="size-3.5" /> {solicitud.pdf_nombre ?? "Ver PDF adjunto"}
               </a>
             ) : (
-              <p className="text-xs text-muted-foreground">
-                Adjunta el documento recibido del proveedor.
+              <p className="text-xs text-amber-700">
+                Adjunta el documento recibido del proveedor para guardar la respuesta.
               </p>
             )}
           </div>
@@ -293,15 +297,9 @@ export function CapturarRespuestaDialog({ solicitud, open, onOpenChange, requisi
               const file = event.currentTarget.files?.[0] ?? null;
               event.currentTarget.value = "";
               if (!file) return;
-              if (
-                !file.name.toLowerCase().endsWith(".pdf") ||
-                (file.type && file.type !== "application/pdf")
-              ) {
-                toast.error("Selecciona un archivo PDF");
-                return;
-              }
-              if (file.size > 20 * 1024 * 1024) {
-                toast.error("El PDF no puede superar 20 MB");
+              const error = errorPdfCotizacion(file);
+              if (error) {
+                toast.error(error);
                 return;
               }
               setPdfFile(file);
@@ -323,6 +321,9 @@ export function CapturarRespuestaDialog({ solicitud, open, onOpenChange, requisi
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium">Cargos adicionales</p>
+              <p className="text-xs text-muted-foreground">
+                Flete, maniobras y otros. No cambian los precios unitarios.
+              </p>
             </div>
             <Button type="button" variant="outline" size="sm" onClick={addExtra}>
               <Plus className="size-4 mr-1" /> Agregar cargo
@@ -343,13 +344,11 @@ export function CapturarRespuestaDialog({ solicitud, open, onOpenChange, requisi
                     <span className="absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground text-sm pointer-events-none">
                       $
                     </span>
-                    <Input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      className={`pl-6 ${noSpinner}`}
-                      value={e.monto || ""}
-                      onChange={(ev) => updateExtra(e.id, { monto: Number(ev.target.value) || 0 })}
+                    <CampoDecimal
+                      aria-label={`Monto de ${e.concepto || "cargo adicional"}`}
+                      className="pl-6"
+                      valor={e.monto}
+                      onValor={(monto) => updateExtra(e.id, { monto })}
                     />
                   </div>
                   <Button
@@ -367,9 +366,10 @@ export function CapturarRespuestaDialog({ solicitud, open, onOpenChange, requisi
           )}
 
           {validExtras.length > 0 && subtotalBase <= 0 && (
-            <p className="text-xs text-destructive">
-              Captura primero los precios de los insumos para poder prorratear los cargos.
-            </p>
+            <p className="text-xs text-destructive">Captura primero los precios de los insumos.</p>
+          )}
+          {cargoSinConcepto && (
+            <p className="text-xs text-destructive">Escribe el concepto de cada cargo.</p>
           )}
         </div>
 

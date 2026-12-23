@@ -2,11 +2,20 @@
 
 import { formatMXN as mxn } from "@/lib/format";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@/lib/server-fn/client";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { toast } from "@/lib/toast";
-import { CheckCircle2, FileText, Send, Wallet, Trash2 } from "lucide-react";
+import {
+  CheckCircle2,
+  Circle,
+  CircleDot,
+  FileText,
+  Send,
+  Wallet,
+  Trash2,
+  TriangleAlert,
+} from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -27,6 +36,16 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatDate } from "@/lib/format";
+import { leerCargos } from "@/lib/cotizacion-cargos";
+import { diasDesde, formatFechaCivil } from "@/lib/fecha-civil";
+import {
+  estadosPorInsumo,
+  insumosVencidos,
+  progresoEtapas,
+  siguientePaso,
+  type EstadoEtapa,
+  type EstadoInsumo,
+} from "@/lib/requisicion-progreso";
 import {
   getCotizacionRequisicion,
   listProveedores,
@@ -35,11 +54,16 @@ import {
   enviarOCAProveedor,
 } from "@/lib/api-client/cotizaciones.functions";
 import { listPagosOC, cancelarPagoOC } from "@/lib/api-client/pagos.functions";
+import { FacturasOCPanel } from "@/components/pagos/FacturasOCPanel";
+import { FacturasPagoCelda } from "@/components/pagos/FacturasPagoCelda";
+import { invalidarFacturas } from "@/components/pagos/useFacturasPago";
 import { RegistrarPagoOCDialog } from "@/components/pagos/RegistrarPagoOCDialog";
+import { SubirFacturasPagoDialog } from "@/components/pagos/SubirFacturasPagoDialog";
 import { RecepcionDialog } from "@/components/almacen/RecepcionDialog";
 import { useConfirm } from "@/hooks/useConfirm";
 
 import { getSolicitudesRequisicion } from "@/lib/api-client/solicitudes-cotizacion.functions";
+import { RenglonesIva } from "./RenglonesIva";
 import { SolicitudesTab } from "./SolicitudesTab";
 import { ComparativaTable } from "./ComparativaTable";
 import { RecepcionesTab } from "./RecepcionesTab";
@@ -74,11 +98,32 @@ const REQ_BADGE: Record<string, { label: string; className: string }> = {
   borrador: { label: "Borrador", className: "bg-slate-100 text-slate-700" },
   enviada: { label: "Enviada", className: "bg-blue-100 text-blue-800" },
   en_cotizacion: { label: "En cotización", className: "bg-amber-100 text-amber-800" },
+  pendiente_autorizacion: {
+    label: "Pendiente autorización",
+    className: "bg-amber-100 text-amber-800",
+  },
   cotizada: { label: "Cotizada", className: "bg-indigo-100 text-indigo-800" },
   autorizada: { label: "Autorizada", className: "bg-emerald-100 text-emerald-800" },
   oc_generada: { label: "OC generada", className: "bg-emerald-100 text-emerald-800" },
   completada: { label: "Completada", className: "bg-emerald-100 text-emerald-800" },
   rechazada: { label: "Rechazada", className: "bg-rose-100 text-rose-800" },
+};
+
+const INSUMO_BADGE: Record<EstadoInsumo, { label: string; className: string }> = {
+  sin_cotizar: { label: "Sin cotizar", className: "bg-slate-100 text-slate-700" },
+  en_cotizacion: { label: "Esperando precio", className: "bg-amber-100 text-amber-800" },
+  cotizado: { label: "Cotizado", className: "bg-blue-100 text-blue-800" },
+  por_autorizar: { label: "Por autorizar", className: "bg-amber-100 text-amber-800" },
+  pedido_parcial: { label: "Pedido parcial", className: "bg-amber-100 text-amber-800" },
+  pedido: { label: "Pedido", className: "bg-blue-100 text-blue-800" },
+  recibido_parcial: { label: "Recibido parcial", className: "bg-amber-100 text-amber-800" },
+  recibido: { label: "Recibido", className: "bg-emerald-100 text-emerald-800" },
+};
+
+const ETAPA_ICONO: Record<EstadoEtapa, { Icono: typeof Circle; clase: string; texto: string }> = {
+  completa: { Icono: CheckCircle2, clase: "text-emerald-700", texto: "completa" },
+  en_curso: { Icono: CircleDot, clase: "text-primary-ink", texto: "en curso" },
+  pendiente: { Icono: Circle, clase: "text-muted-foreground/60", texto: "pendiente" },
 };
 
 export function CotizacionSheet({
@@ -99,6 +144,7 @@ export function CotizacionSheet({
   const roles = useEffectiveRoles();
 
   const [tab, setTab] = useState<CotizacionTab>(initialTab);
+  const [creandoSolicitud, setCreandoSolicitud] = useState(false);
 
   const cotQ = useQuery({
     queryKey: ["cotizacion", requisicionId],
@@ -153,9 +199,17 @@ export function CotizacionSheet({
   const puedeGestionar = !readOnly && can("cotizaciones.gestionar");
   const puedeCrearOC = !readOnly && can("oc.crear");
   const puedeCancelarOC = !readOnly && can("oc.cancelar");
-  const isAdmin = puedeGestionar || puedeCrearOC;
-  void isAdmin;
-  void roles;
+  const puedeVerFacturas =
+    can("cxp.ver") && (roles.includes("director") || roles.includes("administrativo"));
+  const puedeRecibirRol = roles.includes("director") || roles.includes("residente");
+
+  // En celular las pestañas no caben: se desplaza el riel hasta la activa.
+  const rielRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    rielRef.current
+      ?.querySelector('[data-state="active"]')
+      ?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [tab, cotQ.isLoading, solsQ.isLoading]);
 
   if (!open) return null;
 
@@ -164,103 +218,186 @@ export function CotizacionSheet({
   const paquetes: any[] = (cotQ.data as any)?.paquetes ?? [];
   const ocs: any[] = (cotQ.data as any)?.ocs ?? [];
   const proveedores: any[] = provQ.data ?? [];
+  const solicitudes: any[] = solsQ.data ?? [];
+
+  const datos = { estatus: req?.estatus, items: reqItems, solicitudes, ocs };
+  const estados = estadosPorInsumo(datos);
+  const etapas = progresoEtapas(datos, estados);
+  const paso = siguientePaso(datos, estados, {
+    gestionar: puedeGestionar,
+    crearOC: puedeCrearOC,
+    autorizar: !readOnly && can("oc.autorizar"),
+    recibir: puedeRecibirRol,
+    pagar: can("cxp.registrar_pago"),
+  });
+  const vencidos = insumosVencidos(reqItems, estados);
+  const hayNotas = reqItems.some((it) => it.nota);
+
+  const cargando = cotQ.isLoading || solsQ.isLoading;
+  const fallo = cotQ.isError || solsQ.isError;
+
+  const irA = (destino: CotizacionTab, nuevaSolicitud = false) => {
+    setTab(destino);
+    setCreandoSolicitud(nuevaSolicitud);
+  };
+  // El botón desaparece cuando ya se está en el lugar al que lleva.
+  const accion =
+    paso.accion && (paso.accion.etapa !== tab || (paso.accion.nuevaSolicitud && !creandoSolicitud))
+      ? paso.accion
+      : null;
+
+  const pestanas: Array<{ valor: CotizacionTab; etiqueta: string; cuenta?: number }> = [
+    { valor: "requisicion", etiqueta: "Requisición" },
+    { valor: "solicitudes", etiqueta: "Cotizaciones", cuenta: solicitudes.length },
+    { valor: "comparativa", etiqueta: "Comparativa" },
+    { valor: "ocs", etiqueta: "Órdenes de compra", cuenta: ocs.length },
+    { valor: "recepciones", etiqueta: "Recepciones" },
+  ];
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-6xl flex-col gap-0 overflow-hidden p-0 sm:h-[min(90dvh,900px)] sm:w-[calc(100%-3rem)]">
-        <DialogHeader className="shrink-0 border-b px-5 py-4 text-left sm:px-6">
-          <DialogTitle>Cotización · {req?.folio ?? "—"}</DialogTitle>
-          <DialogDescription>
-            Compara precios, asigna proveedores y autoriza pedidos
+      <DialogContent className="flex flex-col gap-0 overflow-hidden p-0 sm:p-0">
+        <DialogHeader className="shrink-0 space-y-3 border-b bg-card py-4 pl-4 pr-12 text-left sm:pl-6">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <DialogTitle>
+              Requisición <span className="whitespace-nowrap font-mono">{req?.folio ?? "—"}</span>
+            </DialogTitle>
+            {req?.estatus && (
+              <Badge
+                className={`border-transparent shadow-none ${REQ_BADGE[req.estatus]?.className ?? "bg-slate-100 text-slate-700"}`}
+              >
+                {REQ_BADGE[req.estatus]?.label ?? req.estatus}
+              </Badge>
+            )}
+            {!cargando && !fallo && vencidos > 0 && (
+              <Badge className="gap-1 border-transparent bg-rose-100 text-rose-800 shadow-none">
+                <TriangleAlert className="size-3" aria-hidden />
+                {vencidos} {vencidos === 1 ? "insumo vencido" : "insumos vencidos"}
+              </Badge>
+            )}
+          </div>
+          <DialogDescription className="sr-only">
+            Compara precios, asigna proveedores y da seguimiento a las órdenes de compra.
           </DialogDescription>
+          {req && (
+            <dl className="flex flex-wrap gap-x-6 gap-y-1 text-xs">
+              <DatoRequisicion etiqueta="Obra" valor={req.obra_nombre ?? "—"} />
+              <DatoRequisicion etiqueta="Solicitante" valor={req.solicitante ?? "—"} />
+              <DatoRequisicion etiqueta="Creada" valor={formatDate(req.created_at)} />
+              <DatoRequisicion etiqueta="Enviada" valor={formatDate(req.enviada_at)} />
+            </dl>
+          )}
         </DialogHeader>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6">
-          {cotQ.isLoading ? (
+          {cargando ? (
             <p className="text-sm text-muted-foreground">Cargando…</p>
+          ) : fallo ? (
+            <div className="space-y-3">
+              <p className="text-sm text-destructive">No se pudo cargar la requisición.</p>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  void cotQ.refetch();
+                  void solsQ.refetch();
+                }}
+              >
+                Reintentar
+              </Button>
+            </div>
           ) : (
-            <Tabs value={tab} onValueChange={(v) => setTab(v as CotizacionTab)}>
-              <TabsList className="flex h-auto w-full justify-start overflow-x-auto">
-                <TabsTrigger className="shrink-0" value="requisicion">
-                  Requisición
-                </TabsTrigger>
-                <TabsTrigger className="shrink-0" value="solicitudes">
-                  Cotizaciones ({(solsQ.data ?? []).length})
-                </TabsTrigger>
-                <TabsTrigger className="shrink-0" value="comparativa">
-                  Comparativa
-                </TabsTrigger>
-                <TabsTrigger className="shrink-0" value="ocs">
-                  OCs ({ocs.length})
-                </TabsTrigger>
-                <TabsTrigger className="shrink-0" value="recepciones">
-                  Recepciones
-                </TabsTrigger>
+            <Tabs value={tab} onValueChange={(v) => irA(v as CotizacionTab)}>
+              <TabsList
+                ref={rielRef}
+                className="flex w-full justify-start sm:justify-start lg:grid lg:grid-cols-5"
+              >
+                {pestanas.map(({ valor, etiqueta, cuenta }) => {
+                  const { Icono, clase, texto } = ETAPA_ICONO[etapas[valor]];
+                  return (
+                    <TabsTrigger key={valor} value={valor} className="gap-1.5">
+                      <Icono className={`size-4 shrink-0 ${clase}`} aria-hidden />
+                      {etiqueta}
+                      {!!cuenta && (
+                        <span className="text-xs tabular-nums text-muted-foreground">{cuenta}</span>
+                      )}
+                      <span className="sr-only">({texto})</span>
+                    </TabsTrigger>
+                  );
+                })}
               </TabsList>
 
               <TabsContent value="requisicion" className="mt-4 space-y-4">
-                <Card className="p-4 space-y-2">
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <div>
-                      <p className="font-semibold">{req?.folio ?? "—"}</p>
-                      <p className="text-xs text-muted-foreground">
-                        Solicitante: {req?.solicitante ?? "—"}
-                      </p>
-                    </div>
-                    {req?.estatus && (
-                      <Badge
-                        className={
-                          REQ_BADGE[req.estatus]?.className ?? "bg-slate-100 text-slate-700"
-                        }
-                      >
-                        {REQ_BADGE[req.estatus]?.label ?? req.estatus}
-                      </Badge>
-                    )}
-                  </div>
-                  <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground">
-                    <p>Creada: {req?.created_at ? formatDate(req.created_at) : "—"}</p>
-                    <p>Enviada: {req?.enviada_at ? formatDate(req.enviada_at) : "—"}</p>
-                  </div>
-                  {req?.notas && (
-                    <p className="text-sm bg-muted/40 p-2 rounded-md">
-                      <strong>Notas:</strong> {req.notas}
-                    </p>
-                  )}
-                </Card>
+                {req?.notas && (
+                  <p className="rounded-md bg-muted p-3 text-sm">
+                    <strong>Notas:</strong> {req.notas}
+                  </p>
+                )}
 
-                <div className="border rounded-md overflow-x-auto">
+                <div className="overflow-hidden rounded-xl border bg-card">
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Insumo</TableHead>
-                        <TableHead className="text-right">Cantidad</TableHead>
-                        <TableHead>Fecha requerida</TableHead>
-                        <TableHead>Nota</TableHead>
+                        <TableHead className="pl-4 text-xs">Insumo</TableHead>
+                        <TableHead className="pr-4 text-right text-xs">Cantidad</TableHead>
+                        <TableHead className="hidden pl-6 text-xs sm:table-cell">
+                          Fecha requerida
+                        </TableHead>
+                        <TableHead className="hidden text-xs sm:table-cell">Estado</TableHead>
+                        {hayNotas && <TableHead className="text-xs">Nota</TableHead>}
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {reqItems.length === 0 && (
                         <TableRow>
                           <TableCell
-                            colSpan={4}
+                            colSpan={hayNotas ? 5 : 4}
                             className="text-center text-sm text-muted-foreground"
                           >
                             Sin insumos
                           </TableCell>
                         </TableRow>
                       )}
-                      {reqItems.map((it: any) => (
-                        <TableRow key={it.id}>
-                          <TableCell>{it.insumo?.nombre}</TableCell>
-                          <TableCell className="text-right">
-                            {Number(it.cantidad)} {it.insumo?.unidad}
-                          </TableCell>
-                          <TableCell>
-                            {it.fecha_requerida ? formatDate(it.fecha_requerida) : "—"}
-                          </TableCell>
-                          <TableCell className="text-muted-foreground">{it.nota ?? "—"}</TableCell>
-                        </TableRow>
-                      ))}
+                      {reqItems.map((it: any) => {
+                        const estado = estados.get(it.insumo?.id) ?? "sin_cotizar";
+                        const meta = INSUMO_BADGE[estado];
+                        const sello = (
+                          <Badge className={`border-transparent shadow-none ${meta.className}`}>
+                            {meta.label}
+                          </Badge>
+                        );
+                        const fecha = (
+                          <FechaRequerida
+                            fecha={it.fecha_requerida}
+                            recibido={estado === "recibido"}
+                          />
+                        );
+                        return (
+                          <TableRow key={it.id}>
+                            <TableCell className="min-w-[160px] pl-4 font-medium">
+                              {it.insumo?.nombre}
+                              <div className="mt-1.5 flex flex-col items-start gap-1.5 font-normal sm:hidden">
+                                {fecha}
+                                {sello}
+                              </div>
+                            </TableCell>
+                            <TableCell className="whitespace-nowrap pr-4 text-right tabular-nums">
+                              {Number(it.cantidad)} {it.insumo?.unidad}
+                            </TableCell>
+                            <TableCell className="hidden whitespace-nowrap pl-6 sm:table-cell">
+                              {fecha}
+                            </TableCell>
+                            <TableCell className="hidden whitespace-nowrap sm:table-cell">
+                              {sello}
+                            </TableCell>
+                            {hayNotas && (
+                              <TableCell className="min-w-[140px] text-muted-foreground">
+                                {it.nota ?? ""}
+                              </TableCell>
+                            )}
+                          </TableRow>
+                        );
+                      })}
                     </TableBody>
                   </Table>
                 </div>
@@ -271,9 +408,11 @@ export function CotizacionSheet({
                   requisicionId={requisicionId}
                   reqItems={reqItems}
                   proveedores={proveedores}
-                  solicitudes={solsQ.data ?? []}
+                  solicitudes={solicitudes}
                   bloqueadoPorOC={ocs.some((o: any) => o.estatus !== "rechazada")}
                   readOnly={readOnly}
+                  creando={creandoSolicitud}
+                  onCreandoChange={setCreandoSolicitud}
                 />
               </TabsContent>
 
@@ -284,7 +423,7 @@ export function CotizacionSheet({
               >
                 <ComparativaTable
                   reqItems={reqItems}
-                  solicitudes={solsQ.data ?? []}
+                  solicitudes={solicitudes}
                   paquetes={paquetes}
                   ocs={ocs}
                   requisicionId={requisicionId}
@@ -328,7 +467,6 @@ export function CotizacionSheet({
                       oc.estatus === "recibida_parcial" ||
                       oc.estatus === "recibida") &&
                     !fullyPaid;
-                  const puedeRecibirRol = roles.includes("director") || roles.includes("residente");
                   const puedeRecibir =
                     puedeRecibirRol &&
                     (oc.estatus === "enviada" || oc.estatus === "recibida_parcial") &&
@@ -421,13 +559,29 @@ export function CotizacionSheet({
                                 </TableRow>
                               );
                             })}
+                            {leerCargos(oc.cargos).map((c, i) => (
+                              <TableRow key={`cargo-${i}`}>
+                                <TableCell colSpan={4}>
+                                  {c.concepto}{" "}
+                                  <span className="text-xs text-muted-foreground">
+                                    (cargo adicional)
+                                  </span>
+                                </TableCell>
+                                <TableCell className="text-right">{mxn(c.monto)}</TableCell>
+                              </TableRow>
+                            ))}
+                            <RenglonesIva
+                              subtotal={total - Number(oc.iva)}
+                              iva={Number(oc.iva)}
+                              columnas={4}
+                            />
                           </TableBody>
                         </Table>
                       </div>
 
                       {oc.estatus === "borrador" && (
                         <div className="flex justify-end gap-2">
-                          <Button size="sm" variant="outline" onClick={() => setTab("comparativa")}>
+                          <Button size="sm" variant="outline" onClick={() => irA("comparativa")}>
                             Editar en Comparativa
                           </Button>
                           <Button
@@ -492,11 +646,7 @@ export function CotizacionSheet({
                             </p>
                           )}
                           <div className="flex justify-end gap-2">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => setTab("comparativa")}
-                            >
+                            <Button size="sm" variant="outline" onClick={() => irA("comparativa")}>
                               Revisar en Comparativa
                             </Button>
                             <Button
@@ -516,14 +666,22 @@ export function CotizacionSheet({
                         oc.estatus === "recibida_parcial" ||
                         oc.estatus === "recibida" ||
                         pagado > 0) && (
-                        <OCPagosPanel
-                          ocId={oc.id}
-                          ocFolio={oc.folio}
-                          saldoPendiente={saldoPendiente}
-                          puedePagar={puedePagar}
-                          puedeCancelar={puedeCancelarOC}
-                          onChange={invalidate}
-                        />
+                        <>
+                          {puedeVerFacturas && (
+                            <FacturasOCPanel
+                              ocId={oc.id}
+                              descripcion={`${oc.folio} · ${oc.proveedor?.razon_social ?? "Proveedor"}`}
+                            />
+                          )}
+                          <OCPagosPanel
+                            ocId={oc.id}
+                            ocFolio={oc.folio}
+                            saldoPendiente={saldoPendiente}
+                            puedePagar={puedePagar}
+                            puedeCancelar={puedeCancelarOC}
+                            onChange={invalidate}
+                          />
+                        </>
                       )}
                     </Card>
                   );
@@ -536,8 +694,51 @@ export function CotizacionSheet({
             </Tabs>
           )}
         </div>
+
+        {!cargando && !fallo && (
+          <div className="flex min-h-16 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t bg-card px-4 py-3 sm:px-6">
+            <p className="text-sm font-medium" aria-live="polite">
+              {paso.mensaje}
+            </p>
+            {accion && (
+              <Button
+                className="w-full sm:w-auto"
+                onClick={() => irA(accion.etapa, accion.nuevaSolicitud)}
+              >
+                {accion.etiqueta}
+              </Button>
+            )}
+          </div>
+        )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+function DatoRequisicion({ etiqueta, valor }: { etiqueta: string; valor: string }) {
+  return (
+    <div className="flex gap-1.5">
+      <dt className="text-muted-foreground">{etiqueta}</dt>
+      <dd className="font-medium">{valor}</dd>
+    </div>
+  );
+}
+
+function FechaRequerida({ fecha, recibido }: { fecha: string | null; recibido: boolean }) {
+  if (!fecha) return <span className="text-muted-foreground">—</span>;
+  const dias = diasDesde(fecha);
+  return (
+    <span className="inline-flex items-center gap-2 tabular-nums">
+      {formatFechaCivil(fecha)}
+      {!recibido && dias > 0 && (
+        <span className="text-xs font-medium text-rose-700">
+          Venció hace {dias} {dias === 1 ? "día" : "días"}
+        </span>
+      )}
+      {!recibido && dias === 0 && (
+        <span className="text-xs font-medium text-amber-800">Vence hoy</span>
+      )}
+    </span>
   );
 }
 
@@ -560,6 +761,9 @@ function OCPagosPanel({
   const fetchPagos = useServerFn(listPagosOC);
   const cancelarFn = useServerFn(cancelarPagoOC);
   const [openDialog, setOpenDialog] = useState(false);
+  // Una OC ya liquidada también puede tener facturas pendientes de un pago urgente.
+  const puedeSubirFacturas = usePermisos().can("cxp.registrar_pago");
+  const [pagoFacturas, setPagoFacturas] = useState<any>(null);
   const qc = useQueryClient();
 
   const pagosQ = useQuery({
@@ -572,7 +776,7 @@ function OCPagosPanel({
     mutationFn: (pagoId: string) => cancelarFn({ data: { pagoId } }),
     onSuccess: () => {
       toast.success("Pago cancelado");
-      qc.invalidateQueries({ queryKey: ["pagos-oc", ocId] });
+      invalidarFacturas(qc);
       qc.invalidateQueries({ queryKey: ["cuentas-activas"] });
       onChange();
     },
@@ -604,17 +808,25 @@ function OCPagosPanel({
                 <TableHead>Método</TableHead>
                 <TableHead>Ref.</TableHead>
                 <TableHead className="text-right">Monto</TableHead>
+                <TableHead>Facturas</TableHead>
                 {puedeCancelar && <TableHead></TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
               {pagos.map((p) => (
                 <TableRow key={p.id}>
-                  <TableCell>{formatDate(p.fecha)}</TableCell>
+                  <TableCell>{formatFechaCivil(p.fecha)}</TableCell>
                   <TableCell>{p.cuenta?.nombre}</TableCell>
                   <TableCell className="capitalize">{p.metodo}</TableCell>
                   <TableCell className="text-xs">{p.referencia ?? "—"}</TableCell>
                   <TableCell className="text-right font-medium">{mxn(Number(p.monto))}</TableCell>
+                  <TableCell>
+                    <FacturasPagoCelda
+                      estatus={p.factura_estatus}
+                      facturas={p.facturas}
+                      onSubir={puedeSubirFacturas ? () => setPagoFacturas(p) : undefined}
+                    />
+                  </TableCell>
                   {puedeCancelar && (
                     <TableCell>
                       <Button
@@ -643,6 +855,13 @@ function OCPagosPanel({
             </TableBody>
           </Table>
         </div>
+      )}
+
+      {pagoFacturas && (
+        <SubirFacturasPagoDialog
+          pago={{ ...pagoFacturas, monto: Number(pagoFacturas.monto) }}
+          onClose={() => setPagoFacturas(null)}
+        />
       )}
 
       <RegistrarPagoOCDialog

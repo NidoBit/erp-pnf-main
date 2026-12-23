@@ -2,6 +2,7 @@ import { createServerFn } from "@/lib/server-fn";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission } from "@/lib/permisos/require";
+import { separarCargosAnteriores } from "@/lib/cotizacion-cargos";
 
 const COTIZACIONES_PDF_BUCKET = "cotizaciones-proveedores";
 
@@ -19,6 +20,48 @@ async function getCtx(supabase: any, userId: string) {
     .eq("company_id", profile.company_id);
   const r = (roles ?? []).map((x: any) => x.role as string);
   return { companyId: profile.company_id as string, roles: r };
+}
+
+/** La respuesta que ya se comparó queda fija en cuanto hay una orden de compra. */
+async function respuestaBloqueada(
+  supabase: any,
+  sc: { estatus: string; requisicion_id: string },
+): Promise<boolean> {
+  // Lo que el proveedor aún no contesta sí se puede capturar: la orden pudo
+  // cubrir solo una parte de la requisición.
+  if (sc.estatus !== "recibida") return false;
+  const { count, error } = await supabase
+    .from("ordenes_compra")
+    .select("id", { count: "exact", head: true })
+    .eq("requisicion_id", sc.requisicion_id)
+    .neq("estatus", "rechazada");
+  if (error) throw new Error(error.message);
+  return (count ?? 0) > 0;
+}
+
+/** Comprueba que el archivo subido sea un PDF y pertenezca a la solicitud. */
+async function validarPdfCotizacion(
+  supabase: any,
+  sc: { id: string; company_id: string },
+  pdfPath: string | undefined,
+  pdfNombre: string | undefined,
+) {
+  if (!pdfPath || !pdfNombre?.toLowerCase().endsWith(".pdf")) {
+    throw new Error("La cotización requiere un archivo PDF válido");
+  }
+  const prefix = `${sc.company_id}/${sc.id}/`;
+  const filename = pdfPath.startsWith(prefix) ? pdfPath.slice(prefix.length) : "";
+  if (!/^[0-9a-f]{32}\.pdf$/i.test(filename)) {
+    throw new Error("El archivo debe ser un PDF de esta solicitud");
+  }
+  const { data: archivo, error } = await supabase.storage
+    .from(COTIZACIONES_PDF_BUCKET)
+    .download(pdfPath);
+  if (error || !archivo) throw new Error("No se encontró el PDF cargado para esta cotización");
+  if (!(await archivo.slice(0, 1024).text()).includes("%PDF-")) {
+    throw new Error(`${pdfNombre} no es un PDF válido`);
+  }
+  return { pdf_path: pdfPath, pdf_nombre: pdfNombre.trim() };
 }
 
 async function recalcEstatusRequisicion(supabase: any, requisicionId: string, userId?: string) {
@@ -54,6 +97,11 @@ const RespuestaInput = z.object({
   nota: z.string().max(500).optional().nullable(),
 });
 
+const CargoInput = z.object({
+  concepto: z.string().trim().min(1).max(120),
+  monto: z.number().positive(),
+});
+
 export const getSolicitudesRequisicion = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ requisicionId: z.string().uuid() }).parse(d))
@@ -63,7 +111,7 @@ export const getSolicitudesRequisicion = createServerFn({ method: "POST" })
       .from("cotizacion_solicitudes")
       .select(
         `
-        id, company_id, folio, estatus, proveedor_id, enviada_at, recibida_at, notas, created_at, pdf_path, pdf_nombre,
+        id, company_id, folio, estatus, proveedor_id, enviada_at, recibida_at, notas, cargos, created_at, pdf_path, pdf_nombre,
         proveedor:terceros(id, razon_social, contacto_nombre, correo, telefono),
         items:cotizacion_solicitud_insumos(id, insumo_id, cantidad, precio_unitario, disponible, nota, subtotal, insumo:insumos(nombre, unidad))
       `,
@@ -84,7 +132,7 @@ export const getSolicitudesRequisicion = createServerFn({ method: "POST" })
       }
     }
     return filas.map((solicitud: any) => ({
-      ...solicitud,
+      ...separarCargosAnteriores(solicitud),
       pdf_url: solicitud.pdf_path ? (signedByPath.get(solicitud.pdf_path) ?? null) : null,
     }));
   });
@@ -257,6 +305,7 @@ export const capturarRespuesta = createServerFn({ method: "POST" })
       .object({
         solicitudId: z.string().uuid(),
         items: z.array(RespuestaInput).min(1),
+        cargos: z.array(CargoInput).max(20).optional(),
         notas: z.string().nullable().optional(),
         pdfPath: z.string().trim().max(500).optional(),
         pdfNombre: z.string().trim().min(1).max(255).optional(),
@@ -276,31 +325,20 @@ export const capturarRespuesta = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!sc) throw new Error("Solicitud no encontrada");
     if (sc.estatus === "descartada") throw new Error("La solicitud está descartada");
-    const { count: ocCount } = await supabase
-      .from("ordenes_compra")
-      .select("id", { count: "exact", head: true })
-      .eq("requisicion_id", sc.requisicion_id)
-      .neq("estatus", "rechazada");
-    if ((ocCount ?? 0) > 0)
+    if (await respuestaBloqueada(supabase, sc)) {
       throw new Error("Ya existen órdenes de compra; no se puede editar la respuesta.");
+    }
 
     const scPatch: any = { estatus: "recibida", recibida_at: new Date().toISOString() };
     if (data.notas !== undefined) scPatch.notas = data.notas;
+    if (data.cargos !== undefined) scPatch.cargos = data.cargos;
     if (data.pdfPath !== undefined || data.pdfNombre !== undefined) {
-      if (!data.pdfPath || !data.pdfNombre?.toLowerCase().endsWith(".pdf")) {
-        throw new Error("La cotización requiere un archivo PDF válido");
-      }
-      const prefix = `${sc.company_id}/${sc.id}/`;
-      const filename = data.pdfPath.startsWith(prefix) ? data.pdfPath.slice(prefix.length) : "";
-      if (!/^[0-9a-f]{32}\.pdf$/i.test(filename)) {
-        throw new Error("El archivo debe ser un PDF de esta solicitud");
-      }
-      const { error: fileError } = await supabase.storage
-        .from(COTIZACIONES_PDF_BUCKET)
-        .createSignedUrl(data.pdfPath, 60);
-      if (fileError) throw new Error("No se encontró el PDF cargado para esta cotización");
-      scPatch.pdf_path = data.pdfPath;
-      scPatch.pdf_nombre = data.pdfNombre.trim();
+      Object.assign(
+        scPatch,
+        await validarPdfCotizacion(supabase, sc, data.pdfPath, data.pdfNombre),
+      );
+    } else if (!sc.pdf_path) {
+      throw new Error("Adjunta el PDF con la respuesta del proveedor");
     }
 
     for (const it of data.items) {
@@ -333,6 +371,40 @@ export const capturarRespuesta = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Agrega el PDF a una respuesta capturada antes de que fuera obligatorio. */
+export const adjuntarPdfCotizacion = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        solicitudId: z.string().uuid(),
+        pdfPath: z.string().trim().max(500),
+        pdfNombre: z.string().trim().min(1).max(255),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    await requirePermission(supabase, userId, "cotizaciones.gestionar", {
+      table: "cotizacion_solicitudes",
+      id: data.solicitudId,
+    });
+    const { data: sc } = await supabase
+      .from("cotizacion_solicitudes")
+      .select("id, company_id, estatus, pdf_path")
+      .eq("id", data.solicitudId)
+      .maybeSingle();
+    if (!sc) throw new Error("Solicitud no encontrada");
+    if (sc.estatus !== "recibida") throw new Error("Primero captura la respuesta del proveedor");
+    if (sc.pdf_path) throw new Error("Esta cotización ya tiene su PDF");
+    const { error } = await supabase
+      .from("cotizacion_solicitudes")
+      .update(await validarPdfCotizacion(supabase, sc, data.pdfPath, data.pdfNombre))
+      .eq("id", data.solicitudId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
 export const descartarSolicitud = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ solicitudId: z.string().uuid() }).parse(d))
@@ -344,17 +416,13 @@ export const descartarSolicitud = createServerFn({ method: "POST" })
     });
     const { data: sc } = await supabase
       .from("cotizacion_solicitudes")
-      .select("id, requisicion_id")
+      .select("id, estatus, requisicion_id")
       .eq("id", data.solicitudId)
       .maybeSingle();
     if (!sc) throw new Error("Solicitud no encontrada");
-    const { count: ocCount } = await supabase
-      .from("ordenes_compra")
-      .select("id", { count: "exact", head: true })
-      .eq("requisicion_id", sc.requisicion_id)
-      .neq("estatus", "rechazada");
-    if ((ocCount ?? 0) > 0)
+    if (await respuestaBloqueada(supabase, sc)) {
       throw new Error("Ya existen órdenes de compra; no se puede descartar la respuesta.");
+    }
     const { error } = await supabase
       .from("cotizacion_solicitudes")
       .update({ estatus: "descartada" })

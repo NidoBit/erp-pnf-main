@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@/lib/server-fn/client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/lib/toast";
@@ -11,6 +11,7 @@ import {
   FileText,
   ClipboardEdit,
   Send,
+  Upload,
   XCircle,
   Check,
   ChevronsUpDown,
@@ -40,12 +41,14 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatDate } from "@/lib/format";
+import { leerCargos, totalCargos } from "@/lib/cotizacion-cargos";
 import {
   getSolicitudesRequisicion,
   crearSolicitud,
   eliminarSolicitud,
   marcarSCEnviada,
   descartarSolicitud,
+  adjuntarPdfCotizacion,
   getDatosPDF,
 } from "@/lib/api-client/solicitudes-cotizacion.functions";
 import {
@@ -54,6 +57,7 @@ import {
   formatMXN,
 } from "@/lib/pdf/solicitud-cotizacion-pdf";
 import { CapturarRespuestaDialog } from "./CapturarRespuestaDialog";
+import { conPdfCotizacion, errorPdfCotizacion } from "./pdf-cotizacion";
 import { usePermisos } from "@/hooks/usePermisos";
 import { TerceroFormDialog } from "@/components/terceros/TerceroFormDialog";
 
@@ -71,6 +75,8 @@ interface Props {
   solicitudes: any[];
   bloqueadoPorOC?: boolean;
   readOnly?: boolean;
+  creando: boolean;
+  onCreandoChange: (creando: boolean) => void;
 }
 
 export function SolicitudesTab({
@@ -80,6 +86,8 @@ export function SolicitudesTab({
   solicitudes,
   bloqueadoPorOC = false,
   readOnly = false,
+  creando,
+  onCreandoChange,
 }: Props) {
   const qc = useQueryClient();
   const { can } = usePermisos();
@@ -89,7 +97,6 @@ export function SolicitudesTab({
   const descartarFn = useServerFn(descartarSolicitud);
   const pdfFn = useServerFn(getDatosPDF);
 
-  const [showForm, setShowForm] = useState(false);
   const [capturando, setCapturando] = useState<any | null>(null);
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ["solicitudes", requisicionId] });
@@ -130,24 +137,16 @@ export function SolicitudesTab({
 
   return (
     <div className="space-y-4">
-      <Card className="p-3 bg-muted/40 border-dashed">
-        <p className="text-sm">
-          Crea una solicitud por cada proveedor al que quieras pedir precio. Descarga el PDF y
-          envíalo por correo o WhatsApp; cuando recibas su respuesta, captura los precios para
-          compararlos.
-        </p>
-      </Card>
-
       {bloqueadoPorOC && (
         <Card className="p-3 bg-amber-50 border-amber-200">
           <p className="text-sm text-amber-900">
-            Ya se generaron órdenes de compra; las respuestas quedan como referencia y no pueden
-            editarse ni descartarse.
+            Ya se generaron órdenes de compra; las respuestas recibidas quedan como referencia y no
+            pueden editarse ni descartarse. Aún puedes cotizar lo que falte por pedir.
           </p>
         </Card>
       )}
 
-      {solicitudes.length === 0 && !showForm && (
+      {solicitudes.length === 0 && !creando && (
         <Card className="p-8 text-center border-dashed">
           <FileText className="size-8 mx-auto text-muted-foreground" />
           <p className="mt-2 text-sm text-muted-foreground">Aún no hay solicitudes de cotización</p>
@@ -156,7 +155,7 @@ export function SolicitudesTab({
 
       {solicitudes.map((sc) => {
         const meta = SC_BADGE[sc.estatus];
-        const total = calcularTotalSC(sc.items ?? []);
+        const total = calcularTotalSC(sc.items ?? []) + totalCargos(leerCargos(sc.cargos));
         return (
           <Card key={sc.id} className="p-4 space-y-3">
             <div className="flex items-start justify-between gap-3">
@@ -165,7 +164,12 @@ export function SolicitudesTab({
                   <p className="font-semibold">{sc.folio}</p>
                   <Badge className={meta?.className}>{meta?.label}</Badge>
                   {sc.estatus === "recibida" && (
-                    <span className="text-sm font-semibold tabular-nums">{formatMXN(total)}</span>
+                    <span className="text-sm font-semibold tabular-nums">
+                      {formatMXN(total)}{" "}
+                      <span className="text-xs font-normal text-muted-foreground">
+                        antes de IVA
+                      </span>
+                    </span>
                   )}
                 </div>
                 <p className="text-sm text-muted-foreground">{sc.proveedor?.razon_social ?? "—"}</p>
@@ -190,12 +194,26 @@ export function SolicitudesTab({
                 <Download className="size-4 mr-1" />
                 {sc.estatus === "borrador" && puedeGestionar
                   ? "Descargar y marcar enviada"
-                  : "Descargar PDF"}
+                  : "Descargar solicitud"}
               </Button>
+              {sc.pdf_url && (
+                <Button size="sm" variant="outline" asChild>
+                  <a href={sc.pdf_url} target="_blank" rel="noreferrer" title={sc.pdf_nombre}>
+                    <FileText className="size-4 mr-1" />
+                    Ver PDF del proveedor
+                  </a>
+                </Button>
+              )}
+              {sc.estatus === "recibida" && !sc.pdf_path && (
+                <PdfFaltante solicitud={sc} puedeAdjuntar={puedeGestionar} onSaved={invalidate} />
+              )}
               {puedeGestionar &&
-                !bloqueadoPorOC &&
-                (sc.estatus === "enviada" || sc.estatus === "recibida") && (
-                  <Button size="sm" onClick={() => setCapturando(sc)}>
+                (sc.estatus === "enviada" || (sc.estatus === "recibida" && !bloqueadoPorOC)) && (
+                  <Button
+                    size="sm"
+                    variant={sc.estatus === "recibida" ? "outline" : "default"}
+                    onClick={() => setCapturando(sc)}
+                  >
                     <ClipboardEdit className="size-4 mr-1" />
                     {sc.estatus === "recibida" ? "Editar respuesta" : "Capturar respuesta"}
                   </Button>
@@ -207,8 +225,7 @@ export function SolicitudesTab({
                 </Button>
               )}
               {puedeGestionar &&
-                !bloqueadoPorOC &&
-                (sc.estatus === "enviada" || sc.estatus === "recibida") && (
+                (sc.estatus === "enviada" || (sc.estatus === "recibida" && !bloqueadoPorOC)) && (
                   <Button size="sm" variant="ghost" onClick={() => handleDescartar(sc.id)}>
                     <XCircle className="size-4 mr-1" />
                     Descartar
@@ -226,15 +243,15 @@ export function SolicitudesTab({
       })}
 
       {puedeGestionar &&
-        (showForm ? (
+        (creando ? (
           <NuevaSolicitudForm
             requisicionId={requisicionId}
             reqItems={reqItems}
             proveedores={proveedores}
-            onClose={() => setShowForm(false)}
+            onClose={() => onCreandoChange(false)}
           />
         ) : (
-          <Button variant="outline" className="w-full" onClick={() => setShowForm(true)}>
+          <Button variant="outline" className="w-full" onClick={() => onCreandoChange(true)}>
             <Plus className="size-4 mr-1" /> Nueva solicitud de cotización
           </Button>
         ))}
@@ -248,6 +265,64 @@ export function SolicitudesTab({
         />
       )}
     </div>
+  );
+}
+
+/** Respuestas capturadas antes de que el PDF fuera obligatorio. */
+function PdfFaltante({
+  solicitud,
+  puedeAdjuntar,
+  onSaved,
+}: {
+  solicitud: any;
+  puedeAdjuntar: boolean;
+  onSaved: () => void;
+}) {
+  const adjuntarFn = useServerFn(adjuntarPdfCotizacion);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const m = useMutation({
+    mutationFn: (archivo: File) =>
+      conPdfCotizacion(solicitud, archivo, (pdf) =>
+        adjuntarFn({ data: { solicitudId: solicitud.id, ...pdf } }),
+      ),
+    onSuccess: () => {
+      toast.success("PDF del proveedor guardado");
+      onSaved();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  if (!puedeAdjuntar) {
+    return <span className="self-center text-xs text-amber-700">Falta el PDF del proveedor</span>;
+  }
+  return (
+    <>
+      <input
+        ref={fileRef}
+        type="file"
+        accept=".pdf,application/pdf"
+        className="hidden"
+        aria-label={`PDF del proveedor de ${solicitud.folio}`}
+        onChange={(e) => {
+          const archivo = e.currentTarget.files?.[0];
+          e.currentTarget.value = "";
+          if (!archivo) return;
+          const error = errorPdfCotizacion(archivo);
+          if (error) toast.error(error);
+          else m.mutate(archivo);
+        }}
+      />
+      <Button
+        size="sm"
+        variant="outline"
+        className="border-amber-300 text-amber-800"
+        disabled={m.isPending}
+        onClick={() => fileRef.current?.click()}
+      >
+        <Upload className="size-4 mr-1" />
+        {m.isPending ? "Guardando…" : "Falta el PDF: adjuntar"}
+      </Button>
+    </>
   );
 }
 
@@ -265,6 +340,12 @@ function NuevaSolicitudForm({
   const qc = useQueryClient();
   const crearFn = useServerFn(crearSolicitud);
   const pdfFn = useServerFn(getDatosPDF);
+
+  // El formulario vive al final de la lista: se trae a la vista al abrirlo.
+  const formRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    formRef.current?.scrollIntoView({ block: "nearest" });
+  }, []);
 
   const [proveedorId, setProveedorId] = useState<string>("");
   const [crearProveedor, setCrearProveedor] = useState(false);
@@ -308,7 +389,7 @@ function NuevaSolicitudForm({
   });
 
   return (
-    <Card className="p-4 space-y-3 border-primary/40">
+    <Card ref={formRef} className="scroll-my-4 p-4 space-y-3 border-primary/40">
       <h3 className="font-semibold">Nueva solicitud</h3>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

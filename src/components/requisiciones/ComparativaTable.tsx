@@ -2,25 +2,16 @@
 
 import { formatMXN as mxn } from "@/lib/format";
 
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@/lib/server-fn/client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/lib/toast";
-import {
-  Sparkles,
-  Plus,
-  X,
-  Send,
-  CheckCircle2,
-  XCircle,
-  RotateCcw,
-  Lock,
-  Clock,
-} from "lucide-react";
+import { Sparkles, Check, Send, CheckCircle2, XCircle, RotateCcw, Lock, Clock } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
@@ -30,7 +21,6 @@ import {
   DialogFooter,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -50,6 +40,14 @@ import {
 } from "@/lib/api-client/cotizaciones.functions";
 import type { AppRole } from "@/stores/auth";
 import { usePermisos } from "@/hooks/usePermisos";
+import {
+  factorPuestoEnObra,
+  importesOrden,
+  leerCargos,
+  totalCargos,
+  type CargoAdicional,
+} from "@/lib/cotizacion-cargos";
+import { RenglonesIva } from "./RenglonesIva";
 import { useConfirm } from "@/hooks/useConfirm";
 
 interface Props {
@@ -157,6 +155,28 @@ export function ComparativaTable({
     }
     return t;
   }, [recibidas]);
+
+  const [puestoEnObra, setPuestoEnObra] = useState(false);
+
+  // solicitudId -> cargos del proveedor y factor para ver sus precios con ellos incluidos
+  const cargosPorSolicitud = useMemo(() => {
+    const m = new Map<string, { cargos: CargoAdicional[]; total: number; factor: number }>();
+    for (const sc of recibidas) {
+      const cargos = leerCargos(sc.cargos);
+      const cotizados = (sc.items ?? []).filter((it: any) => it.disponible !== false);
+      m.set(sc.id, {
+        cargos,
+        total: totalCargos(cargos),
+        factor: factorPuestoEnObra(cotizados, cargos),
+      });
+    }
+    return m;
+  }, [recibidas]);
+  const hayCargos = Array.from(cargosPorSolicitud.values()).some((c) => c.total > 0);
+
+  // Precio con el que se compara. Las órdenes siempre salen con el precio cotizado.
+  const precioComparado = (scId: string, precio: number) =>
+    puestoEnObra && hayCargos ? precio * (cargosPorSolicitud.get(scId)?.factor ?? 1) : precio;
 
   // Prioridad de OCs (mayor = más "definitiva")
   const ocRank = (estatus?: string) => {
@@ -295,10 +315,6 @@ export function ComparativaTable({
       return c;
     });
   };
-  const addAsignacion = (insumoId: string, a: Asignacion) => {
-    const prev = asignaciones[insumoId] ?? [];
-    setLista(insumoId, [...prev, a]);
-  };
   const updateAsignacion = (insumoId: string, idx: number, patch: Partial<Asignacion>) => {
     const prev = asignaciones[insumoId] ?? [];
     const next = prev.map((a, i) => (i === idx ? { ...a, ...patch } : a));
@@ -310,6 +326,41 @@ export function ComparativaTable({
       insumoId,
       prev.filter((_, i) => i !== idx),
     );
+  };
+
+  /**
+   * Clic en el precio de un proveedor. Si ya estaba asignado, lo quita. Si
+   * falta cantidad por cubrir, la toma de él; si ya estaba cubierta, sustituye
+   * a los demás. Lo que ya va en una OC enviada no se toca.
+   */
+  const alternarProveedor = (ri: any, scId: string) => {
+    const oferta = matrix.get(ri.insumo.id)?.get(scId);
+    if (!oferta) return;
+    const previas = asignaciones[ri.insumo.id] ?? [];
+    const idx = previas.findIndex((a) => a.proveedorId === scId);
+    if (idx >= 0) {
+      removeAsignacion(ri.insumo.id, idx);
+      return;
+    }
+
+    const suma = (lista: Asignacion[]) => lista.reduce((s, a) => s + (a.cantidad || 0), 0);
+    let base = previas;
+    let faltante = Number(ri.cantidad) - suma(previas);
+    if (faltante <= 0.0001) {
+      base = previas.filter((a) => {
+        const pid = provBySolicitud.get(a.proveedorId);
+        return pid ? provBloqueado(pid) : false;
+      });
+      faltante = Number(ri.cantidad) - suma(base);
+    }
+    if (faltante <= 0.0001) {
+      toast.info("Este insumo ya está cubierto por una orden de compra enviada.");
+      return;
+    }
+    setLista(ri.insumo.id, [
+      ...base,
+      { proveedorId: scId, cantidad: Math.min(faltante, oferta.cantidad) },
+    ]);
   };
 
   const tomarMejorPrecio = (ri: any) => {
@@ -343,7 +394,7 @@ export function ComparativaTable({
       .filter(
         ([scId, o]) => o.disponible && o.precio > 0 && o.cantidad > 0 && !scIdsBloqueados.has(scId),
       )
-      .sort((a, b) => a[1].precio - b[1].precio);
+      .sort((a, b) => precioComparado(a[0], a[1].precio) - precioComparado(b[0], b[1].precio));
     if (candidatos.length === 0) {
       if (bloqueadas.length > 0) setLista(ri.insumo.id, bloqueadas);
       return;
@@ -376,7 +427,15 @@ export function ComparativaTable({
       cantidad: number;
       precio: number;
     };
-    const m = new Map<string, { proveedor: any; lineas: Linea[]; total: number }>();
+    const importesPedido = (lineas: Linea[], cargos: CargoAdicional[]) =>
+      importesOrden(
+        lineas.map((l) => ({ cantidad: l.cantidad, precio_unitario: l.precio })),
+        cargos,
+      );
+    const m = new Map<
+      string,
+      { proveedor: any; lineas: Linea[]; cargos: CargoAdicional[]; iva: number; total: number }
+    >();
 
     // 1) Base persistida: una tarjeta por proveedor con paquete guardado
     for (const [provId, p] of paqueteByProveedor) {
@@ -390,10 +449,18 @@ export function ComparativaTable({
           precio: Number(it.precio_unitario ?? 0),
         };
       });
-      const total = lineas.reduce((s, l) => s + l.cantidad * l.precio, 0);
+      const oc = ocByProveedor.get(provId);
+      const cargos = leerCargos(oc?.cargos);
+      const { subtotal, iva: ivaNuevo } = importesPedido(lineas, cargos);
+      // Una orden ya enviada conserva su IVA (las autorizadas antes de incluirlo, 0).
+      const enviada = oc && oc.estatus !== "borrador" && oc.estatus !== "rechazada";
+      const iva = enviada ? Number(oc.iva) : ivaNuevo;
+      const total = subtotal + iva;
       m.set(provId, {
         proveedor: p.proveedor ?? { id: provId, razon_social: "—" },
         lineas,
+        cargos,
+        iva,
         total,
       });
     }
@@ -427,11 +494,15 @@ export function ComparativaTable({
     }
     for (const [provId, lineas] of overlay) {
       const sc = recibidas.find((s) => provBySolicitud.get(s.id) === provId);
-      const total = lineas.reduce((s, l) => s + l.cantidad * l.precio, 0);
+      // El cargo es del proveedor, no del insumo: entra una sola vez y completo.
+      const cargos = cargosPorSolicitud.get(solicitudByProveedor.get(provId) ?? "")?.cargos ?? [];
+      const { iva, total } = importesPedido(lineas, cargos);
       const prev = m.get(provId);
       m.set(provId, {
         proveedor: prev?.proveedor ?? sc?.proveedor ?? { id: provId, razon_social: "—" },
         lineas,
+        cargos,
+        iva,
         total,
       });
     }
@@ -444,7 +515,13 @@ export function ComparativaTable({
     recibidas,
     reqItems,
     ocByProveedor,
+    cargosPorSolicitud,
+    solicitudByProveedor,
   ]);
+  const pedidos = Array.from(resumenPorProveedor.values());
+  const totalPedidos = pedidos.reduce((s, p) => s + p.total, 0);
+  const ivaPedidos = pedidos.reduce((s, p) => s + p.iva, 0);
+  const cargosPedidos = pedidos.reduce((s, p) => s + totalCargos(p.cargos), 0);
 
   const insumosAsignados = Object.keys(asignaciones).length;
   const insumosCubiertos = reqItems.filter((ri) => {
@@ -517,7 +594,9 @@ export function ComparativaTable({
         },
       });
       const paqueteId = (r as any).id;
-      const ocRes = await generarFn({ data: { paqueteId } });
+      const ocRes = await generarFn({
+        data: { paqueteId, cargos: resumenPorProveedor.get(proveedorId)?.cargos ?? [] },
+      });
       await enviarFn({ data: { ocId: (ocRes as any).id } });
       return proveedorId;
     },
@@ -616,325 +695,237 @@ export function ComparativaTable({
           <p className="text-xs text-muted-foreground">
             <strong className="text-foreground">{insumosAsignados}</strong> de{" "}
             <strong className="text-foreground">{reqItems.length}</strong> insumos asignados
-            {" · "}
-            <strong className="text-foreground">{insumosCubiertos}</strong> totalmente cubiertos
+            {", "}
+            <strong className="text-foreground">{insumosCubiertos}</strong> con la cantidad
+            completa.
+            {isAdmin &&
+              " Haz clic en un precio para asignarlo; ajusta la cantidad para repartir entre varios."}
           </p>
-          {isAdmin && (
-            <Button size="sm" variant="outline" onClick={tomarMejorPrecioTodos}>
-              <Sparkles className="size-4 mr-1" />
-              Asignar mejor precio en todos
-            </Button>
-          )}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            {hayCargos && (
+              <label className="flex cursor-pointer items-center gap-2 text-sm">
+                <Switch checked={puestoEnObra} onCheckedChange={setPuestoEnObra} />
+                Ver costo puesto en obra
+              </label>
+            )}
+            {isAdmin && (
+              <Button size="sm" variant="outline" onClick={tomarMejorPrecioTodos}>
+                <Sparkles className="size-4 mr-1" />
+                Asignar mejor precio en todos
+              </Button>
+            )}
+          </div>
         </div>
+      )}
+
+      {!sinRecibidas && hayCargos && puestoEnObra && (
+        <p className="rounded-md bg-muted p-3 text-xs">
+          Los precios incluyen los cargos de cada proveedor, repartidos entre todo lo que cotizó. Es
+          solo una vista: las órdenes de compra salen con el precio cotizado y el cargo aparte.
+        </p>
       )}
 
       {!sinRecibidas && (
         <Card className="overflow-hidden">
-          <div className="overflow-x-auto">
-            <Table className="text-xs [&_th]:h-8 [&_th]:py-1 [&_th]:px-2 [&_td]:py-1.5 [&_td]:px-2">
-              <TableHeader>
-                <TableRow>
-                  <TableHead rowSpan={2} className="min-w-[140px] align-bottom">
-                    Insumo
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="sticky left-0 z-30 min-w-[140px] max-w-[260px] border-r pl-4 text-xs">
+                  Insumo
+                </TableHead>
+                {recibidas.map((sc) => (
+                  <TableHead key={sc.id} className="min-w-[150px] px-3 py-2 text-right text-xs">
+                    <span className="block font-semibold text-foreground">
+                      {sc.proveedor?.razon_social ?? "—"}
+                    </span>
+                    <span className="block font-mono font-normal">{sc.folio}</span>
                   </TableHead>
-                  <TableHead rowSpan={2} className="text-right align-bottom">
-                    Cant. requerida
-                  </TableHead>
-                  {recibidas.map((sc) => (
-                    <TableHead
-                      key={sc.id}
-                      colSpan={3}
-                      className="text-center border-l min-w-[210px]"
-                    >
-                      <div className="flex flex-col items-center">
-                        <span className="font-semibold">{sc.proveedor?.razon_social ?? "—"}</span>
-                        <span className="text-[11px] text-muted-foreground font-normal">
-                          {sc.folio}
-                        </span>
-                      </div>
-                    </TableHead>
-                  ))}
-                  <TableHead
-                    rowSpan={2}
-                    className="text-center align-bottom border-l w-[180px] min-w-[170px]"
-                  >
-                    Asignar a
-                  </TableHead>
-                </TableRow>
-                <TableRow>
-                  {recibidas.map((sc) => (
-                    <Fragment key={sc.id}>
-                      <TableHead className="text-right text-[11px] py-0.5 border-l">
-                        Cant.
-                      </TableHead>
-                      <TableHead className="text-right text-[11px] py-0.5">P.U.</TableHead>
-                      <TableHead className="text-right text-[11px] py-0.5">Importe</TableHead>
-                    </Fragment>
-                  ))}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {reqItems.map((ri) => {
-                  const ofertas = matrix.get(ri.insumo.id);
-                  const preciosValidos = ofertas
-                    ? Array.from(ofertas.values())
-                        .filter((o) => o.disponible && o.precio > 0)
-                        .map((o) => o.precio)
-                    : [];
-                  const minPrecio = preciosValidos.length > 0 ? Math.min(...preciosValidos) : null;
-                  const cantReq = Number(ri.cantidad);
-                  const unidad = ri.insumo.unidad ?? "";
-                  const lista = asignaciones[ri.insumo.id] ?? [];
-                  const asignadosSc = new Set(lista.map((a) => a.proveedorId));
-                  const opcionesDisponibles = recibidas.filter((sc) => {
-                    const o = ofertas?.get(sc.id);
-                    return o && o.disponible && o.precio > 0;
-                  });
-                  const sumaAsignada = lista.reduce((s, a) => s + (a.cantidad || 0), 0);
-                  const restante = cantReq - sumaAsignada;
-                  // ¿Esta fila tiene alguna asignación bloqueada por OC?
-                  const filaBloqueada = lista.some((a) => {
-                    const pid = provBySolicitud.get(a.proveedorId);
-                    return pid ? provBloqueado(pid) : false;
-                  });
-                  const puedeAgregar =
-                    !filaBloqueada &&
-                    isAdmin &&
-                    opcionesDisponibles.some((sc) => !asignadosSc.has(sc.id)) &&
-                    restante > 0.0001;
+                ))}
+                <TableHead className="min-w-[120px] border-l pr-4 text-right text-xs">
+                  Asignado
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {reqItems.map((ri) => {
+                const ofertas = matrix.get(ri.insumo.id);
+                const preciosValidos = Array.from(ofertas ?? [])
+                  .filter(([, o]) => o.disponible && o.precio > 0)
+                  .map(([scId, o]) => precioComparado(scId, o.precio));
+                // Con una sola oferta no hay nada que comparar.
+                const minPrecio = preciosValidos.length > 1 ? Math.min(...preciosValidos) : null;
+                const cantReq = Number(ri.cantidad);
+                const unidad = ri.insumo.unidad ?? "";
+                const lista = asignaciones[ri.insumo.id] ?? [];
+                const sumaAsignada = lista.reduce((s, a) => s + (a.cantidad || 0), 0);
+                const diferencia = +(sumaAsignada - cantReq).toFixed(2);
 
-                  let estadoColor = "text-muted-foreground";
-                  if (lista.length > 0) {
-                    if (Math.abs(sumaAsignada - cantReq) < 0.0001) estadoColor = "text-emerald-700";
-                    else if (sumaAsignada > cantReq) estadoColor = "text-red-700";
-                    else estadoColor = "text-amber-700";
-                  }
-
-                  const handleAdd = () => {
-                    const candidatos = opcionesDisponibles
-                      .filter((sc) => !asignadosSc.has(sc.id))
-                      .sort((a, b) => ofertas!.get(a.id)!.precio - ofertas!.get(b.id)!.precio);
-                    if (candidatos.length === 0) return;
-                    const sc = candidatos[0];
-                    const o = ofertas!.get(sc.id)!;
-                    const cant = Math.max(0, Math.min(restante, o.cantidad));
-                    addAsignacion(ri.insumo.id, { proveedorId: sc.id, cantidad: cant });
-                  };
-
-                  return (
-                    <TableRow key={ri.id}>
-                      <TableCell className="font-medium">{ri.insumo.nombre}</TableCell>
-                      <TableCell className="text-right whitespace-nowrap">
+                return (
+                  <TableRow key={ri.id} className="hover:bg-transparent">
+                    <TableCell className="sticky left-0 z-10 min-w-[140px] max-w-[260px] border-r bg-card pl-4 align-top">
+                      <span className="block font-medium">{ri.insumo.nombre}</span>
+                      <span className="block text-xs tabular-nums text-muted-foreground">
                         {cantReq} {unidad}
+                      </span>
+                    </TableCell>
+                    {recibidas.map((sc) => {
+                      const oferta = ofertas?.get(sc.id);
+                      const idx = lista.findIndex((a) => a.proveedorId === sc.id);
+                      const provId = provBySolicitud.get(sc.id);
+                      return (
+                        <TableCell key={sc.id} className="p-1 align-top">
+                          {!oferta || !oferta.disponible || oferta.precio <= 0 ? (
+                            <p className="px-2 py-1.5 text-right text-xs text-muted-foreground">
+                              No cotizó
+                            </p>
+                          ) : (
+                            <OfertaProveedor
+                              insumo={ri.insumo.nombre}
+                              proveedor={sc.proveedor?.razon_social ?? "—"}
+                              unidad={unidad}
+                              requerido={cantReq}
+                              oferta={{
+                                ...oferta,
+                                precio: precioComparado(sc.id, oferta.precio),
+                              }}
+                              mejorPrecio={precioComparado(sc.id, oferta.precio) === minPrecio}
+                              asignado={idx >= 0 ? lista[idx].cantidad : null}
+                              bloqueado={provId ? provBloqueado(provId) : false}
+                              editable={isAdmin}
+                              onAlternar={() => alternarProveedor(ri, sc.id)}
+                              onCantidad={(cantidad) =>
+                                updateAsignacion(ri.insumo.id, idx, { cantidad })
+                              }
+                            />
+                          )}
+                        </TableCell>
+                      );
+                    })}
+                    <TableCell className="border-l pr-4 text-right align-top tabular-nums">
+                      {preciosValidos.length === 0 ? (
+                        <span className="text-xs text-muted-foreground">Sin ofertas</span>
+                      ) : lista.length === 0 ? (
+                        <span className="text-xs text-muted-foreground">Sin asignar</span>
+                      ) : (
+                        <>
+                          <span className="block font-medium">
+                            {sumaAsignada} {unidad}
+                          </span>
+                          <span
+                            className={`block text-xs font-medium ${
+                              diferencia === 0
+                                ? "text-emerald-700"
+                                : diferencia > 0
+                                  ? "text-red-700"
+                                  : "text-amber-800"
+                            }`}
+                          >
+                            {diferencia === 0
+                              ? "Completo"
+                              : diferencia > 0
+                                ? `Sobran ${diferencia}`
+                                : `Faltan ${-diferencia}`}
+                          </span>
+                        </>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+            <tfoot className="border-t bg-muted">
+              {hayCargos && !puestoEnObra && (
+                <>
+                  <tr>
+                    <TableCell className="sticky left-0 z-10 border-r bg-muted pb-1 pl-4 align-top">
+                      Subtotal de insumos
+                    </TableCell>
+                    {recibidas.map((sc) => (
+                      <TableCell key={sc.id} className="px-3 pb-1 text-right tabular-nums">
+                        {mxn(totales.get(sc.id) ?? 0)}
                       </TableCell>
-                      {recibidas.map((sc) => {
-                        const oferta = ofertas?.get(sc.id);
-                        if (!oferta || !oferta.disponible) {
-                          return (
-                            <Fragment key={sc.id}>
-                              <TableCell className="text-right text-muted-foreground border-l">
-                                —
-                              </TableCell>
-                              <TableCell className="text-right text-muted-foreground">—</TableCell>
-                              <TableCell className="text-right text-muted-foreground">—</TableCell>
-                            </Fragment>
-                          );
-                        }
-                        const isMin = minPrecio !== null && oferta.precio === minPrecio;
-                        const isAsignado = asignadosSc.has(sc.id);
-                        const cantOf = oferta.cantidad;
-                        let cantClass = "";
-                        if (cantOf < cantReq) cantClass = "text-amber-700 font-medium";
-                        else if (cantOf > cantReq) cantClass = "text-sky-700";
-                        const importe = cantOf * oferta.precio;
-                        const ring = isAsignado ? "ring-2 ring-inset ring-primary/40" : "";
-                        return (
-                          <Fragment key={sc.id}>
-                            <TableCell
-                              className={`text-right tabular-nums border-l whitespace-nowrap ${cantClass} ${ring}`}
-                            >
-                              {cantOf} {unidad}
-                            </TableCell>
-                            <TableCell
-                              className={`text-right tabular-nums ${
-                                isMin ? "bg-emerald-50 text-emerald-800 font-semibold" : ""
-                              } ${ring}`}
-                            >
-                              {mxn(oferta.precio)}
-                            </TableCell>
-                            <TableCell className={`text-right tabular-nums ${ring}`}>
-                              {mxn(importe)}
-                            </TableCell>
-                          </Fragment>
-                        );
-                      })}
-                      <TableCell className="border-l align-top w-[180px] min-w-[170px]">
-                        {opcionesDisponibles.length === 0 ? (
-                          <span className="text-[11px] text-muted-foreground">Sin ofertas</span>
-                        ) : (
-                          <div className="flex flex-col gap-1">
-                            {lista.map((a, idx) => {
-                              const ofertaA = ofertas?.get(a.proveedorId);
-
-                              const provActual = opcionesDisponibles.find(
-                                (sc) => sc.id === a.proveedorId,
-                              );
-                              const provReal = provBySolicitud.get(a.proveedorId);
-                              const bloqueado = provReal ? provBloqueado(provReal) : false;
-                              const opcionesSelect = opcionesDisponibles.filter(
-                                (sc) => sc.id === a.proveedorId || !asignadosSc.has(sc.id),
-                              );
-                              return (
-                                <div
-                                  key={idx}
-                                  className={`flex flex-col gap-0.5 border rounded p-1 ${bloqueado ? "opacity-60 bg-muted/40" : ""}`}
-                                >
-                                  <div className="flex items-center gap-1">
-                                    <Select
-                                      value={a.proveedorId}
-                                      disabled={bloqueado || !isAdmin}
-                                      onValueChange={(v) => {
-                                        const o = ofertas?.get(v);
-                                        if (!o) return;
-                                        const nuevaCant =
-                                          Math.min(a.cantidad || 0, o.cantidad) ||
-                                          Math.min(restante + a.cantidad, o.cantidad);
-                                        updateAsignacion(ri.insumo.id, idx, {
-                                          proveedorId: v,
-                                          cantidad: nuevaCant,
-                                        });
-                                      }}
-                                    >
-                                      <SelectTrigger className="h-6 text-[11px] flex-1 min-w-0 px-1.5">
-                                        <span className="truncate flex items-center gap-1">
-                                          {bloqueado && <Lock className="size-3" />}
-                                          {provActual?.proveedor?.razon_social ?? "—"}
-                                        </span>
-                                      </SelectTrigger>
-                                      <SelectContent>
-                                        {opcionesSelect.map((sc) => {
-                                          const o = ofertas!.get(sc.id)!;
-                                          return (
-                                            <SelectItem key={sc.id} value={sc.id}>
-                                              {sc.proveedor?.razon_social ?? "—"} · {mxn(o.precio)}{" "}
-                                              · {o.cantidad} {unidad}
-                                            </SelectItem>
-                                          );
-                                        })}
-                                      </SelectContent>
-                                    </Select>
-                                    {!bloqueado && isAdmin && (
-                                      <Button
-                                        size="icon"
-                                        variant="ghost"
-                                        className="h-8 w-8 shrink-0"
-                                        aria-label="Quitar asignación"
-                                        onClick={() => removeAsignacion(ri.insumo.id, idx)}
-                                      >
-                                        <X className="size-3" />
-                                      </Button>
-                                    )}
-                                  </div>
-                                  <div className="flex items-center gap-1">
-                                    <Input
-                                      type="number"
-                                      min="0"
-                                      step="0.01"
-                                      max={ofertaA?.cantidad ?? undefined}
-                                      disabled={bloqueado || !isAdmin}
-                                      className="h-6 text-[11px] w-16 px-1.5 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                                      value={a.cantidad || ""}
-                                      onChange={(e) => {
-                                        const raw = Number(e.target.value) || 0;
-                                        const tope = ofertaA?.cantidad ?? Infinity;
-                                        if (raw > tope) {
-                                          toast.error(
-                                            `El proveedor solo cotizó ${tope} ${unidad} de ${ri.insumo.nombre}`,
-                                          );
-                                        }
-                                        const clamped = Math.min(raw, tope);
-                                        updateAsignacion(ri.insumo.id, idx, { cantidad: clamped });
-                                      }}
-                                    />
-                                    <span
-                                      className={`text-[11px] whitespace-nowrap truncate ${ofertaA && a.cantidad >= ofertaA.cantidad ? "text-emerald-700 font-medium" : "text-muted-foreground"}`}
-                                    >
-                                      {unidad}
-                                      {ofertaA ? ` / ${ofertaA.cantidad}` : ""}
-                                    </span>
-                                  </div>
-                                </div>
-                              );
-                            })}
-
-                            {puedeAgregar && (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                className="h-6 text-[11px] px-2"
-                                onClick={handleAdd}
-                              >
-                                <Plus className="size-3 mr-1" />
-                                Proveedor
-                              </Button>
-                            )}
-
-                            {lista.length === 0 && minPrecio !== null && isAdmin && (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                className="h-6 text-[11px] justify-start px-2"
-                                onClick={() => tomarMejorPrecio(ri)}
-                              >
-                                <Sparkles className="size-3 mr-1" />
-                                Tomar mejor precio
-                              </Button>
-                            )}
-
-                            {lista.length > 0 && (
-                              <p className={`text-[11px] font-medium tabular-nums ${estadoColor}`}>
-                                {sumaAsignada} / {cantReq} {unidad}
-                                {sumaAsignada < cantReq &&
-                                  ` (faltan ${(cantReq - sumaAsignada).toFixed(2)})`}
-                                {sumaAsignada > cantReq &&
-                                  ` (sobran ${(sumaAsignada - cantReq).toFixed(2)})`}
-                              </p>
-                            )}
-                          </div>
+                    ))}
+                    <TableCell className="border-l" />
+                  </tr>
+                  <tr>
+                    <TableCell className="sticky left-0 z-10 border-r bg-muted py-1 pl-4 align-top">
+                      Cargos adicionales
+                    </TableCell>
+                    {recibidas.map((sc) => {
+                      const info = cargosPorSolicitud.get(sc.id);
+                      return (
+                        <TableCell
+                          key={sc.id}
+                          className="px-3 py-1 text-right align-top tabular-nums"
+                        >
+                          {info && info.total > 0 ? (
+                            <>
+                              {mxn(info.total)}
+                              {info.cargos.map((c, i) => (
+                                <span key={i} className="block text-xs text-muted-foreground">
+                                  {c.concepto}
+                                  {info.cargos.length > 1 && ` ${mxn(c.monto)}`}
+                                </span>
+                              ))}
+                            </>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">Sin cargos</span>
+                          )}
+                        </TableCell>
+                      );
+                    })}
+                    <TableCell className="border-l" />
+                  </tr>
+                </>
+              )}
+              <tr>
+                <TableCell className="sticky left-0 z-10 border-r bg-muted pl-4 align-top">
+                  <span className="block font-semibold">
+                    {hayCargos ? "Total con cargos" : "Total ofertado"}
+                  </span>
+                  <span className="block text-xs text-muted-foreground">Antes de IVA</span>
+                </TableCell>
+                {recibidas.map((sc) => {
+                  const cotizados = reqItems.filter((ri) => {
+                    const o = matrix.get(ri.insumo.id)?.get(sc.id);
+                    return o && o.disponible && o.precio > 0;
+                  }).length;
+                  return (
+                    <TableCell key={sc.id} className="px-3 text-right tabular-nums">
+                      <span className="block font-semibold">
+                        {mxn(
+                          (totales.get(sc.id) ?? 0) + (cargosPorSolicitud.get(sc.id)?.total ?? 0),
                         )}
-                      </TableCell>
-                    </TableRow>
+                      </span>
+                      <span className="block text-xs text-muted-foreground">
+                        {cotizados} de {reqItems.length} insumos
+                      </span>
+                    </TableCell>
                   );
                 })}
-              </TableBody>
-              <tfoot className="border-t bg-muted/30">
-                <TableRow>
-                  <TableCell className="font-semibold" colSpan={2}>
-                    Total ofertado
-                  </TableCell>
-                  {recibidas.map((sc) => (
-                    <TableCell
-                      key={sc.id}
-                      colSpan={3}
-                      className="text-right font-semibold tabular-nums border-l"
-                    >
-                      {mxn(totales.get(sc.id) ?? 0)}
-                    </TableCell>
-                  ))}
-                  <TableCell className="border-l" />
-                </TableRow>
-              </tfoot>
-            </Table>
-          </div>
+                <TableCell className="border-l" />
+              </tr>
+            </tfoot>
+          </Table>
         </Card>
       )}
 
       {/* Tarjetas por proveedor */}
       {resumenPorProveedor.size > 0 && (
         <div className="space-y-3">
-          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-            Pedido por proveedor
-          </p>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pt-2">
+            <h3 className="text-sm font-semibold">Pedido por proveedor</h3>
+            <p className="text-sm tabular-nums">
+              {(cargosPedidos > 0 || ivaPedidos > 0) && (
+                <span className="text-muted-foreground">
+                  Insumos {mxn(totalPedidos - cargosPedidos - ivaPedidos)}
+                  {cargosPedidos > 0 && ` + cargos ${mxn(cargosPedidos)}`}
+                  {ivaPedidos > 0 && ` + IVA ${mxn(ivaPedidos)}`} ={" "}
+                </span>
+              )}
+              <strong>{mxn(totalPedidos)}</strong>
+            </p>
+          </div>
           {Array.from(resumenPorProveedor.entries()).map(([provId, info]) => {
             const oc = ocByProveedor.get(provId);
             const paquete = paqueteByProveedor.get(provId);
@@ -993,6 +984,16 @@ export function ComparativaTable({
                           </TableCell>
                         </TableRow>
                       ))}
+                      {info.cargos.map((c, i) => (
+                        <TableRow key={`cargo-${i}`}>
+                          <TableCell colSpan={3}>
+                            {c.concepto}{" "}
+                            <span className="text-xs text-muted-foreground">(cargo adicional)</span>
+                          </TableCell>
+                          <TableCell className="text-right tabular-nums">{mxn(c.monto)}</TableCell>
+                        </TableRow>
+                      ))}
+                      <RenglonesIva subtotal={info.total - info.iva} iva={info.iva} columnas={3} />
                     </TableBody>
                   </Table>
                 </div>
@@ -1163,6 +1164,97 @@ export function ComparativaTable({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+function OfertaProveedor({
+  insumo,
+  proveedor,
+  unidad,
+  requerido,
+  oferta,
+  mejorPrecio,
+  asignado,
+  bloqueado,
+  editable,
+  onAlternar,
+  onCantidad,
+}: {
+  insumo: string;
+  proveedor: string;
+  unidad: string;
+  requerido: number;
+  oferta: { precio: number; cantidad: number };
+  mejorPrecio: boolean;
+  asignado: number | null;
+  bloqueado: boolean;
+  editable: boolean;
+  onAlternar: () => void;
+  onCantidad: (cantidad: number) => void;
+}) {
+  const elegido = asignado !== null;
+  const activo = editable && !bloqueado;
+  const Marca = bloqueado ? Lock : Check;
+  return (
+    <div
+      className={`rounded-md border ${elegido ? "border-primary bg-card" : "border-transparent"}`}
+    >
+      <button
+        type="button"
+        disabled={!activo}
+        aria-pressed={elegido}
+        aria-label={`Asignar ${insumo} a ${proveedor} a ${mxn(oferta.precio)} por ${unidad || "unidad"}`}
+        onClick={onAlternar}
+        className="block w-full rounded-md px-2 py-1.5 text-right tabular-nums transition-colors enabled:cursor-pointer enabled:hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+      >
+        <span className="flex items-center justify-end gap-1.5 text-base font-semibold leading-6">
+          {elegido && (
+            <Marca
+              className={`size-4 shrink-0 ${bloqueado ? "text-muted-foreground" : "text-primary-ink"}`}
+              aria-hidden
+            />
+          )}
+          {mxn(oferta.precio)}
+        </span>
+        <span className="block text-xs text-muted-foreground">
+          Importe {mxn(oferta.cantidad * oferta.precio)}
+        </span>
+        {oferta.cantidad !== requerido && (
+          <span
+            className={`block text-xs font-medium ${oferta.cantidad < requerido ? "text-amber-800" : "text-muted-foreground"}`}
+          >
+            Cotizó {oferta.cantidad} {unidad}
+          </span>
+        )}
+        {mejorPrecio && (
+          <span className="block text-xs font-medium text-emerald-700">Mejor precio</span>
+        )}
+      </button>
+      {elegido && (
+        <label className="flex items-center justify-end gap-1.5 px-2 pb-2 text-xs text-muted-foreground">
+          <span className="sr-only">
+            Cantidad de {insumo} para {proveedor}
+          </span>
+          <Input
+            type="number"
+            min="0"
+            step="0.01"
+            max={oferta.cantidad}
+            disabled={!activo}
+            className="h-8 w-20 px-2 text-right tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+            value={asignado || ""}
+            onChange={(e) => {
+              const cantidad = Number(e.target.value) || 0;
+              if (cantidad > oferta.cantidad) {
+                toast.error(`${proveedor} solo cotizó ${oferta.cantidad} ${unidad} de ${insumo}`);
+              }
+              onCantidad(Math.min(cantidad, oferta.cantidad));
+            }}
+          />
+          {unidad}
+        </label>
+      )}
     </div>
   );
 }

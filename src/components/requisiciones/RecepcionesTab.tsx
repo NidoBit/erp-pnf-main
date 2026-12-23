@@ -23,7 +23,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatDate } from "@/lib/format";
+import { formatFechaCivil } from "@/lib/fecha-civil";
 import { getRequisicionRecepciones } from "@/lib/api-client/requisiciones.functions";
 
 const OC_ESTATUS_BADGE: Record<string, { label: string; className: string }> = {
@@ -191,7 +191,7 @@ export function RecepcionesTab({ requisicionId }: Props) {
                     <TableBody>
                       {g.recepciones.map((r: any) => (
                         <TableRow key={r.id}>
-                          <TableCell>{formatDate(r.fecha)}</TableCell>
+                          <TableCell>{formatFechaCivil(r.fecha)}</TableCell>
                           <TableCell>
                             {r.sin_remision ? (
                               <span className="text-amber-700">

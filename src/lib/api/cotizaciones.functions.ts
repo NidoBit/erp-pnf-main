@@ -2,6 +2,7 @@ import { createServerFn } from "@/lib/server-fn";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission } from "@/lib/permisos/require";
+import { importesOrden } from "@/lib/cotizacion-cargos";
 
 async function getCtx(supabase: any, userId: string) {
   const { data: profile } = await supabase
@@ -103,6 +104,13 @@ export const getCotizacionRequisicion = createServerFn({ method: "POST" })
     }
     (req as any).solicitante = solicitanteNombre;
 
+    const { data: obra } = await supabase
+      .from("obras")
+      .select("nombre")
+      .eq("id", (req as any).obra_id)
+      .maybeSingle();
+    (req as any).obra_nombre = (obra as any)?.nombre ?? null;
+
     const { data: paquetes, error: paqErr } = await supabase
       .from("cotizacion_paquetes")
       .select(
@@ -115,7 +123,7 @@ export const getCotizacionRequisicion = createServerFn({ method: "POST" })
     const { data: ocs, error: ocsErr } = await supabase
       .from("ordenes_compra")
       .select(
-        "id, paquete_id, folio, estatus, total, monto_pagado, estado_pago, pagada_at, enviada_supervisor_at, enviada_proveedor_at, autorizada_at, rechazada_at, notas_supervisor, created_at, proveedor:terceros(id, razon_social), paquete:cotizacion_paquetes(id, numero, items:cotizacion_paquete_insumos(id, cantidad, precio_unitario, subtotal, insumo:insumos(id, nombre, unidad)))",
+        "id, paquete_id, folio, estatus, total, iva, cargos, monto_pagado, estado_pago, pagada_at, enviada_supervisor_at, enviada_proveedor_at, autorizada_at, rechazada_at, notas_supervisor, created_at, proveedor:terceros(id, razon_social), paquete:cotizacion_paquetes(id, numero, items:cotizacion_paquete_insumos(id, cantidad, precio_unitario, subtotal, insumo:insumos(id, nombre, unidad)))",
       )
       .eq("requisicion_id", data.requisicionId)
       .order("created_at", { ascending: true });
@@ -176,6 +184,11 @@ export const listProveedores = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return data ?? [];
   });
+
+const CargoInput = z.object({
+  concepto: z.string().trim().min(1).max(120),
+  monto: z.number().positive(),
+});
 
 const InsumoInput = z.object({
   insumo_id: z.string().uuid(),
@@ -321,7 +334,11 @@ export const eliminarPaquete = createServerFn({ method: "POST" })
 
 export const generarOC = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ paqueteId: z.string().uuid() }).parse(d))
+  .inputValidator((d: unknown) =>
+    z
+      .object({ paqueteId: z.string().uuid(), cargos: z.array(CargoInput).max(20).default([]) })
+      .parse(d),
+  )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     await requirePermission(supabase, userId, "oc.crear", {
@@ -333,7 +350,7 @@ export const generarOC = createServerFn({ method: "POST" })
     const { data: paquete } = await supabase
       .from("cotizacion_paquetes")
       .select(
-        "id, requisicion_id, company_id, proveedor_id, items:cotizacion_paquete_insumos(id, precio_unitario, subtotal)",
+        "id, requisicion_id, company_id, proveedor_id, items:cotizacion_paquete_insumos(id, cantidad, precio_unitario)",
       )
       .eq("id", data.paqueteId)
       .maybeSingle();
@@ -341,8 +358,10 @@ export const generarOC = createServerFn({ method: "POST" })
     if (!paquete.proveedor_id) throw new Error("Selecciona un proveedor");
     const items = (paquete as any).items ?? [];
     if (items.length === 0) throw new Error("El paquete no tiene insumos");
-    const total = items.reduce((s: number, it: any) => s + Number(it.subtotal ?? 0), 0);
-    if (total <= 0) throw new Error("Captura precios unitarios antes de generar la OC");
+    if (importesOrden(items, []).subtotal <= 0) {
+      throw new Error("Captura precios unitarios antes de generar la OC");
+    }
+    const { iva, total } = importesOrden(items, data.cargos);
 
     const { data: existing } = await supabase
       .from("ordenes_compra")
@@ -357,6 +376,8 @@ export const generarOC = createServerFn({ method: "POST" })
         .from("ordenes_compra")
         .update({
           total,
+          iva,
+          cargos: data.cargos,
           estatus: "borrador",
           rechazada_at: null,
           rechazada_por: null,
@@ -391,6 +412,8 @@ export const generarOC = createServerFn({ method: "POST" })
         folio: folio as string,
         estatus: "borrador",
         total,
+        iva,
+        cargos: data.cargos,
         creado_por: userId,
       })
       .select("id")
@@ -595,7 +618,7 @@ export const listOCsRequisicion = createServerFn({ method: "POST" })
     const { data: ocs, error } = await supabase
       .from("ordenes_compra")
       .select(
-        "id, paquete_id, folio, estatus, total, monto_pagado, estado_pago, pagada_at, enviada_supervisor_at, enviada_proveedor_at, autorizada_at, rechazada_at, notas_supervisor, created_at, proveedor:terceros(id, razon_social), paquete:cotizacion_paquetes(items:cotizacion_paquete_insumos(id, cantidad, precio_unitario, subtotal, insumo:insumos(id, nombre, unidad)))",
+        "id, paquete_id, folio, estatus, total, iva, cargos, monto_pagado, estado_pago, pagada_at, enviada_supervisor_at, enviada_proveedor_at, autorizada_at, rechazada_at, notas_supervisor, created_at, proveedor:terceros(id, razon_social), paquete:cotizacion_paquetes(items:cotizacion_paquete_insumos(id, cantidad, precio_unitario, subtotal, insumo:insumos(id, nombre, unidad)))",
       )
       .eq("requisicion_id", data.requisicionId)
       .order("created_at", { ascending: true });

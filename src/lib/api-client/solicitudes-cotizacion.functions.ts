@@ -14,5 +14,6 @@ export const actualizarSolicitud = clientFn<typeof Impl.actualizarSolicitud>("ap
 export const eliminarSolicitud = clientFn<typeof Impl.eliminarSolicitud>("api/solicitudes-cotizacion.functions.eliminarSolicitud");
 export const marcarSCEnviada = clientFn<typeof Impl.marcarSCEnviada>("api/solicitudes-cotizacion.functions.marcarSCEnviada");
 export const capturarRespuesta = clientFn<typeof Impl.capturarRespuesta>("api/solicitudes-cotizacion.functions.capturarRespuesta");
+export const adjuntarPdfCotizacion = clientFn<typeof Impl.adjuntarPdfCotizacion>("api/solicitudes-cotizacion.functions.adjuntarPdfCotizacion");
 export const descartarSolicitud = clientFn<typeof Impl.descartarSolicitud>("api/solicitudes-cotizacion.functions.descartarSolicitud");
 export const getDatosPDF = clientFn<typeof Impl.getDatosPDF>("api/solicitudes-cotizacion.functions.getDatosPDF");

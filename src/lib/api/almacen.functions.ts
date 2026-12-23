@@ -2,6 +2,7 @@ import { requirePermission } from "@/lib/permisos/require";
 import { createServerFn } from "@/lib/server-fn";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { factorPuestoEnObra, leerCargos } from "@/lib/cotizacion-cargos";
 
 async function getCtx(supabase: any, userId: string) {
   const { data: profile } = await supabase
@@ -271,12 +272,18 @@ export const getOCParaRecepcion = createServerFn({ method: "POST" })
     const { data: oc, error } = await supabase
       .from("ordenes_compra")
       .select(
-        "id, folio, estatus, obra_id, company_id, proveedor:terceros(id, razon_social), paquete:cotizacion_paquetes(items:cotizacion_paquete_insumos(id, cantidad, precio_unitario, insumo:insumos(id, nombre, unidad)))",
+        "id, folio, estatus, obra_id, company_id, cargos, proveedor:terceros(id, razon_social), paquete:cotizacion_paquetes(items:cotizacion_paquete_insumos(id, cantidad, precio_unitario, insumo:insumos(id, nombre, unidad)))",
       )
       .eq("id", data.ocId)
       .maybeSingle();
     if (error) throw new Error(error.message);
     if (!oc) throw new Error("OC no encontrada");
+
+    // El material entra al almacén a su costo puesto en obra: el flete y demás
+    // cargos forman parte de lo que le cuesta a la obra.
+    const items: any[] = (oc as any).paquete?.items ?? [];
+    const factor = factorPuestoEnObra(items, leerCargos((oc as any).cargos));
+    for (const it of items) it.precio_unitario = Number(it.precio_unitario) * factor;
 
     const { data: recepciones } = await supabase
       .from("almacen_recepciones")

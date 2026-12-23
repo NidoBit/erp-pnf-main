@@ -31,6 +31,7 @@ import {
 import { CotizacionSheet, type CotizacionTab } from "@/components/requisiciones/CotizacionSheet";
 import { ESTATUS_META, type RequisicionEstatus } from "@/components/requisiciones/constants";
 import { formatDate } from "@/lib/format";
+import { fechaCivil } from "@/lib/fecha-civil";
 
 import { useEffectiveRoles, useEffectiveIsDirector } from "@/stores/auth";
 
@@ -199,7 +200,7 @@ function FechaProximaCell({ rowId, fetchDetalle }: { rowId: string; fetchDetalle
   const fechas = items
     .map((it: any) => it.fecha_requerida)
     .filter(Boolean)
-    .map((d: string) => new Date(d).getTime());
+    .map((d: string) => fechaCivil(d).getTime());
   if (fechas.length === 0) return <span className="text-muted-foreground text-xs">—</span>;
   const min = Math.min(...fechas);
   const diff = Math.ceil((min - Date.now()) / (1000 * 60 * 60 * 24));
