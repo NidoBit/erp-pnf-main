@@ -293,6 +293,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     if (!obraId) return [];
     return [
       {
+        to: `/app/obras/${obraId}`,
+        label: "Resumen",
+        icon: LayoutDashboard,
+        exact: true,
+      },
+      {
         to: `/app/obras/${obraId}/requisiciones`,
         label: "Requisiciones",
         icon: ClipboardList,
@@ -666,7 +672,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <MobileBottomBar
           pathname={pathname}
           variant="scroll"
-          items={obraNavItems}
+          // La barra fija los tres primeros: «Resumen» va al final para no sacar a Gastos.
+          items={[...obraNavItems.slice(1), ...obraNavItems.slice(0, 1)]}
           label="Módulos de obra"
           onMoreClick={() => setMobileOpen(true)}
           moreExpanded={mobileOpen}

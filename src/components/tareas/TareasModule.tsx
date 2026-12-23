@@ -77,7 +77,8 @@ export function TareasModule({ obraId }: { obraId?: string }) {
   const navigate = useNavigate();
   const pathname = usePathname();
   const soloAbiertas = !obraId && !director;
-  const [estatus, setEstatus] = useState("todos");
+  // Por defecto se ocultan las completadas; "Todos los estatus" las vuelve a mostrar.
+  const [estatus, setEstatus] = useState("sin_completadas");
   const [asignado, setAsignado] = useState("todos");
   const [obra, setObra] = useState("todas");
   const [fechaElegida, setFecha] = useState<string>();
@@ -120,7 +121,9 @@ export function TareasModule({ obraId }: { obraId?: string }) {
   const personas = new Map(tareas.map((t) => [t.asignado_a, t.asignado_nombre ?? "Sin nombre"]));
   const coincide = (t: Tarea) => {
     if (obra !== "todas" && obra !== t.obra_id) return false;
-    if (estatus !== "todos" && t.estatus !== estatus) return false;
+    if (estatus === "sin_completadas") {
+      if (t.estatus === "completada") return false;
+    } else if (estatus !== "todos" && t.estatus !== estatus) return false;
     if (
       director &&
       asignado !== "todos" &&
@@ -214,6 +217,7 @@ export function TareasModule({ obraId }: { obraId?: string }) {
             valor={estatus}
             cambiar={setEstatus}
             opciones={[
+              ["sin_completadas", "Todos menos completadas"],
               ["todos", "Todos los estatus"],
               ...Object.entries(estatusTarea).filter(
                 ([id]) =>
