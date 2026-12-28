@@ -100,6 +100,18 @@ function estatusVariant(
   }
 }
 
+// Sellos de estado (DESIGN.md, Stamp Rule): el naranja queda para las acciones.
+function estatusSello(e: EstatusPresupuesto) {
+  switch (e) {
+    case "autorizado":
+      return "border-transparent bg-emerald-100 text-emerald-800 shadow-none hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-200";
+    case "solicitada":
+      return "border-transparent bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-200";
+    default:
+      return undefined;
+  }
+}
+
 export function PresupuestoModule({ obraId }: { obraId: string }) {
   const { can } = usePermisos();
   const rolesEfectivos = useEffectiveRoles();
@@ -203,10 +215,19 @@ export function PresupuestoModule({ obraId }: { obraId: string }) {
   const adendas = presupuestos.filter((p) => p.tipo === "adenda");
   // Solo una orden de cambio abierta a la vez (borrador o en autorización).
   const ocAbierta = adendas.find((a) => a.estatus === "borrador" || a.estatus === "solicitada");
+  // Lo que falta por resolver va primero; lo ya resuelto queda como historial, de la
+  // más reciente a la más antigua.
+  const ocsPorAtender = [
+    ...adendas.filter((a) => a.estatus === "solicitada"),
+    ...adendas.filter((a) => a.estatus === "borrador"),
+  ];
+  const ocsHistorial = adendas
+    .filter((a) => a.estatus === "autorizado" || a.estatus === "rechazada")
+    .sort((a, b) => b.numero - a.numero);
   const baseAutorizada = base?.estatus === "autorizado";
 
   // Los totales salen de las versiones reconstruidas renglón por renglón, la misma
-  // fuente que la tabla, para que tarjetas y tabla siempre coincidan.
+  // fuente que la tabla, para que resumen y tabla siempre coincidan.
   const fetchVersiones = useServerFn(getVersionesPresupuestoBase);
   const versionesQ = useQuery({
     queryKey: ["presupuesto-base-versiones", obraId],
@@ -247,6 +268,19 @@ export function PresupuestoModule({ obraId }: { obraId: string }) {
 
   const refresh = () => qc.invalidateQueries({ queryKey: ["presupuestos", obraId] });
 
+  const propsOrden = (a: Presupuesto) => ({
+    p: a,
+    perms,
+    onView: () => setViewing(a.id),
+    onEdit: () => setEditing({ id: a.id, tipo: "adenda" }),
+    onDelete: () => setToDelete(a),
+    onSolicitar: () => solicitarM.mutate({ data: { id: a.id } }),
+    onAutorizar: () => autorizarM.mutate({ data: { id: a.id } }),
+    onRechazar: () => setRechazando(a),
+    onReabrir: () => reabrirM.mutate({ data: { id: a.id } }),
+    busy: solicitarM.isPending || autorizarM.isPending || reabrirM.isPending,
+  });
+
   return (
     <div className="space-y-6">
       <header className="flex items-start justify-between gap-4 flex-wrap">
@@ -280,40 +314,38 @@ export function PresupuestoModule({ obraId }: { obraId: string }) {
         </div>
       </header>
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Card className="p-4">
-          <p className="text-xs uppercase tracking-wider text-muted-foreground">Base original</p>
-          <p className="mt-2 text-xl font-semibold">{formatCurrency(totalBase)}</p>
-        </Card>
-        <Card className="p-4">
-          <p className="text-xs uppercase tracking-wider text-muted-foreground">
-            Σ Órdenes de cambio
-          </p>
-          <p className={`mt-2 text-xl font-semibold ${totalAdendas < 0 ? "text-destructive" : ""}`}>
-            {formatCurrency(totalAdendas)}
-          </p>
-          <p className="text-xs text-muted-foreground mt-1">
-            {ocsAutorizadas} autorizadas de {adendas.length}
-          </p>
-        </Card>
-        <Card className="p-4 border-primary/30 bg-primary/5">
-          <p className="text-xs uppercase tracking-wider text-muted-foreground">
-            Presupuesto base vigente
-          </p>
-          <p className="mt-2 text-xl font-semibold">{formatCurrency(totalVigente)}</p>
-          {baseAutorizada && (
-            <p className="text-xs text-muted-foreground mt-1">
-              Versión {versionVigente?.version ?? ocsAutorizadas}
-            </p>
-          )}
-        </Card>
-      </div>
-
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList>
-          <TabsTrigger value="base">Base</TabsTrigger>
-          <TabsTrigger value="adendas">Órdenes de cambio ({adendas.length})</TabsTrigger>
-        </TabsList>
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+          <TabsList>
+            <TabsTrigger value="base">Base</TabsTrigger>
+            <TabsTrigger value="adendas">Órdenes de cambio ({adendas.length})</TabsTrigger>
+          </TabsList>
+          <dl className="flex flex-wrap gap-x-6 gap-y-2 sm:text-right">
+            <div>
+              <dt className="text-xs text-muted-foreground">Base original</dt>
+              <dd className="text-sm font-semibold tabular-nums">{formatCurrency(totalBase)}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted-foreground">
+                Σ Órdenes de cambio · {ocsAutorizadas} autorizadas de {adendas.length}
+              </dt>
+              <dd
+                className={`text-sm font-semibold tabular-nums ${totalAdendas < 0 ? "text-destructive" : ""}`}
+              >
+                {formatCurrency(totalAdendas)}
+              </dd>
+            </div>
+            <div className="sm:border-l sm:pl-6">
+              <dt className="text-xs text-muted-foreground">
+                Presupuesto base vigente
+                {baseAutorizada && ` · Versión ${versionVigente?.version ?? ocsAutorizadas}`}
+              </dt>
+              <dd className="text-base font-semibold leading-5 tabular-nums">
+                {formatCurrency(totalVigente)}
+              </dd>
+            </div>
+          </dl>
+        </div>
 
         <TabsContent value="base" className="mt-4">
           {listQ.isLoading ? (
@@ -341,28 +373,34 @@ export function PresupuestoModule({ obraId }: { obraId: string }) {
           )}
         </TabsContent>
 
-        <TabsContent value="adendas" className="mt-4 space-y-3">
+        <TabsContent value="adendas" className="mt-4 space-y-6">
           {adendas.length === 0 ? (
             <Card className="border-dashed p-8 text-center text-sm text-muted-foreground">
               Sin órdenes de cambio registradas.
             </Card>
           ) : (
-            adendas.map((a) => (
-              <PresupuestoCard
-                key={a.id}
-                p={a}
-                perms={perms}
-
-                onView={() => setViewing(a.id)}
-                onEdit={() => setEditing({ id: a.id, tipo: "adenda" })}
-                onDelete={() => setToDelete(a)}
-                onSolicitar={() => solicitarM.mutate({ data: { id: a.id } })}
-                onAutorizar={() => autorizarM.mutate({ data: { id: a.id } })}
-                onRechazar={() => setRechazando(a)}
-                onReabrir={() => reabrirM.mutate({ data: { id: a.id } })}
-                busy={solicitarM.isPending || autorizarM.isPending || reabrirM.isPending}
-              />
-            ))
+            <>
+              {ocsPorAtender.length > 0 && (
+                <section className="space-y-2">
+                  <h2 className="text-sm font-medium">Por atender</h2>
+                  {ocsPorAtender.map((a) => (
+                    <PresupuestoCard key={a.id} {...propsOrden(a)} />
+                  ))}
+                </section>
+              )}
+              {ocsHistorial.length > 0 && (
+                <section className="space-y-2">
+                  <h2 className="text-sm font-medium text-muted-foreground">
+                    Historial ({ocsHistorial.length})
+                  </h2>
+                  <Card className="divide-y divide-border">
+                    {ocsHistorial.map((a) => (
+                      <PresupuestoCard key={a.id} {...propsOrden(a)} compacta />
+                    ))}
+                  </Card>
+                </section>
+              )}
+            </>
           )}
         </TabsContent>
       </Tabs>
@@ -463,6 +501,7 @@ function PresupuestoCard({
   onRechazar,
   onReabrir,
   busy,
+  compacta = false,
 }: {
   p: Presupuesto;
   perms: PresupuestoPerms;
@@ -474,6 +513,8 @@ function PresupuestoCard({
   onRechazar: () => void;
   onReabrir: () => void;
   busy: boolean;
+  /** Una sola línea, para el historial de órdenes ya resueltas. */
+  compacta?: boolean;
 }) {
   const esOC = p.tipo === "adenda";
   const label = p.tipo === "base" ? "Presupuesto base" : `Orden de cambio ${p.numero}`;
@@ -497,76 +538,108 @@ function PresupuestoCard({
     p.estatus === "solicitada" && (esOC ? perms.autorizarOC : perms.autorizarBase);
   const puedeReabrir = p.estatus === "rechazada" && (esOC ? perms.crearOC : perms.crearBase);
 
+  const sello = (
+    <Badge variant={estatusVariant(p.estatus)} className={estatusSello(p.estatus)}>
+      {estatusLabel(p.estatus)}
+    </Badge>
+  );
+  // El nombre suele repetir "Orden de cambio N"; solo se muestra si dice algo más.
+  const nombre = p.nombre.trim() === label ? null : p.nombre;
+  const fecha =
+    p.estatus === "autorizado" && p.autorizado_at
+      ? `Autorizada: ${new Date(p.autorizado_at).toLocaleDateString("es-MX")}`
+      : p.estatus === "solicitada" && p.enviado_at
+        ? `Solicitada: ${new Date(p.enviado_at).toLocaleDateString("es-MX")}`
+        : p.estatus === "rechazada" && p.rechazado_at
+          ? `Rechazada: ${new Date(p.rechazado_at).toLocaleDateString("es-MX")}`
+          : null;
+  const monto = `${esOC ? "Δ " : ""}${formatCurrency(p.monto_total)}`;
+  const montoClase = esOC && Number(p.monto_total) < 0 ? "text-destructive" : "";
+  const detalle = (
+    <>
+      {p.descripcion && <p className="text-xs text-muted-foreground mt-1">{p.descripcion}</p>}
+      {p.estatus === "rechazada" && p.rechazo_motivo && (
+        <p className="text-xs text-destructive mt-1">
+          <span className="font-medium">Motivo del rechazo:</span> {p.rechazo_motivo}
+        </p>
+      )}
+    </>
+  );
+  const acciones = (
+    <>
+      <Button size="sm" variant="outline" onClick={onView}>
+        <FileText className="size-4 mr-1" /> Ver
+      </Button>
+      {puedeEditar && (
+        <Button size="sm" onClick={onEdit}>
+          Editar
+        </Button>
+      )}
+      {puedeSolicitar && (
+        <Button size="sm" variant="secondary" onClick={onSolicitar} disabled={busy}>
+          <Send className="size-4 mr-1" /> Solicitar autorización
+        </Button>
+      )}
+      {puedeAutorizar && (
+        <Button size="sm" onClick={onAutorizar} disabled={busy}>
+          <Check className="size-4 mr-1" /> Autorizar
+        </Button>
+      )}
+      {puedeRechazar && (
+        <Button size="sm" variant="destructive" onClick={onRechazar} disabled={busy}>
+          <X className="size-4 mr-1" /> Rechazar
+        </Button>
+      )}
+      {puedeReabrir && (
+        <Button size="sm" variant="outline" onClick={onReabrir} disabled={busy}>
+          <RotateCcw className="size-4 mr-1" /> Volver a borrador
+        </Button>
+      )}
+      {puedeEliminar && (
+        <Button size="sm" variant="ghost" onClick={onDelete} aria-label={`Eliminar ${p.nombre}`}>
+          <Trash2 className="size-4" />
+        </Button>
+      )}
+    </>
+  );
+
+  if (compacta) {
+    return (
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2">
+        <div className="min-w-0 flex-1 basis-60">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+            <p className="font-medium">{label}</p>
+            {sello}
+            {nombre && <span className="text-muted-foreground">{nombre}</span>}
+          </div>
+          {detalle}
+        </div>
+        {fecha && <p className="text-xs text-muted-foreground">{fecha}</p>}
+        <p className={`min-w-32 text-sm font-semibold tabular-nums sm:text-right ${montoClase}`}>
+          {monto}
+        </p>
+        <div className="flex flex-wrap gap-2">{acciones}</div>
+      </div>
+    );
+  }
+
   return (
     <Card className="p-4">
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div className="min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <p className="font-medium">{label}</p>
-            <Badge variant={estatusVariant(p.estatus)}>{estatusLabel(p.estatus)}</Badge>
+            {sello}
           </div>
-          <p className="text-sm text-muted-foreground mt-1">{p.nombre}</p>
-          {p.descripcion && <p className="text-xs text-muted-foreground mt-1">{p.descripcion}</p>}
-          {p.estatus === "rechazada" && p.rechazo_motivo && (
-            <p className="text-xs text-destructive mt-2">
-              <span className="font-medium">Motivo del rechazo:</span> {p.rechazo_motivo}
-            </p>
-          )}
+          {nombre && <p className="text-sm text-muted-foreground mt-1">{nombre}</p>}
+          {detalle}
         </div>
-        <div className="text-right">
-          <p
-            className={`text-lg font-semibold ${esOC && Number(p.monto_total) < 0 ? "text-destructive" : ""}`}
-          >
-            {esOC ? "Δ " : ""}
-            {formatCurrency(p.monto_total)}
-          </p>
-          {p.autorizado_at && p.estatus === "autorizado" && (
-            <p className="text-xs text-muted-foreground mt-1">
-              Autorizada: {new Date(p.autorizado_at).toLocaleDateString("es-MX")}
-            </p>
-          )}
-          {p.enviado_at && p.estatus === "solicitada" && (
-            <p className="text-xs text-muted-foreground mt-1">
-              Solicitada: {new Date(p.enviado_at).toLocaleDateString("es-MX")}
-            </p>
-          )}
+        <div className="sm:text-right">
+          <p className={`text-lg font-semibold tabular-nums ${montoClase}`}>{monto}</p>
+          {fecha && <p className="text-xs text-muted-foreground mt-1">{fecha}</p>}
         </div>
       </div>
-      <div className="flex flex-wrap gap-2 mt-4">
-        <Button size="sm" variant="outline" onClick={onView}>
-          <FileText className="size-4 mr-1" /> Ver
-        </Button>
-        {puedeEditar && (
-          <Button size="sm" onClick={onEdit}>
-            Editar
-          </Button>
-        )}
-        {puedeSolicitar && (
-          <Button size="sm" variant="secondary" onClick={onSolicitar} disabled={busy}>
-            <Send className="size-4 mr-1" /> Solicitar autorización
-          </Button>
-        )}
-        {puedeAutorizar && (
-          <Button size="sm" onClick={onAutorizar} disabled={busy}>
-            <Check className="size-4 mr-1" /> Autorizar
-          </Button>
-        )}
-        {puedeRechazar && (
-          <Button size="sm" variant="destructive" onClick={onRechazar} disabled={busy}>
-            <X className="size-4 mr-1" /> Rechazar
-          </Button>
-        )}
-        {puedeReabrir && (
-          <Button size="sm" variant="outline" onClick={onReabrir} disabled={busy}>
-            <RotateCcw className="size-4 mr-1" /> Volver a borrador
-          </Button>
-        )}
-        {puedeEliminar && (
-          <Button size="sm" variant="ghost" onClick={onDelete} aria-label={`Eliminar ${p.nombre}`}>
-            <Trash2 className="size-4" />
-          </Button>
-        )}
-      </div>
+      <div className="flex flex-wrap gap-2 mt-4">{acciones}</div>
     </Card>
   );
 }

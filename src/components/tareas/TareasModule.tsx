@@ -217,7 +217,7 @@ export function TareasModule({ obraId }: { obraId?: string }) {
             valor={estatus}
             cambiar={setEstatus}
             opciones={[
-              ["sin_completadas", "Todos menos completadas"],
+              ["sin_completadas", "Activas"],
               ["todos", "Todos los estatus"],
               ...Object.entries(estatusTarea).filter(
                 ([id]) =>
