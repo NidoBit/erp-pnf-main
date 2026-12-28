@@ -222,7 +222,7 @@ export function CapturaEstimacionSheet({
                       <th className="text-center px-2 py-1.5">Concepto</th>
                       <th className="text-center px-2 py-1.5">Un.</th>
                       <th className="text-center px-2 py-1.5">Cant. vig.</th>
-                      <th className="text-center px-2 py-1.5">Acum. previo</th>
+                      <th className="text-center px-2 py-1.5">Estimado</th>
                       <th className="text-center px-2 py-1.5">Esta semana</th>
                       <th className="text-center px-2 py-1.5">Importe sem.</th>
                       <th className="text-center px-2 py-1.5">% Acum.</th>

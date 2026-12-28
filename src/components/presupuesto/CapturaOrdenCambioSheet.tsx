@@ -16,6 +16,7 @@ import {
   normalizarEntradaDecimal,
   ordenSort,
   parentDeClave,
+  validarMovimientosEstimados,
   type OCInput,
   type VigenteNode,
 } from "@/lib/presupuesto-utils";
@@ -107,15 +108,17 @@ export function CapturaOrdenCambioSheet({
   const enAutorizacion = presupuesto?.estatus === "solicitada";
   const bloqueada = presupuesto?.estatus !== "borrador" && !enAutorizacion;
   const vigente = (vigQ.data?.vigente ?? []) as VigenteNode[];
-  const acumuladoEstimadoPrevio = vigQ.data?.acumuladoEstimadoPrevio ?? {};
-  const clavesEstimadas = vigQ.data?.clavesEstimadas ?? {};
+  const acumuladoEstimado = useMemo<Record<string, number>>(
+    () => vigQ.data?.acumuladoEstimado ?? {},
+    [vigQ.data],
+  );
   const vigenteMap = useMemo(() => {
     const m = new Map<string, VigenteNode>();
     for (const n of vigente) m.set(n.clave, n);
     return m;
   }, [vigente]);
   const clavesConEstimaciones = useMemo(() => {
-    const estimadas = Object.keys(clavesEstimadas).filter((clave) => clavesEstimadas[clave]);
+    const estimadas = Object.keys(acumuladoEstimado).filter((clave) => acumuladoEstimado[clave] > 0);
     const claves = new Set(estimadas);
     for (const clave of estimadas) {
       let padre = vigenteMap.get(clave)?.parent_clave;
@@ -125,7 +128,7 @@ export function CapturaOrdenCambioSheet({
       }
     }
     return claves;
-  }, [clavesEstimadas, vigenteMap]);
+  }, [acumuladoEstimado, vigenteMap]);
   const [mods, setMods] = useState<ModRow[]>([]);
   const [adds, setAdds] = useState<AddRow[]>([]);
   const [dels, setDels] = useState<DelRow[]>([]);
@@ -275,7 +278,13 @@ export function CapturaOrdenCambioSheet({
     }
     return out;
   }, [mods, adds, dels, vigenteActivo]);
-  const calc = useMemo(() => procesarOrdenCambio(vigente, input), [vigente, input]);
+  const calc = useMemo(() => {
+    const resultado = procesarOrdenCambio(vigente, input);
+    return {
+      ...resultado,
+      errores: [...resultado.errores, ...validarMovimientosEstimados(input, acumuladoEstimado)],
+    };
+  }, [vigente, input, acumuladoEstimado]);
   const erroresPorClave = useMemo(() => {
     const map = new Map<string, string[]>();
     for (const e of calc.errores) {
@@ -776,7 +785,7 @@ export function CapturaOrdenCambioSheet({
                       <th className="sticky top-0 bg-muted w-32 p-2 text-center">Clave</th>
                       <th className="sticky top-0 bg-muted p-2 text-center">Concepto</th>
                       <th className="sticky top-0 bg-muted w-16 p-2 text-center">Unidad</th>
-                      <th className="sticky top-0 bg-muted w-28 p-2 text-center" title="Cantidad estimada en semanas anteriores">Acum. previo</th>
+                      <th className="sticky top-0 bg-muted w-28 p-2 text-center" title="Cantidad ya estimada, incluida la semana actual">Estimado</th>
                       <th className="sticky top-0 bg-muted w-24 p-2 text-center">Cantidad</th>
                       <th className="sticky top-0 bg-muted w-28 p-2 text-center">PU</th>
                       <th className="sticky top-0 bg-muted w-28 p-2 text-center">Importe</th>
@@ -803,6 +812,7 @@ export function CapturaOrdenCambioSheet({
                       const enEdicion = editable && !r.es_grupo && clavesEnEdicion.has(r.clave);
                       const precioActual = modificacion ? modificacion.precio_unitario : r.precio_unitario;
                       const cantidadActual = modificacion ? modificacion.cantidad : r.cantidad;
+                      const errores = erroresPorClave.get(r.clave) ?? [];
                       const importeActual = modificacion
                         ? Number(cantidadActual ?? 0) * Number(precioActual ?? 0)
                         : Number(r.importe ?? 0);
@@ -851,14 +861,17 @@ export function CapturaOrdenCambioSheet({
                             ) : (
                               "—"
                             )}
+                            {errores.length > 0 && (
+                              <p className="mt-1 text-xs text-destructive">{errores.join(" · ")}</p>
+                            )}
                           </td>
                           <td className="p-2 text-center text-muted-foreground">{r.unidad ?? "—"}</td>
                           <td className="p-2 text-center tabular-nums whitespace-nowrap">
-                            {r.es_grupo || Number(acumuladoEstimadoPrevio[r.clave] ?? 0) <= 0 ? (
+                            {r.es_grupo || Number(acumuladoEstimado[r.clave] ?? 0) <= 0 ? (
                               <span className="text-muted-foreground">—</span>
                             ) : (
                               <span className="font-medium text-destructive">
-                                {Number(acumuladoEstimadoPrevio[r.clave]).toLocaleString("es-MX", {
+                                {Number(acumuladoEstimado[r.clave]).toLocaleString("es-MX", {
                                   maximumFractionDigits: 2,
                                 })}
                               </span>
@@ -870,6 +883,7 @@ export function CapturaOrdenCambioSheet({
                                 type="text"
                                 inputMode="decimal"
                                 aria-label={`Cantidad de ${r.clave}`}
+                                aria-invalid={errores.length > 0 || undefined}
                                 value={cantidadTablaDrafts[r.clave] ?? formatDecimal(cantidadActual)}
                                 onFocus={() => setCantidadTablaDrafts((drafts) => ({
                                   ...drafts,
@@ -884,7 +898,7 @@ export function CapturaOrdenCambioSheet({
                                   const { [r.clave]: _draft, ...rest } = drafts;
                                   return rest;
                                 })}
-                                className={`h-8 min-w-0 px-1 text-right tabular-nums ${modificado ? "text-sky-700 dark:text-sky-300" : ""}`}
+                                className={`h-8 min-w-0 px-1 text-right tabular-nums ${errores.length > 0 ? "border-destructive text-destructive" : modificado ? "text-sky-700 dark:text-sky-300" : ""}`}
                               />
                             ) : (
                               <span className={modificado ? "text-sky-700 dark:text-sky-300" : ""}>
@@ -938,8 +952,8 @@ export function CapturaOrdenCambioSheet({
                                 className={`size-8 ${r.es_grupo ? "invisible" : ""}`}
                                 aria-label={enEdicion ? `Terminar edición de ${r.clave}` : `Editar cantidad y PU de ${r.clave}`}
                                 aria-pressed={enEdicion}
-                                title={enEdicion ? "Terminar edición" : "Editar cantidad y PU"}
-                                disabled={!editable || r.es_grupo}
+                                title={enEdicion ? (errores.length > 0 ? errores.join(" · ") : "Terminar edición") : "Editar cantidad y PU"}
+                                disabled={!editable || r.es_grupo || (enEdicion && errores.length > 0)}
                                 onClick={() => alternarEdicion(r.clave, !enEdicion)}
                               >
                                 {enEdicion ? <Check className="size-4" /> : <Pencil className="size-4" />}

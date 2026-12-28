@@ -625,3 +625,43 @@ export function procesarOrdenCambio(
 
   return { renglones, errores: [], montoDelta };
 }
+
+export type MovimientoCantidad = {
+  clave: string;
+  tipo_movimiento: TipoMovimiento;
+  cantidad?: number | null;
+};
+
+/**
+ * Una orden de cambio no puede eliminar un concepto ya estimado ni dejar su cantidad por
+ * debajo de lo estimado. La tolerancia es la misma que se usa al capturar estimaciones.
+ */
+export function validarMovimientosEstimados(
+  movimientos: MovimientoCantidad[],
+  acumuladoEstimado: Record<string, number>,
+): ValidacionRenglon[] {
+  const errores: ValidacionRenglon[] = [];
+  movimientos.forEach((m, index) => {
+    const clave = m.clave.trim();
+    const estimado = acumuladoEstimado[clave] ?? 0;
+    if (estimado <= 0) return;
+    if (m.tipo_movimiento === "eliminacion") {
+      errores.push({
+        index,
+        clave,
+        errores: ["No se puede eliminar: ya fue utilizado en una estimación"],
+      });
+    } else if (
+      m.tipo_movimiento === "modificacion" &&
+      Number(m.cantidad ?? 0) < estimado - 0.0001
+    ) {
+      const minimo = estimado.toLocaleString("es-MX", { maximumFractionDigits: 4 });
+      errores.push({
+        index,
+        clave,
+        errores: [`La cantidad no puede ser menor a lo ya estimado (${minimo})`],
+      });
+    }
+  });
+  return errores;
+}

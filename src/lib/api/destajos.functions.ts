@@ -3,6 +3,7 @@ import { createServerFn } from "@/lib/server-fn";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { notifySupervisoresOC, notifyResidenteOC } from "./_oc-notify.server";
+import { cargarAcumuladoEstimado, validarContraEstimado } from "./_oc-estimado.server";
 import {
   procesarRenglones,
   procesarOrdenCambio,
@@ -526,7 +527,8 @@ export const getVigenteDestajo = createServerFn({ method: "POST" })
     );
     if (!base) return { vigente: [], montoTotal: 0, hasBase: false };
     const { vigente, montoTotal } = reconstruirVigente(baseRenglones, ocsRenglones);
-    return { vigente, montoTotal, hasBase: true };
+    const acumuladoEstimado = await cargarAcumuladoEstimado(supabase, "destajo", data.destajoId);
+    return { vigente, montoTotal, hasBase: true, acumuladoEstimado };
   });
 
 export const guardarRenglonesOCDestajo = createServerFn({ method: "POST" })
@@ -575,6 +577,8 @@ export const guardarRenglonesOCDestajo = createServerFn({ method: "POST" })
           .join(" | ")}`,
       );
     }
+
+    await validarContraEstimado(supabase, "destajo", pres.destajo_id, data.renglones as OCInput[]);
 
     const { error: delErr } = await supabase
       .from("obra_destajo_renglones")
@@ -798,6 +802,15 @@ export const autorizarPresupuestoDestajo = createServerFn({ method: "POST" })
       throw new Error("Solo el Supervisor de la obra (o el Director) puede autorizar");
     if (p.tipo === "adenda" && p.enviado_por && p.enviado_por === userId && !isDirector)
       throw new Error("No puedes autorizar una OC que tú mismo solicitaste");
+    if (p.tipo === "adenda") {
+      const { data: movimientos, error: movimientosError } = await supabase
+        .from("obra_destajo_renglones")
+        .select("clave, tipo_movimiento, cantidad")
+        .eq("presupuesto_destajo_id", data.presupuestoId)
+        .in("tipo_movimiento", ["modificacion", "eliminacion"]);
+      if (movimientosError) throw new Error(movimientosError.message);
+      await validarContraEstimado(supabase, "destajo", p.destajo_id, movimientos ?? []);
+    }
     const { error } = await supabase
       .from("obra_destajo_presupuestos")
       .update({
@@ -1168,7 +1181,7 @@ export const getOrCreateEstimacionDestajo = createServerFn({ method: "POST" })
       .from("obra_destajo_estimaciones")
       .select("id")
       .eq("destajo_id", data.destajoId)
-      .eq("estatus", "cerrada")
+      .in("estatus", ["cerrada", "autorizada", "pagada"])
       .lt("semana_inicio", semana.inicio);
     const prevIds = (prevs ?? []).map((p: any) => p.id);
     const acumuladoPrevio: Record<string, number> = {};
@@ -1268,7 +1281,7 @@ export const guardarEstimacionDestajo = createServerFn({ method: "POST" })
       .from("obra_destajo_estimaciones")
       .select("id")
       .eq("destajo_id", est.destajo_id)
-      .eq("estatus", "cerrada")
+      .in("estatus", ["cerrada", "autorizada", "pagada"])
       .lt("semana_inicio", est.semana_inicio);
     const prevIds = (prevs ?? []).map((p: any) => p.id);
     const acumPrev = new Map<string, number>();

@@ -8,7 +8,12 @@ import {
   getVigenteSubcontrato,
   guardarRenglonesOCSubcontrato,
 } from "@/lib/api-client/subcontratos.functions";
-import { procesarOrdenCambio, calcularClavesPadre, type OCInput } from "@/lib/presupuesto-utils";
+import {
+  procesarOrdenCambio,
+  calcularClavesPadre,
+  validarMovimientosEstimados,
+  type OCInput,
+} from "@/lib/presupuesto-utils";
 import {
   Sheet,
   SheetContent,
@@ -89,6 +94,10 @@ export function CapturaOrdenCambioSubcontratoSheet({
   }, [data]);
 
   const vigente = (vigQ.data?.vigente ?? []) as any[];
+  const acumuladoEstimado = useMemo<Record<string, number>>(
+    () => vigQ.data?.acumuladoEstimado ?? {},
+    [vigQ.data],
+  );
   const updateRow = (id: string, patch: Partial<RowDraft>) =>
     setRows((rs) => rs.map((r) => (r._id === id ? { ...r, ...patch } : r)));
   const removeRow = (id: string) => setRows((rs) => rs.filter((r) => r._id !== id));
@@ -105,8 +114,12 @@ export function CapturaOrdenCambioSubcontratoSheet({
         cantidad: r.cantidad,
         precio_unitario: r.precio_unitario,
       }));
-    return procesarOrdenCambio(vigente as any, input);
-  }, [rows, vigente]);
+    const resultado = procesarOrdenCambio(vigente as any, input);
+    return {
+      ...resultado,
+      errores: [...resultado.errores, ...validarMovimientosEstimados(input, acumuladoEstimado)],
+    };
+  }, [rows, vigente, acumuladoEstimado]);
 
   const erroresPorClave = useMemo(() => {
     const map = new Map<string, string[]>();
@@ -207,6 +220,12 @@ export function CapturaOrdenCambioSubcontratoSheet({
                     <th className="text-left p-2 w-32">Movimiento</th>
                     <th className="text-left p-2">Concepto</th>
                     <th className="text-left p-2 w-20">Unidad</th>
+                    <th
+                      className="text-right p-2 w-24"
+                      title="Cantidad ya estimada, incluida la semana actual"
+                    >
+                      Estimado
+                    </th>
                     <th className="text-right p-2 w-24">Cantidad</th>
                     <th className="text-right p-2 w-24">PU</th>
                     <th className="w-10"></th>
@@ -217,6 +236,18 @@ export function CapturaOrdenCambioSubcontratoSheet({
                     const claveTrim = r.clave.trim();
                     const errs = erroresPorClave.get(claveTrim) ?? [];
                     const esPadre = claveTrim !== "" && clavesPadre.has(claveTrim);
+                    const estimado = acumuladoEstimado[claveTrim] ?? 0;
+                    const celdaEstimado = (
+                      <td className="p-2 text-right tabular-nums">
+                        {estimado > 0 ? (
+                          <span className="font-medium text-destructive">
+                            {estimado.toLocaleString("es-MX", { maximumFractionDigits: 2 })}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </td>
+                    );
                     const bloqueaCampos = esPadre || r.tipo_movimiento === "eliminacion";
                     return (
                       <tr
@@ -272,6 +303,7 @@ export function CapturaOrdenCambioSubcontratoSheet({
                         {bloqueaCampos ? (
                           <>
                             <td className="p-2 text-center text-muted-foreground">—</td>
+                            {celdaEstimado}
                             <td className="p-2 text-center text-muted-foreground">—</td>
                             <td className="p-2 text-center text-muted-foreground">—</td>
                           </>
@@ -285,10 +317,12 @@ export function CapturaOrdenCambioSubcontratoSheet({
                                 className="h-8"
                               />
                             </td>
+                            {celdaEstimado}
                             <td className="p-1">
                               <Input
                                 type="number"
                                 value={r.cantidad ?? ""}
+                                aria-invalid={errs.length > 0 || undefined}
                                 disabled={!editable}
                                 onChange={(e) =>
                                   updateRow(r._id, {
